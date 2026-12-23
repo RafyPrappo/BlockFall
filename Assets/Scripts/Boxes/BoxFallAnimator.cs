@@ -28,6 +28,7 @@ public class BoxFallAnimator : MonoBehaviour
     Transform visual;
     Vector3 visualBaseScale = Vector3.one;
     Block block;
+    Collider blockCollider;
     WarningTelegraph warning;
     Transform speedLineL;
     Transform speedLineR;
@@ -43,6 +44,7 @@ public class BoxFallAnimator : MonoBehaviour
     void Awake()
     {
         block = GetComponent<Block>();
+        blockCollider = GetComponent<Collider>();
         visual = FindVisual();
         if (visual != null) visualBaseScale = visual.localScale;
     }
@@ -111,6 +113,26 @@ public class BoxFallAnimator : MonoBehaviour
     void Update()
     {
         float dt = Time.deltaTime;
+
+        // Re-arm: a landed block that starts moving again (collapse after
+        // a removal below it, or a sideways push) falls/slides anew, so
+        // the telegraph and wobble must come back. A launched block also
+        // clears isLanded, but Launch disables its collider - skip those.
+        if (landed && block != null && !block.isLanded
+            && (blockCollider == null || blockCollider.enabled))
+        {
+            landed = false;
+            falling = true;
+            fallAge = 0f;
+            startY = transform.position.y;
+            landT = -1f;
+            if (visual != null) visual.localScale = visualBaseScale;
+            if (showWarningShadow && warning == null)
+            {
+                Vector3 landing = new Vector3(transform.position.x, ResolveTargetY(), 0.25f);
+                warning = BlockFallEffects.CreateWarningShadow(landing);
+            }
+        }
 
         // Automatic landing detection from the existing Block script.
         if (!landed && block != null && block.isLanded) PlayLand();
@@ -188,7 +210,7 @@ public class BoxFallAnimator : MonoBehaviour
         go.transform.localPosition = new Vector3(x, 0.55f, 0.1f);
         go.transform.localScale = new Vector3(0.035f, 0.55f, 0.02f);
         Collider col = go.GetComponent<Collider>();
-        if (col != null) Destroy(col);
+        if (col != null) { col.enabled = false; Destroy(col); }
         Renderer r = go.GetComponent<Renderer>();
         r.sharedMaterial = mat;
         r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;

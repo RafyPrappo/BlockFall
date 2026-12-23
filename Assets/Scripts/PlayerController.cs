@@ -10,7 +10,7 @@ public class PlayerController : MonoBehaviour
 
     [Header("Jump")]
     public float jumpForce = 7.6f; // ~2.9u jump: clears 2 blocks (2.4u)
-    public float groundCheckDistance = 0.75f;
+    public float groundCheckDistance = 0.9f;
 
     [Header("Crouch")]
     public float crouchHeightMultiplier = 0.5f;
@@ -44,9 +44,10 @@ public class PlayerController : MonoBehaviour
     {
         horizontalInput = Input.GetAxisRaw("Horizontal");
 
-        // Run: Shift on keyboard, right trigger on gamepad
+        // Run: Shift on keyboard, X or B on gamepad (Fire2 = B)
         isRunning = Input.GetKey(KeyCode.LeftShift)
                  || Input.GetKey(KeyCode.RightShift)
+                 || Input.GetKey(KeyCode.JoystickButton2) // X (Xbox layout)
                  || Input.GetAxis("Fire2") > 0.5f;
 
         // Crouch: Ctrl / S on keyboard, down on left stick for gamepad
@@ -54,8 +55,14 @@ public class PlayerController : MonoBehaviour
                    || Input.GetKey(KeyCode.S)
                    || Input.GetAxisRaw("Vertical") < -0.5f;
 
-        // Can't jump while crouched or stunned
-        if (Input.GetButtonDown("Jump") && !isCrouching
+        // Can't jump while crouched, stunned, paused or game over.
+        // Jump: Space on keyboard, A on gamepad.
+        bool blocked = GameManager.Instance != null
+            && (GameManager.Instance.IsPaused || GameManager.Instance.IsGameOver);
+        if (!blocked
+            && (Input.GetButtonDown("Jump")
+                || Input.GetKeyDown(KeyCode.JoystickButton0)) // A (Xbox layout)
+            && !isCrouching
             && (status == null || !status.IsStunned))
             jumpQueued = true;
 

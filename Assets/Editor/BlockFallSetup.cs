@@ -146,6 +146,7 @@ public static class BlockFallSetup
             if (controller != null)
             {
                 controller.jumpForce = 7.6f; // clears 2 blocks (2.4u)
+                controller.groundCheckDistance = 0.9f; // scene value 0.75 is too short: jump/catch/push never register grounded
                 EditorUtility.SetDirty(controller);
             }
             // Keep the player inside the 16-wide field.
@@ -177,6 +178,13 @@ public static class BlockFallSetup
             zone = new GameObject(name);
         }
         zone.transform.position = new Vector3(x, 0f, 0f);
+        BoxCollider zoneCol = zone.GetComponent<BoxCollider>();
+        if (zoneCol != null)
+        {
+            zoneCol.isTrigger = true;
+            zoneCol.size = new Vector3(2.2f, 3f, 1f);
+            EditorUtility.SetDirty(zoneCol);
+        }
         foreach (Transform child in zone.GetComponentsInChildren<Transform>(true))
         {
             if (child.name == "ZoneVisual")

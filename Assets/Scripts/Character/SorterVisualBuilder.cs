@@ -254,7 +254,7 @@ public class SorterVisualBuilder : MonoBehaviour
         go.transform.localScale = localScale;
         // Visual only: never collide with blocks/player physics.
         Collider col = go.GetComponent<Collider>();
-        if (col != null) Destroy(col);
+        if (col != null) { col.enabled = false; Destroy(col); }
         Renderer r = go.GetComponent<Renderer>();
         r.sharedMaterial = mat;
         r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;

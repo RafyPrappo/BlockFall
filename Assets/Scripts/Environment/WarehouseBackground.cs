@@ -259,11 +259,11 @@ public class WarehouseBackground : MonoBehaviour
         go.transform.localPosition = pos;
         go.transform.localScale = scale;
         Collider col = go.GetComponent<Collider>();
-        if (col != null) Destroy(col);
+        if (col != null) { col.enabled = false; Destroy(col); }
         Renderer r = go.GetComponent<Renderer>();
         r.sharedMaterial = mat;
         r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        r.receiveShadow = false;
+        r.receiveShadows = false;
         return go.transform;
     }
 }

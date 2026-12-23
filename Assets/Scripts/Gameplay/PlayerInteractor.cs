@@ -40,6 +40,9 @@ public class PlayerInteractor : MonoBehaviour
 
     void Update()
     {
+        if (GameManager.Instance != null
+            && (GameManager.Instance.IsPaused || GameManager.Instance.IsGameOver))
+            return;
         pushTimer = Mathf.Max(0f, pushTimer - Time.deltaTime);
         CheckDeliver();
         CheckPush();

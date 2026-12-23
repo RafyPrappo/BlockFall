@@ -223,7 +223,7 @@ public class WarningTelegraph : MonoBehaviour
         go.transform.localPosition = new Vector3(0f, 0f, zOffset);
         go.transform.localScale = new Vector3(diameter, 0.015f, diameter);
         Collider col = go.GetComponent<Collider>();
-        if (col != null) Destroy(col);
+        if (col != null) { col.enabled = false; Destroy(col); }
         Renderer r = go.GetComponent<Renderer>();
         r.sharedMaterial = mat;
         r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;

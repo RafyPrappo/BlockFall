@@ -18,7 +18,7 @@ using UnityEngine;
 public class SorterAnimator : MonoBehaviour
 {
     [Header("Ground check (match PlayerController)")]
-    public float groundCheckDistance = 0.75f;
+    public float groundCheckDistance = 0.9f;
 
     [Header("Feel")]
     public float runLeanDegrees = 10f;

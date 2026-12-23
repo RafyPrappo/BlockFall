@@ -103,6 +103,7 @@ public class Block : MonoBehaviour
     {
         row = newRow;
         targetY = newTargetY;
+        if (state == State.Sliding) slideTo.y = newTargetY;
         if (state == State.Landed)
         {
             state = State.Falling;

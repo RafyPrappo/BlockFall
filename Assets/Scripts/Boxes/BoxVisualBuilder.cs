@@ -241,7 +241,7 @@ public static class BoxVisualBuilder
         go.transform.localPosition = pos;
         go.transform.localScale = scale;
         Collider col = go.GetComponent<Collider>();
-        if (col != null) Object.Destroy(col);
+        if (col != null) { col.enabled = false; Object.Destroy(col); }
         Renderer r = go.GetComponent<Renderer>();
         r.sharedMaterial = mat;
         r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;

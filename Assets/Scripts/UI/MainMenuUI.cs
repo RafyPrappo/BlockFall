@@ -8,7 +8,7 @@ using UnityEngine.UI;
 /// Play / Settings / Quit chunky buttons, functional settings
 /// (music, SFX, quality, fullscreen, vibration — PlayerPrefs),
 /// footer credit. Controller-first: Play is selected on open,
-/// D-pad/stick + Submit/Cancel navigate via EventSystem.
+/// Left stick + Submit/Cancel navigate via EventSystem.
 /// Attach to BF_MainMenu in MainMenu scene (editor setup does this).
 /// </summary>
 public class MainMenuUI : MonoBehaviour
@@ -71,7 +71,7 @@ public class MainMenuUI : MonoBehaviour
             new Color(0.22f, 0.28f, 0.38f), Quit, 40);
 
         BlockFallUI.Label(mainPanel.transform, "ControlsHint",
-            "Move: A/D or Left Stick   •   Jump: Space or A   •   Headbutt: jump into a box   •   Pause: Esc / Start",
+            "Move: A/D or Left Stick   •   Run: Shift or X/B   •   Jump: Space or A   •   Pause: Esc / Start",
             26, BlockFallUI.Dim, new Vector2(0.5f, 0f), new Vector2(0f, 86f),
             new Vector2(1500f, 44f), TextAnchor.MiddleCenter, FontStyle.Normal);
         BlockFallUI.Label(mainPanel.transform, "Footer",

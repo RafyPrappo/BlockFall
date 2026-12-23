@@ -22,15 +22,15 @@ and difficulty only fully come alive after Apply Everything.
 
 | Action | Keyboard / Mouse | Gamepad |
 |---|---|---|
-| Move | A/D or ←/→ | Left stick / D-pad |
-| Run | Shift | Right trigger |
+| Move | A/D or ←/→ | Left stick |
+| Run | Shift | X or B |
 | Jump / Headbutt | Space (jump into a box from below) | A (bottom button) |
 | Crouch | Ctrl or S | Left stick down |
 | Catch | Automatic: stand under a falling Useful/Light box | same |
 | Deliver | Walk into Rusty's orange pad (left) / Bolts' blue pad (right) | same |
 | Push | Walk into a landed top box to shove it sideways | same |
 | Pause | Esc or P, or click ❚❚ | Start |
-| Menu navigate | Mouse, or arrows + Enter | D-pad/stick + A, B = back |
+| Menu navigate | Mouse, or arrows + Enter | Left stick + A, B = back |
 
 ## How a shift plays
 
@@ -108,3 +108,8 @@ Pre-character state is tagged **`checkpoint-2026-12-23-pre-character`**
   volume is stored for later. Vibration toggle is stored, no rumble yet.
 - Companions Rusty/Bolts are Pretom's — delivery pads/glow are ready for
   his prefabs at x=±6.3.
+- Before a player build: materials are created in code via `Shader.Find`,
+  which Unity strips from builds if nothing references the shader. Add
+  **Universal Render Pipeline/Unlit** and **Particles/Unlit** to
+  **Project Settings → Graphics → Always Included Shaders** first,
+  or boxes/character/effects can render magenta in the build.
