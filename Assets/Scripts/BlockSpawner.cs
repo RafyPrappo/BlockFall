@@ -95,8 +95,8 @@ namespace BlockFall.Gameplay
             // in over the column; the drone moves it from here.
             float lead = Mathf.Max(0.35f, timer);
             Vector3 entryPos = new Vector3(
-                DroneController.EntryXForTarget(
-                    GridManager.Instance.GetColumnX(column), false),
+                DroneController.EnsureFleet().PeekEntryX(
+                    GridManager.Instance.GetColumnX(column)),
                 spawnY, 0f);
             GameObject newBlock = Instantiate(blockPrefab, entryPos,
                                               Quaternion.identity);

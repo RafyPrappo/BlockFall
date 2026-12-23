@@ -197,16 +197,16 @@ namespace BlockFall.Tests
         {
             // Right-hand columns are served from far right, left from
             // far left; both entries are off the 16-wide camera rect.
-            Assert.AreEqual(10.2f,
+            Assert.AreEqual(8.7f,
                 DroneController.EntryXForTarget(4.2f, false), 0.001f);
-            Assert.AreEqual(-10.2f,
+            Assert.AreEqual(-8.7f,
                 DroneController.EntryXForTarget(-4.2f, true), 0.001f);
             Assert.Greater(Mathf.Abs(
                 DroneController.EntryXForTarget(4.2f, false)), 8f);
             // Centre columns alternate entry sides.
-            Assert.AreEqual(10.2f,
+            Assert.AreEqual(8.7f,
                 DroneController.EntryXForTarget(0f, true), 0.001f);
-            Assert.AreEqual(-10.2f,
+            Assert.AreEqual(-8.7f,
                 DroneController.EntryXForTarget(0f, false), 0.001f);
         }
 

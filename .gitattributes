@@ -7,7 +7,7 @@
 # and distributed under MIT License.
 
 # Define macros (only works in top-level gitattributes files)
-[attr]lfs               filter=lfs diff=lfs merge=lfs -text
+[attr]lfs                    binary -filter -diff -merge -text
 [attr]unity-json        eol=lf linguist-language=json
 [attr]unity-yaml        merge=unityyamlmerge eol=lf linguist-language=yaml
 
@@ -71,101 +71,101 @@ Assets/Plugins/**           linguist-generated
 Packages/packages-lock.json linguist-generated
 
 # Unity LFS
-*.cubemap               lfs
-*.unitypackage          lfs
+*.cubemap                    binary -filter -diff -merge -text
+*.unitypackage               binary -filter -diff -merge -text
 
 # 3D models
-*.3dm                   lfs
-*.3ds                   lfs
-*.blend                 lfs
-*.blend1                lfs
-*.c4d                   lfs
-*.collada               lfs
-*.dae                   lfs
-*.dxf                   lfs
-*.FBX                   lfs
-*.fbx                   lfs
-*.jas                   lfs
-*.lws                   lfs
-*.lxo                   lfs
-*.ma                    lfs
-*.max                   lfs
-*.mb                    lfs
-*.obj                   lfs
-*.ply                   lfs
-*.skp                   lfs
-*.stl                   lfs
-*.ztl                   lfs
+*.3dm                        binary -filter -diff -merge -text
+*.3ds                        binary -filter -diff -merge -text
+*.blend                      binary -filter -diff -merge -text
+*.blend1                     binary -filter -diff -merge -text
+*.c4d                        binary -filter -diff -merge -text
+*.collada                    binary -filter -diff -merge -text
+*.dae                        binary -filter -diff -merge -text
+*.dxf                        binary -filter -diff -merge -text
+*.FBX                        binary -filter -diff -merge -text
+*.fbx                        binary -filter -diff -merge -text
+*.jas                        binary -filter -diff -merge -text
+*.lws                        binary -filter -diff -merge -text
+*.lxo                        binary -filter -diff -merge -text
+*.ma                         binary -filter -diff -merge -text
+*.max                        binary -filter -diff -merge -text
+*.mb                         binary -filter -diff -merge -text
+*.obj                        binary -filter -diff -merge -text
+*.ply                        binary -filter -diff -merge -text
+*.skp                        binary -filter -diff -merge -text
+*.stl                        binary -filter -diff -merge -text
+*.ztl                        binary -filter -diff -merge -text
 
 # Audio
-*.aif                   lfs
-*.aiff                  lfs
-*.it                    lfs
-*.mod                   lfs
-*.mp3                   lfs
-*.ogg                   lfs
-*.s3m                   lfs
-*.wav                   lfs
-*.xm                    lfs
+*.aif                        binary -filter -diff -merge -text
+*.aiff                       binary -filter -diff -merge -text
+*.it                         binary -filter -diff -merge -text
+*.mod                        binary -filter -diff -merge -text
+*.mp3                        binary -filter -diff -merge -text
+*.ogg                        binary -filter -diff -merge -text
+*.s3m                        binary -filter -diff -merge -text
+*.wav                        binary -filter -diff -merge -text
+*.xm                         binary -filter -diff -merge -text
 
 # Video
-*.asf                   lfs
-*.avi                   lfs
-*.flv                   lfs
-*.mov                   lfs
-*.mp4                   lfs
-*.mpeg                  lfs
-*.mpg                   lfs
-*.ogv                   lfs
-*.wmv                   lfs
+*.asf                        binary -filter -diff -merge -text
+*.avi                        binary -filter -diff -merge -text
+*.flv                        binary -filter -diff -merge -text
+*.mov                        binary -filter -diff -merge -text
+*.mp4                        binary -filter -diff -merge -text
+*.mpeg                       binary -filter -diff -merge -text
+*.mpg                        binary -filter -diff -merge -text
+*.ogv                        binary -filter -diff -merge -text
+*.wmv                        binary -filter -diff -merge -text
 
 # Images
-*.bmp                   lfs
-*.exr                   lfs
-*.gif                   lfs
-*.hdr                   lfs
-*.iff                   lfs
-*.jpeg                  lfs
-*.jpg                   lfs
-*.pict                  lfs
+*.bmp                        binary -filter -diff -merge -text
+*.exr                        binary -filter -diff -merge -text
+*.gif                        binary -filter -diff -merge -text
+*.hdr                        binary -filter -diff -merge -text
+*.iff                        binary -filter -diff -merge -text
+*.jpeg                       binary -filter -diff -merge -text
+*.jpg                        binary -filter -diff -merge -text
+*.pict                       binary -filter -diff -merge -text
 *.png                   binary
-*.psd                   lfs
-*.tga                   lfs
-*.tif                   lfs
-*.tiff                  lfs
-*.webp                  lfs
+*.psd                        binary -filter -diff -merge -text
+*.tga                        binary -filter -diff -merge -text
+*.tif                        binary -filter -diff -merge -text
+*.tiff                       binary -filter -diff -merge -text
+*.webp                       binary -filter -diff -merge -text
 
 # Compressed Archive
-*.7z                    lfs
-*.bz2                   lfs
-*.gz                    lfs
-*.rar                   lfs
-*.tar                   lfs
-*.zip                   lfs
+*.7z                         binary -filter -diff -merge -text
+*.bz2                        binary -filter -diff -merge -text
+*.gz                         binary -filter -diff -merge -text
+*.rar                        binary -filter -diff -merge -text
+*.tar                        binary -filter -diff -merge -text
+*.zip                        binary -filter -diff -merge -text
 
 # Compiled Dynamic Library
-*.dll                   lfs
-*.pdb                   lfs
-*.so                    lfs
+*.dll                        binary -filter -diff -merge -text
+*.pdb                        binary -filter -diff -merge -text
+*.so                         binary -filter -diff -merge -text
 
 # Fonts
-*.otf                   lfs
-*.ttf                   lfs
+*.otf                        binary -filter -diff -merge -text
+*.ttf                        binary -filter -diff -merge -text
 
 # Executable/Installer
-*.apk                   lfs
-*.exe                   lfs
+*.apk                        binary -filter -diff -merge -text
+*.exe                        binary -filter -diff -merge -text
 
 # Documents
-*.pdf                   lfs
+*.pdf                        binary -filter -diff -merge -text
 
 # ETC
-*.a                     lfs
-*.reason                lfs
-*.rns                   lfs
+*.a                          binary -filter -diff -merge -text
+*.reason                     binary -filter -diff -merge -text
+*.rns                        binary -filter -diff -merge -text
 
 # Spine export file for Unity
-*.skel.bytes            lfs
+*.skel.bytes                 binary -filter -diff -merge -text
 
 # Exceptions for .asset files such as lightning pre-baking
 LightingData.asset     binary
@@ -173,3 +173,10 @@ LightingData.asset     binary
 # Sprite PNGs are binary (Unity reimport must never text-merge them)
 Assets/Resources/Sprites/**/*.png binary -filter -diff -merge
 Assets/Resources/Textures/**/*.png binary -filter -diff -merge
+
+# Pull-abort proofing: Unity reimport must never dirty tracked art.
+# PNGs are plain binary git files (NO LFS anywhere in this repo);
+# .meta are LF text so Windows checkout never rewrites them.
+*.png                           binary -filter -diff -merge -text
+*.meta                          text eol=lf
+Assets/Resources/Sprites/**/*.png binary -filter -diff -merge -text

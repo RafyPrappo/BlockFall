@@ -50,6 +50,7 @@ namespace BlockFall.Character
         bool carrying;
         bool aiming;
         float climbPhase;   // alternating reach cycle while climbing
+        float runDistance;  // metres travelled: run frames keyed to ground speed, feet never slide
 
         // One-shot timers: <0 = inactive, else seconds elapsed.
         float headbuttT = -1f;
@@ -493,6 +494,7 @@ namespace BlockFall.Character
             visual.EyeL.localScale = new Vector3(1f, eyeScaleY, 1f);
             visual.EyeR.localScale = new Vector3(1f, eyeScaleY, 1f);
 
+            if (grounded) runDistance += speedX * dt;
             DriveBillboard(vel, grounded, speedX, time);
             ApplyFlashes();
         }
@@ -515,9 +517,10 @@ namespace BlockFall.Character
                 frame = vel.y > 2f ? 13 : (vel.y > -1f ? 14 : 15);
             else if (carrying || (interactor != null && interactor.IsCarrying))
                 frame = speedX > 0.4f
-                    ? 21 + ((int)(time * 7f) % 4) : 21;
+                    ? 21 + ((int)(runDistance / 0.55f) % 4 + 4) % 4 : 21;
             else if (speedX > 0.4f)
-                frame = 4 + ((int)(runPhase * 1.6f) % 8 + 8) % 8;
+                // 8-frame cycle per 2.2m stride: leg speed = ground speed.
+                frame = 4 + ((int)(runDistance / 0.275f) % 8 + 8) % 8;
             else
                 frame = (int)(time * 2f) % 4;
             bb.SetFrame(frame, facing);

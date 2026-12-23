@@ -47,7 +47,7 @@ namespace BlockFall.Character
             quadGo.AddComponent<MeshRenderer>();
             bb.quad = quadGo.transform;
             bb.BuildContactShadow();
-            bb.mat = BlockFallMaterials.MakeTransparentUnique(new Color(0.92f, 0.92f, 0.92f)); // neutral dim, no yellow cast
+            bb.mat = BlockFallMaterials.MakeTransparentUnique(Color.white); // neutral: no dim, no colour cast
             if (bb.mat.HasProperty("_Cull")) bb.mat.SetFloat("_Cull", 0f);
             if (bb.mat.HasProperty("_Cutoff")) bb.mat.SetFloat("_Cutoff", 0.5f);
             bb.mat.EnableKeyword("_ALPHATEST_ON");
@@ -134,6 +134,8 @@ namespace BlockFall.Character
             float w = height * aspect / Mathf.Max(0.001f, Mathf.Abs(lossy.x));
             float h = height / Mathf.Max(0.001f, Mathf.Abs(lossy.y));
             quad.localScale = new Vector3(w * facingSign, h, 1f);
+            quad.localPosition = new Vector3(0f,
+                (feetY + height * 0.5f) / Mathf.Max(0.001f, Mathf.Abs(lossy.y)), 0f);
         }
 
         public void SetTint(Color tint)

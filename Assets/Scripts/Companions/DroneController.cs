@@ -27,8 +27,8 @@ namespace BlockFall.Companions
         public static DroneController Instance { get; private set; }
 
         [Header("Flight")]
-        [Tooltip("Off-screen entry/exit distance. Camera design half-width is 9.0, so 10.2 starts truly off-screen.")]
-        public float entryDistance = 10.2f;
+        [Tooltip("Off-screen entry/exit distance. Camera design half-width is 8.0, so 8.7 starts just off-screen.")]
+        public float entryDistance = 8.7f;
         [Tooltip("Grip drop: box centre hangs this far under the hull, " +
                  "so hull hover = spawnY + gripDrop.")]
         public float gripDrop = 0.62f;
@@ -82,7 +82,7 @@ namespace BlockFall.Companions
         /// (shortest readable flight); centre columns alternate.</summary>
         public static float EntryXForTarget(float targetX,
                                             bool alternatePositive,
-                                            float entryDistance = 10.2f)
+                                            float entryDistance = 8.7f)
         {
             if (targetX > 0.3f) return entryDistance;
             if (targetX < -0.3f) return -entryDistance;
@@ -101,6 +101,13 @@ namespace BlockFall.Companions
         /// <summary>Send a courier in gripping heldBlock. leadSeconds
         /// is the spawner's time-to-release; the drone arrives just
         /// before it and hovers if release is delayed.</summary>
+        /// Entry side the next delivery will use (spawner builds the
+        /// held box there, so box and drone must agree).
+        public float PeekEntryX(float targetX)
+        {
+            return EntryXForTarget(targetX, alternateEntry, entryDistance);
+        }
+
         public void BeginDelivery(Block heldBlock, float targetX,
                                   float releaseY, float leadSeconds)
         {

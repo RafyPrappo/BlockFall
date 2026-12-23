@@ -225,7 +225,7 @@ namespace BlockFall.Environment
             // Neutral-dim tint so the photo sits behind gameplay instead
             // of reading as a pasted image at full brightness.
             Material mat = BlockFallMaterials.MakeTextured(
-                "warehouse_backdrop", new Color(0.80f, 0.80f, 0.80f),
+                "warehouse_backdrop", new Color(0.82f, 0.86f, 0.92f), // cool-neutral counter to warm photo
                 WallLow, 0.1f);
             // Quad, not cube: cube -Z face UVs render the texture
             // upside down (lamps at floor). Quad UVs are upright.
@@ -245,7 +245,7 @@ namespace BlockFall.Environment
             // Darken lower band so gameplay/boxes pop over the photo floor.
             Box(farLayer, "BackdropFloorShade", new Vector3(0f, 0.55f, 1.2f),
                 new Vector3(21f, 1.5f, 0.05f),
-                BlockFallMaterials.MakeTransparent(new Color(0.03f, 0.04f, 0.07f, 0.45f)));
+                BlockFallMaterials.MakeTransparent(new Color(0.03f, 0.04f, 0.07f, 0.32f)));
             return true;
         }
 
