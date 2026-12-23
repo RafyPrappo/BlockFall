@@ -253,6 +253,13 @@ namespace BlockFall.Environment
                          FindObjectsInactive.Include, FindObjectsSortMode.None))
             {
                 if (go == null) continue;
+                if (go.name.Contains("PadPost"))
+                {
+                    // Persisted orange/white pad post under Bolts:
+                    // destroy outright, disabling kept resurrecting it.
+                    Destroy(go);
+                    continue;
+                }
                 foreach (string n in names)
                 {
                     if (go.name != n) continue;

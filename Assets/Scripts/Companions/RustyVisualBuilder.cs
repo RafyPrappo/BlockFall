@@ -72,6 +72,9 @@ namespace BlockFall.Companions
             if (bb != null)
             {
                 foreach (Renderer r in Parts.AllRenderers) r.enabled = false;
+                // Whole primitive rig off: stray parts (orange/white
+                // post under Bolts) leaked past renderer disabling.
+                Parts.Root.gameObject.SetActive(false);
                 bb.gameObject.AddComponent<CompanionSpriteIdle>();
             }
         }
