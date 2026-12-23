@@ -1,4 +1,5 @@
 using BlockFall.Sectors;
+using BlockFall.Upgrades;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 using UnityEngine;
@@ -20,6 +21,7 @@ namespace BlockFall.UI
         GameObject mainPanel;
         GameObject settingsPanel;
         Button playButton;
+        Button upgradesButton;
         Button backButton;
 
         void Awake()
@@ -70,16 +72,20 @@ namespace BlockFall.UI
             // PLAY is the classic open-ended shift (Endless, bests
             // recorded); SECTORS opens the campaign/daily/records.
             playButton = BlockFallUI.ChunkyButton(mainPanel.transform, "PlayButton",
-                "PLAY", centre, new Vector2(0f, 95f), new Vector2(460f, 96f),
-                BlockFallUI.Accent, () => SectorSession.StartEndless(), 48);
+                "PLAY", centre, new Vector2(0f, 82f), new Vector2(460f, 88f),
+                BlockFallUI.Accent, () => SectorSession.StartEndless(), 46);
             BlockFallUI.ChunkyButton(mainPanel.transform, "SectorsButton",
-                "SECTORS", centre, new Vector2(0f, -18f), new Vector2(460f, 84f),
-                new Color(0.22f, 0.28f, 0.38f), () => SectorSelectUI.Show(), 40);
+                "SECTORS", centre, new Vector2(0f, -14f), new Vector2(460f, 80f),
+                new Color(0.22f, 0.28f, 0.38f), () => SectorSelectUI.Show(), 38);
+            upgradesButton = BlockFallUI.ChunkyButton(mainPanel.transform,
+                "UpgradesButton", "UPGRADES", centre, new Vector2(0f, -106f),
+                new Vector2(460f, 80f), new Color(0.22f, 0.28f, 0.38f),
+                ShowUpgrades, 38);
             BlockFallUI.ChunkyButton(mainPanel.transform, "SettingsButton",
-                "SETTINGS", centre, new Vector2(0f, -128f), new Vector2(460f, 84f),
-                new Color(0.22f, 0.28f, 0.38f), ShowSettings, 40);
+                "SETTINGS", centre, new Vector2(0f, -198f), new Vector2(460f, 80f),
+                new Color(0.22f, 0.28f, 0.38f), ShowSettings, 38);
             BlockFallUI.ChunkyButton(mainPanel.transform, "QuitButton",
-                "QUIT", centre, new Vector2(0f, -238f), new Vector2(460f, 84f),
+                "QUIT", centre, new Vector2(0f, -290f), new Vector2(460f, 80f),
                 new Color(0.22f, 0.28f, 0.38f), Quit, 40);
 
             BlockFallUI.Label(mainPanel.transform, "DailyHint",
@@ -184,6 +190,16 @@ namespace BlockFall.UI
             settingsPanel.SetActive(false);
             // Keep reference so navigation has a starting point.
             _ = first;
+        }
+
+        void ShowUpgrades()
+        {
+            mainPanel.SetActive(false);
+            UpgradeShopUI.Show(() =>
+            {
+                mainPanel.SetActive(true);
+                BlockFallUI.SelectFirst(upgradesButton);
+            });
         }
 
         void ShowSettings()

@@ -1,0 +1,40 @@
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace BlockFall.Upgrades
+{
+    /// <summary>
+    /// Zero-wiring entry point: creates the UpgradeApplier and
+    /// RunUpgradeSystem in every scene, so permanent upgrades, run
+    /// choices and meta-Gear banking work without editor setup or
+    /// GameManager edits. Both are per-scene singletons (Ensure()
+    /// de-duplicates if setup ever adds them explicitly), and both
+    /// idle harmlessly in scenes with no player/GameManager (menu).
+    /// </summary>
+    public static class UpgradeBootstrap
+    {
+        static bool hooked;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void Init()
+        {
+            if (!hooked)
+            {
+                hooked = true;
+                SceneManager.sceneLoaded += OnSceneLoaded;
+            }
+            EnsureSystems();
+        }
+
+        static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+        {
+            EnsureSystems();
+        }
+
+        static void EnsureSystems()
+        {
+            UpgradeApplier.Ensure();
+            RunUpgradeSystem.Ensure();
+        }
+    }
+}
