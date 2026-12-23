@@ -563,7 +563,7 @@ namespace BlockFall.Upgrades
                     // anything this close to a companion was launched.
                     if (Vector3.Distance(block.transform.position, centre) > 2.3f)
                         continue;
-                    int id = block.GetInstanceID();
+                    int id = block.GetEntityId().GetHashCode();
                     if (state.attempted.Contains(id)) continue;
                     state.attempted.Add(id);
                     if (state.attempted.Count > 64) state.attempted.Clear();
