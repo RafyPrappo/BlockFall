@@ -43,8 +43,20 @@ namespace BlockFall.Environment
             float sizeFromHeight = designHeight / 2f;
             float sizeFromWidth  = designWidth / (2f * screenAspect);
 
-            // Take the larger so BOTH dimensions are guaranteed visible
-            cam.orthographicSize = Mathf.Max(sizeFromHeight, sizeFromWidth);
+            // Pillarbox/letterbox to exact 16:9 design rect: arena
+            // fills frame, bars instead of empty void on wide screens.
+            float targetAspect = designWidth / designHeight;
+            if (screenAspect > targetAspect)
+            {
+                float w = targetAspect / screenAspect;
+                cam.rect = new Rect((1f - w) / 2f, 0f, w, 1f);
+            }
+            else
+            {
+                float h = screenAspect / targetAspect;
+                cam.rect = new Rect(0f, (1f - h) / 2f, 1f, h);
+            }
+            cam.orthographicSize = designHeight / 2f;
 
             transform.position = new Vector3(focusPoint.x, focusPoint.y, -10f);
         }

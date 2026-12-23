@@ -417,7 +417,7 @@ namespace BlockFall.Gameplay
             catchScanTimer = 0.05f;
 
             Vector3 centre = controlled.transform.position;
-            Block[] blocks = FindObjectsByType<Block>();
+            Block[] blocks = BlockRegistry.Snapshot();
             for (int i = 0; i < blocks.Length; i++)
             {
                 Block block = blocks[i];

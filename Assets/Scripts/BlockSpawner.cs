@@ -63,7 +63,7 @@ namespace BlockFall.Gameplay
             if (gm != null && (gm.IsPaused || gm.IsGameOver)) return;
             // Anti-flood: cap concurrent falls; ease off as arena fills.
             // A drone-held box is not falling yet and does not count.
-            int falling=0; foreach(Block b in FindObjectsByType<Block>(FindObjectsSortMode.None)) if(!b.isLanded && !b.IsHeld) falling++;
+            int falling=BlockRegistry.CountFalling();
             if (falling >= 3) { timer = Mathf.Max(timer, 0.35f); return; }
             float pressure = GridManager.Instance!=null ? GridManager.Instance.TotalBlocks : 0;
             timer -= Time.deltaTime / (pressure>=36?2.2f:pressure>=28?1.7f:pressure>=20?1.3f:1f);

@@ -118,13 +118,13 @@ namespace BlockFall.Gameplay
         {
             if (IsGameOver) return;
             int before = Stage;
-            Score += amount;
+            Score += amount; GameEvents.RaiseScore(Score);
             if (Stage > before)
                 FeelDirector.Ensure().OnStageUp(Stage,
                     at.HasValue ? at.Value : Vector3.zero);
         }
 
-        public void AddGears(int amount) { if (!IsGameOver) Gears += amount; }
+        public void AddGears(int amount) { if (!IsGameOver) { Gears += amount; GameEvents.RaiseGears(Gears); } }
 
         public void TogglePause() { SetPaused(!IsPaused); }
 

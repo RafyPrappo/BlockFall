@@ -284,7 +284,7 @@ namespace BlockFall.Sectors
             }
             if (Random.value > chance) return;
 
-            Block[] blocks = FindObjectsByType<Block>();
+            Block[] blocks = BlockRegistry.Snapshot();
             foreach (Block block in blocks)
             {
                 if (block == null || block.column != column
@@ -384,7 +384,7 @@ namespace BlockFall.Sectors
             blockCacheTimer -= Time.deltaTime;
             if (blockCacheTimer > 0f) return;
             blockCacheTimer = 0.25f;
-            blockCache = FindObjectsByType<Block>();
+            blockCache = BlockRegistry.Snapshot();
         }
 
         void UpdateMagnets()

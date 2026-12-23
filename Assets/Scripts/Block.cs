@@ -115,6 +115,8 @@ namespace BlockFall.Gameplay
             GridManager.Instance.RegisterBlock(column, row, this);
         }
 
+        void OnEnable(){ BlockRegistry.Register(this); GameEvents.RaiseBlockSpawned(this); }
+        void OnDisable(){ BlockRegistry.Unregister(this); GameEvents.RaiseBlockRemoved(this); }
         void Start()
         {
             foreach (Transform child in transform)
