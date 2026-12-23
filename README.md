@@ -10,9 +10,12 @@ survival game with Stack Attack in its DNA: controller-first,
 keyboard + mouse playable.
 
 - **Engine:** Unity 6000.6.5f1, URP (2D renderer — see decision below)
-- **Status:** playable vertical slice; professional-standards pass in
-  progress (namespaces/asmdefs, config assets, pooling, tests/CI landed;
-  audio, Input System migration and companion prefabs are next)
+- **Status:** playable vertical slice plus expansion pass — five-sector
+  campaign with a boss finale, enemy machines, permanent upgrades,
+  equipment shop, per-run choices, local co-op and retention
+  (see [docs/EXPANSION.md](docs/EXPANSION.md)); written and statically
+  reviewed without Unity, first compile/Play is the desktop checklist
+  in that doc
 - **Playfield:** drop zone 8 columns × 1.2 = **9.6 units** wide,
   delivery zones at x = ±6.3, spawn height 8.2, camera design 16 × 9.6
 
@@ -24,15 +27,37 @@ keyboard + mouse playable.
 | Run | Shift | X or B |
 | Jump | Space | A |
 | Crouch | Ctrl or S | Left stick down |
-| Catch / headbutt | Automatic on hat contact — position is the skill | Same |
+| Catch | E or K (hold) | RB / right trigger (hold) |
+| Headbutt | J (jump into a box from below) | Y |
+| Dash (i-frames) | L or Left Alt | LB |
+| Throw carried box | Hold F to aim, release to throw | Hold right-stick press |
+| Ground-pound | Tap crouch mid-air | Tap stick down mid-air |
 | Deliver | Walk into Rusty's (left) or Bolts' (right) pad while carrying | Same |
+| EMP / Repair kit | Q / G | D-pad up / D-pad left |
 | Pause | Esc or P | Start |
+| P2 join (co-op) | Numpad 0 or Right Ctrl — then arrows drive a companion | Any button on a second gamepad |
 
 Box types: **Useful** (score), **Light** / **Medium** (headbutt or
 deliver), and the hazards **Heavy Iron** (3 damage, stuns), **Fire**
 (burns while carried), **Ice** (slows), **Radiation** (damage + slow),
 **Magnetic** (disrupts, attracts Heavy Iron). Hazard share ramps from
-25% to 45% over three minutes; every 100 score is a new stage.
+25% to 45% over three minutes; every 100 score is a new stage (and a
+1-of-3 run-upgrade choice).
+
+## Expansion
+
+Menu **PLAY** is Endless; **SECTORS** is the campaign — Warehouse
+(score 300, then the Construct Conductor boss), Cold Storage (ice
+floor), Furnace Line (conveyors + vents), Magnetic Bay (curving
+drops), Blackout Depot (darkness) — with stars, unlocks and a daily
+challenge. Enemy machines (sweeper, magnet crane, forklift, drones)
+join from stage 2, and the Optimizer taunts throughout. Run earnings
+bank into one meta-Gears wallet (`MetaGears`, `bf_gears_meta`) that
+both shops spend: **UPGRADES** (8 permanent 3-level upgrades) and
+**EQUIPMENT** (hat/gloves/boots/suit sector counters + EMP/repair
+consumables). P2 can drop in any time and drive Rusty or Bolts.
+Full systems, tables, save keys, deferrals and the desktop test
+checklist: **[docs/EXPANSION.md](docs/EXPANSION.md)**.
 
 ## How to run
 
@@ -62,12 +87,18 @@ never collide with ours, and recompiles stay scoped:
 | `BlockFall.Tests` | `Assets/Tests/EditMode/` | EditMode tests; references Runtime + Test Framework |
 
 Namespaces: `BlockFall.Gameplay` (Block, spawner, grid, GameManager,
-interactor, status, object pool), `.Character` (Sorter visual/animator,
-player controller/health, shared materials), `.Boxes` (box types, visual
-builder, fall animator), `.UI` (HUD, menu, UI factory, settings),
-`.Environment` (warehouse background, camera fitter), `.Effects`
-(particle bursts, floating text, warning telegraph), `.Config`
-(ScriptableObjects), `.Editor` (setup tooling).
+interactor, status, object pool, co-op), `.Character` (Sorter
+visual/animator, player controller/health, shared materials), `.Boxes`
+(box types, visual builder, fall animator), `.UI` (HUD, menu, sector
+select, UI factory, settings), `.Environment` (warehouse background,
+camera fitter), `.Effects` (particle bursts, floating text, warning
+telegraph), `.Config` (ScriptableObjects), `.Sectors` (campaign,
+save/retention, daily, achievements), `.Enemies` (director, machines,
+boss, taunts), `.Upgrades` (meta wallet, permanent + run upgrades),
+`.Equipment` (shop catalog/state/effects, playfield width), `.Audio`,
+`.Feel`, `.Companions`, `.Input`, `.Editor` (setup tooling). All
+runtime code is the single `BlockFall.Runtime` assembly, so expansion
+systems reference each other directly.
 
 Design notes worth knowing before changing things:
 
@@ -169,8 +200,10 @@ editor open to confirm nothing references them. Unity regenerates
 
 EditMode tests (`Assets/Tests/EditMode/`) cover box-data sanity, grid
 geometry (including the 9.6-wide drop zone), stage/score math, the
-spawn-weight table, and config defaults. Run them in Unity via
-**Window → General → Test Runner → EditMode**.
+spawn-weight table, config defaults, the equipment catalog, and
+expansion pure logic (meta-Gear conversion, dash multiplier combine,
+sector catalog shape/width, upgrade costs, daily determinism). Run
+them in Unity via **Window → General → Test Runner → EditMode**.
 
 CI (`.github/workflows/unity-ci.yml`) has two tiers:
 
