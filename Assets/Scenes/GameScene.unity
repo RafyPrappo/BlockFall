@@ -3369,7 +3369,7 @@ MonoBehaviour:
   walkSpeed: 5
   runSpeed: 9
   crouchSpeed: 2.5
-  jumpForce: 9
+  jumpForce: 6.2
   groundCheckDistance: 0.75
   crouchHeightMultiplier: 0.5
 --- !u!1 &2146293352

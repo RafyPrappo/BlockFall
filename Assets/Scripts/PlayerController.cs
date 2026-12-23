@@ -68,7 +68,7 @@ namespace BlockFall.Character
         public float crouchSpeed = 2.5f;
 
         [Header("Jump")]
-        public float jumpForce = 7.6f; // ~2.9u jump: clears 3 blocks (2.85u)
+        public float jumpForce = 6.2f; // lower hop, clears 2 blocks
         public float groundCheckDistance = 0.9f;
         [Tooltip("Grace period to still jump after leaving a ledge.")]
         public float coyoteTime = 0.10f;

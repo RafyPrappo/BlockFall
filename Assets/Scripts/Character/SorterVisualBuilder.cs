@@ -142,7 +142,7 @@ namespace BlockFall.Character
             // (devastated look). Rig stays as fallback + animator target;
             // shadow blobs live outside VisualRoot and stay visible.
             Billboard = SpriteBillboard.Create(transform, "Sorter", "sorter",
-                33, 3.15f, -1f, -1.15f, 101);
+                33, 3.94f, -1.47f, -1.15f, 101);
             if (Billboard != null)
                 foreach (Renderer r in AllRenderers) r.enabled = false;
         }

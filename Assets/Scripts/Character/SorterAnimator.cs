@@ -518,7 +518,7 @@ namespace BlockFall.Character
             else if (carrying || (interactor != null && interactor.IsCarrying))
                 // Carry-walk frames 25-32: carry upper body + run-cycle
                 // legs, distance-keyed like the run so legs move.
-                frame = speedX > 0.4f
+                frame = speedX > 0.15f
                     ? 25 + ((int)(runDistance / 0.275f) % 8 + 8) % 8 : 21;
             else if (speedX > 0.4f)
                 // 8-frame cycle per 2.2m stride: leg speed = ground speed.

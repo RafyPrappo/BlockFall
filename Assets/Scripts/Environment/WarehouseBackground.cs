@@ -253,7 +253,20 @@ namespace BlockFall.Environment
                          FindObjectsInactive.Include, FindObjectsSortMode.None))
             {
                 if (go == null) continue;
-                if (go.name.Contains("PadPost"))
+                // Geometry sweep: any thin tall post near companion pads
+                // (persisted under unknown names) is destroyed.
+                Renderer gr = go.GetComponent<Renderer>();
+                if (gr != null && go.transform.parent == null)
+                {
+                    Vector3 sz = gr.bounds.size; Vector3 c = gr.bounds.center;
+                    if (sz.x < 0.35f && sz.y > 0.25f && sz.y < 1.6f
+                        && Mathf.Abs(c.x) > 5.8f && c.y < 1.4f
+                        && !go.name.Contains("Companion")
+                        && !go.name.Contains("Rusty") && !go.name.Contains("Bolts"))
+                    { Destroy(go); continue; }
+                }
+                if (go.name.Contains("PadPost") || go.name.Contains("Pillar")
+                    || go.name.Contains("PadEdge"))
                 {
                     // Persisted orange/white pad post under Bolts:
                     // destroy outright, disabling kept resurrecting it.
