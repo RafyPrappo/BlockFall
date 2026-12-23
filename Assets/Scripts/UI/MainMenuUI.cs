@@ -72,20 +72,25 @@ namespace BlockFall.UI
             // PLAY is the classic open-ended shift (Endless, bests
             // recorded); SECTORS opens the campaign/daily/records.
             playButton = BlockFallUI.ChunkyButton(mainPanel.transform, "PlayButton",
-                "PLAY", centre, new Vector2(0f, 82f), new Vector2(460f, 88f),
-                BlockFallUI.Accent, () => SectorSession.StartEndless(), 46);
+                "PLAY", centre, new Vector2(0f, 98f), new Vector2(460f, 76f),
+                BlockFallUI.Accent, () => SectorSession.StartEndless(), 44);
             BlockFallUI.ChunkyButton(mainPanel.transform, "SectorsButton",
-                "SECTORS", centre, new Vector2(0f, -14f), new Vector2(460f, 80f),
-                new Color(0.22f, 0.28f, 0.38f), () => SectorSelectUI.Show(), 38);
+                "SECTORS", centre, new Vector2(0f, 16f), new Vector2(460f, 72f),
+                new Color(0.22f, 0.28f, 0.38f), () => SectorSelectUI.Show(), 36);
             upgradesButton = BlockFallUI.ChunkyButton(mainPanel.transform,
-                "UpgradesButton", "UPGRADES", centre, new Vector2(0f, -106f),
-                new Vector2(460f, 80f), new Color(0.22f, 0.28f, 0.38f),
-                ShowUpgrades, 38);
+                "UpgradesButton", "UPGRADES", centre, new Vector2(0f, -64f),
+                new Vector2(460f, 72f), new Color(0.22f, 0.28f, 0.38f),
+                ShowUpgrades, 36);
+            BlockFallUI.ChunkyButton(mainPanel.transform, "EquipmentButton",
+                "EQUIPMENT", centre, new Vector2(0f, -144f), new Vector2(460f, 72f),
+                new Color(0.22f, 0.28f, 0.38f),
+                () => BlockFall.Equipment.EquipmentShopUI.Open(
+                    () => BlockFallUI.SelectFirst(playButton)), 36);
             BlockFallUI.ChunkyButton(mainPanel.transform, "SettingsButton",
-                "SETTINGS", centre, new Vector2(0f, -198f), new Vector2(460f, 80f),
-                new Color(0.22f, 0.28f, 0.38f), ShowSettings, 38);
+                "SETTINGS", centre, new Vector2(0f, -224f), new Vector2(460f, 72f),
+                new Color(0.22f, 0.28f, 0.38f), ShowSettings, 36);
             BlockFallUI.ChunkyButton(mainPanel.transform, "QuitButton",
-                "QUIT", centre, new Vector2(0f, -290f), new Vector2(460f, 80f),
+                "QUIT", centre, new Vector2(0f, -304f), new Vector2(460f, 72f),
                 new Color(0.22f, 0.28f, 0.38f), Quit, 40);
 
             BlockFallUI.Label(mainPanel.transform, "DailyHint",
@@ -95,9 +100,9 @@ namespace BlockFall.UI
                 TextAnchor.MiddleCenter, FontStyle.Italic);
 
             BlockFallUI.Label(mainPanel.transform, "ControlsHint",
-                "Move: A/D or Left Stick   |   Run: Shift or X/B   |   Jump: Space or A   |   Headbutt: J or Y   |   Catch: E or RB   |   Pause: Esc / Start",
+                "Move: A/D or Left Stick   |   Run: Shift or X/B   |   Jump: Space or A   |   Headbutt: J or Y   |   Catch: E or RB   |   EMP: Q   |   Repair: G   |   Pause: Esc / Start",
                 26, BlockFallUI.Dim, new Vector2(0.5f, 0f), new Vector2(0f, 86f),
-                new Vector2(1500f, 44f), TextAnchor.MiddleCenter, FontStyle.Normal);
+                new Vector2(1800f, 44f), TextAnchor.MiddleCenter, FontStyle.Normal);
             BlockFallUI.Label(mainPanel.transform, "Footer",
                 "BLOCK FALL  |  Prappo & Pretom  |  v0.1",
                 26, BlockFallUI.Dim, new Vector2(0.5f, 0f), new Vector2(0f, 38f),

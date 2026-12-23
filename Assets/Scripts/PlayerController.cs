@@ -1,6 +1,7 @@
 using BlockFall.Audio;
 using BlockFall.Boxes;
 using BlockFall.Effects;
+using BlockFall.Equipment;
 using BlockFall.Feel;
 using BlockFall.Gameplay;
 using BlockFall.Input;
@@ -577,9 +578,11 @@ namespace BlockFall.Character
 
         private void ClampToPlayfield()
         {
-            // Stay inside the 16-wide playfield (zones end at +/-7.4).
+            // Stay inside the playfield (base zones end at +/-7.4;
+            // wider sectors widen this via PlayfieldWidthConfig).
             Vector3 pos = rb.position;
-            pos.x = Mathf.Clamp(pos.x, -7.4f, 7.4f);
+            float clampX = PlayfieldWidthConfig.PlayerClampX;
+            pos.x = Mathf.Clamp(pos.x, -clampX, clampX);
             pos.z = 0f;
             rb.position = pos;
         }

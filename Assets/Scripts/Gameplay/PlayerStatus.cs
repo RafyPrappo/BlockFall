@@ -22,9 +22,20 @@ namespace BlockFall.Gameplay
 
         PlayerHealth health;
         SorterAnimator animator;
+        bool slowFromIce;   // slow source, so Ice Cleats clear only ice slow
+
+        // Equipment immunities, set by EquipmentEffects from the equipped
+        // gear (Thermal/Radiation Suit, Ice Cleats, Insulated Gloves).
+        // Checked in ApplyCatchEffect; equipping mid-effect is handled by
+        // EquipmentEffects polling the granular Clear* methods below.
+        public bool burnImmune;
+        public bool radiationImmune;
+        public bool iceSlowImmune;
+        public bool disruptImmune;
 
         public bool IsStunned { get { return stunTimer > 0f; } }
         public bool IsSlowed { get { return slowTimer > 0f; } }
+        public bool SlowFromIce { get { return slowTimer > 0f && slowFromIce; } }
         public bool IsBurning { get { return burnTimer > 0f; } }
         public bool IsDisrupted { get { return disruptTimer > 0f; } }
 
@@ -50,6 +61,7 @@ namespace BlockFall.Gameplay
         {
             float dt = Time.deltaTime;
             slowTimer = Mathf.Max(0f, slowTimer - dt);
+            if (slowTimer <= 0f) slowFromIce = false;
             stunTimer = Mathf.Max(0f, stunTimer - dt);
             disruptTimer = Mathf.Max(0f, disruptTimer - dt);
 
@@ -74,14 +86,19 @@ namespace BlockFall.Gameplay
             switch (BoxTypes.Get(type).catchEffect)
             {
                 case CatchEffect.BurnOverTime:
+                    if (burnImmune) break; // Thermal Suit
                     burnTimer = Mathf.Max(burnTimer, 3f);
                     if (burnTick <= 0f) burnTick = 1f;
                     break;
                 case CatchEffect.Slow:
+                    if (iceSlowImmune) break; // Ice Cleats
                     slowTimer = Mathf.Max(slowTimer, 3f);
+                    slowFromIce = true;
                     break;
                 case CatchEffect.DamageAndSlow:
+                    if (radiationImmune) break; // Radiation Suit: no bite, no slow
                     slowTimer = Mathf.Max(slowTimer, 3f);
+                    slowFromIce = false;
                     if (health != null) health.TakeDamage(1, false); // status bite: soft
                     break;
                 case CatchEffect.Stun:
@@ -89,14 +106,24 @@ namespace BlockFall.Gameplay
                     if (animator != null) animator.PlayHurt();
                     break;
                 case CatchEffect.Disrupt:
+                    if (disruptImmune) break; // Insulated Gloves
                     disruptTimer = Mathf.Max(disruptTimer, 2.5f);
                     break;
             }
         }
 
+        // Granular clears (equipment equipping mid-effect, sector cleanses).
+        public void ClearBurn() { burnTimer = 0f; burnTick = 0f; }
+        public void ClearSlow() { slowTimer = 0f; slowFromIce = false; }
+        public void ClearStun() { stunTimer = 0f; }
+        public void ClearDisrupt() { disruptTimer = 0f; }
+
         public void ClearAll()
         {
-            burnTimer = slowTimer = stunTimer = disruptTimer = 0f;
+            ClearBurn();
+            ClearSlow();
+            ClearStun();
+            ClearDisrupt();
         }
     }
 }

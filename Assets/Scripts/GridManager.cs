@@ -1,3 +1,4 @@
+using BlockFall.Equipment;
 using UnityEngine;
 
 namespace BlockFall.Gameplay
@@ -20,6 +21,9 @@ namespace BlockFall.Gameplay
         private void Awake()
         {
             Instance = this;
+            // Sector playfield width (default 8 = 9.6 units). Set via
+            // PlayfieldWidthConfig.SetWidth before the scene loads.
+            columns = PlayfieldWidthConfig.Columns;
             columnHeights = new int[columns];
             grid = new Block[columns, maxRows];
         }
