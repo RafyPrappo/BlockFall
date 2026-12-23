@@ -462,9 +462,9 @@ namespace BlockFall.Editor
             grade.postExposure.overrideState = true;
             grade.postExposure.value = 0f;
             grade.contrast.overrideState = true;
-            grade.contrast.value = 18f;
+            grade.contrast.value = 8f;
             grade.saturation.overrideState = true;
-            grade.saturation.value = 10f;
+            grade.saturation.value = 0f;
 
             EditorUtility.SetDirty(profile);
             AssetDatabase.SaveAssets();

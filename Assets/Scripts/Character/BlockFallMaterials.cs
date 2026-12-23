@@ -75,7 +75,7 @@ namespace BlockFall.Character
         public static Color KeyTint(Color c, float f = 1.28f)
         {
             Color s = Shade(c, f);
-            return Clamp(Color.Lerp(s, new Color(0.94f, 0.82f, 0.58f, c.a), 0.10f));
+            return Clamp(s); // neutral key, no amber cast
         }
 
         /// <summary>Cool rim-light version of a colour (right silhouette

@@ -20,6 +20,7 @@ namespace BlockFall.Character
         float height;
         float feetY;
         int current = -1;
+        float facingSign = 1f;
         public bool Ready { get; private set; }
 
         public static SpriteBillboard Create(Transform parent, string folder,
@@ -46,7 +47,7 @@ namespace BlockFall.Character
             quadGo.AddComponent<MeshRenderer>();
             bb.quad = quadGo.transform;
             bb.BuildContactShadow();
-            bb.mat = BlockFallMaterials.MakeTransparentUnique(new Color(0.80f, 0.74f, 0.68f)); // warm-dim: sit in scene light, not pasted
+            bb.mat = BlockFallMaterials.MakeTransparentUnique(new Color(0.92f, 0.92f, 0.92f)); // neutral dim, no yellow cast
             if (bb.mat.HasProperty("_Cull")) bb.mat.SetFloat("_Cull", 0f);
             if (bb.mat.HasProperty("_Cutoff")) bb.mat.SetFloat("_Cutoff", 0.5f);
             bb.mat.EnableKeyword("_ALPHATEST_ON");
@@ -117,10 +118,22 @@ namespace BlockFall.Character
             // so per-frame aspect changes can never stretch/thin-fat.
             Texture2D refTex = frames[0] != null ? frames[0] : tex;
             float aspect = (float)refTex.width / Mathf.Max(1, refTex.height);
+            facingSign = Mathf.Sign(facing == 0f ? 1f : facing);
             float w = height * aspect;
-            quad.localScale = new Vector3(w * Mathf.Sign(facing == 0f ? 1f : facing),
-                height, 1f);
+            quad.localScale = new Vector3(w * facingSign, height, 1f);
             quad.localPosition = new Vector3(0f, feetY + height * 0.5f, 0f);
+        }
+
+        // World-aspect guard: parent squash/stretch or non-uniform
+        // scale can never thin/fat the sprite.
+        void LateUpdate()
+        {
+            if (!Ready || quad == null || frames[0] == null) return;
+            Vector3 lossy = transform.lossyScale;
+            float aspect = (float)frames[0].width / Mathf.Max(1, frames[0].height);
+            float w = height * aspect / Mathf.Max(0.001f, Mathf.Abs(lossy.x));
+            float h = height / Mathf.Max(0.001f, Mathf.Abs(lossy.y));
+            quad.localScale = new Vector3(w * facingSign, h, 1f);
         }
 
         public void SetTint(Color tint)

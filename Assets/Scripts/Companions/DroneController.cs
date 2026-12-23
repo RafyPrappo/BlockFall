@@ -31,7 +31,7 @@ namespace BlockFall.Companions
         public float entryDistance = 10.2f;
         [Tooltip("Grip drop: box centre hangs this far under the hull, " +
                  "so hull hover = spawnY + gripDrop.")]
-        public float gripDrop = 0.80f;
+        public float gripDrop = 0.62f;
         public float exitSpeed = 10f;
 
         [Header("Feel")]
@@ -345,7 +345,7 @@ namespace BlockFall.Companions
             }
             float pendulumX = Mathf.Clamp(-velocity.x * 0.045f,
                                           -0.38f, 0.38f);
-            float gripDrop = fleet != null ? fleet.gripDrop : 0.80f;
+            float gripDrop = fleet != null ? fleet.gripDrop : 0.62f;
             carriedBlock.transform.position = new Vector3(
                 transform.position.x + pendulumX,
                 transform.position.y - gripDrop, 0f);

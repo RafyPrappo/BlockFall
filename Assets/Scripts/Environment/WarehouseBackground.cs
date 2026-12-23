@@ -222,10 +222,10 @@ namespace BlockFall.Environment
         {
             Texture2D tex = BlockFallMaterials.LoadTexture("warehouse_backdrop");
             if (tex == null) return false;
-            // Warm-dim tint so the photo sits behind gameplay instead
+            // Neutral-dim tint so the photo sits behind gameplay instead
             // of reading as a pasted image at full brightness.
             Material mat = BlockFallMaterials.MakeTextured(
-                "warehouse_backdrop", new Color(0.78f, 0.74f, 0.70f),
+                "warehouse_backdrop", new Color(0.80f, 0.80f, 0.80f),
                 WallLow, 0.1f);
             // Quad, not cube: cube -Z face UVs render the texture
             // upside down (lamps at floor). Quad UVs are upright.

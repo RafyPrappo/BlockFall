@@ -93,7 +93,7 @@ namespace BlockFall.Gameplay
             if (Object.FindFirstObjectByType<DroneController>() == null)
             {
                 GameObject drone = new GameObject("BF_Drone");
-                drone.transform.position = new Vector3(0f, 9.0f, 0.3f);
+                drone.transform.position = new Vector3(0f, 7.6f, 0.3f);
                 drone.AddComponent<DroneController>();
             }
         }

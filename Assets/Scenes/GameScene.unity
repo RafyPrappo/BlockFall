@@ -2535,7 +2535,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BlockSpawner
   blockPrefab: {fileID: 9029265482340612207, guid: 196cef396d9910d46911963cc0619e30, type: 3}
   spawnInterval: 2
-  spawnY: 7
+  spawnY: 6.95
 --- !u!4 &1291167600
 Transform:
   m_ObjectHideFlags: 0
