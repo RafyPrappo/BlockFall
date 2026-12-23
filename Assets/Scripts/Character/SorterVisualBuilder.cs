@@ -17,8 +17,9 @@ namespace BlockFall.Character
     /// collider, jump and headbutt reach are unchanged) and lifted so the
     /// feet stay planted at capsule y = -1. Hat top lands at y ~= +1.53.
     /// Spacious-framing pass: 1.35 -> 1.18 so the Sorter reads smaller
-    /// against the wider 20.8 x 11.7 stage (~22% of screen height,
-    /// was ~30%); collider/jump/headbutt reach are untouched.
+    /// against the stage (~25% of screen height on the 18.0 x 10.125
+    /// arena rect, was ~30% pre-spacious); collider/jump/headbutt
+    /// reach are untouched.
     /// Face looks toward -Z (toward the orthographic camera).
     /// Depth pass: same fake light rig as the boxes (BlockFallMaterials
     /// key top-left warm / rim right cool) — key highlights on the hat
@@ -34,7 +35,7 @@ namespace BlockFall.Character
         [Tooltip("If true, hides MeshRenderers that were already on this object (e.g. the placeholder capsule). Default off so nothing changes until you ask.")]
         public bool hideExistingRenderers = false;
 
-        [Tooltip("Overall visual scale. 1 = fills the 2-unit capsule; 1.18 = smaller against the spacious stage, feet stay planted.")]
+        [Tooltip("Overall visual scale. 1 = fills the 2-unit capsule; 1.18 = smaller against the arena stage, feet stay planted.")]
         public float visualScale = 1.18f;
 
         // Part references (filled in Awake, used by SorterAnimator).

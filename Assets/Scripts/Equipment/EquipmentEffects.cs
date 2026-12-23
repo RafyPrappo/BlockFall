@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Reflection;
 using BlockFall.Audio;
 using BlockFall.Character;
@@ -88,9 +89,10 @@ namespace BlockFall.Equipment
         string lastHatId = "";
         bool sectorIceFloor, sectorConveyorFloor, sectorBlackout;
 
-        // HUD overlay.
+        // HUD overlay: icon chips (shape icon + count + key badge),
+        // never plain "EMP x2 [Q]" text lines.
         GameObject hudRoot;
-        Text empText, repairText, shieldText;
+        ConsumableChip empChip, repairChip, shieldChip;
         Image flashImage;
         float flashAlpha;
         string lastHudKey = "";
@@ -505,45 +507,376 @@ namespace BlockFall.Equipment
                     message, new Color(1f, 0.75f, 0.4f), 0.85f);
         }
 
-        // ---------- HUD overlay ----------
+        // ---------- HUD overlay: icon chips ----------
+
+        enum ChipIcon { Bolt, RepairCross, Shield }
+
+        // One icon shape piece; tint is its lit colour, alpha its
+        // weight within the icon (highlight pieces sit lower).
+        class ChipPart
+        {
+            public Graphic image;
+            public Color tint;
+            public float alpha = 1f;
+        }
+
+        class ConsumableChip
+        {
+            public GameObject root;
+            public Color accent;
+            public Image border, bg, well, gloss, slash;
+            public Image badge, badgeShadow;
+            public Text label, count, badgeText;
+            public readonly List<ChipPart> parts = new List<ChipPart>();
+            // Pieces painted in the well colour to punch a hole in
+            // the icon (repair ring, shield inset).
+            public readonly List<Graphic> cutouts = new List<Graphic>();
+        }
+
+        static readonly Color EmpAccent = new Color(0.45f, 0.95f, 1f);
+        static readonly Color RepairAccent = new Color(0.45f, 1f, 0.55f);
+        static readonly Color ShieldAccent = new Color(1f, 0.82f, 0.30f);
+        static readonly Color ChipBg = new Color(0.085f, 0.11f, 0.16f, 0.90f);
+        static readonly Color ChipBgOff = new Color(0.07f, 0.09f, 0.12f, 0.62f);
+        static readonly Color PartOff = new Color(0.55f, 0.60f, 0.68f);
 
         void BuildHud()
         {
             Canvas canvas = BlockFallUI.MakeCanvas("BF_EquipmentHud", 24);
             canvas.transform.SetParent(transform, false);
-            Vector2 bottomLeft = new Vector2(0f, 0f);
 
+            // Transparent hotbar row bottom-left (x 32..416, y 28..108):
+            // two 184x80 chips with a 16px gap; the shield chip only
+            // joins the row (to the right) while a hard hat is worn.
             hudRoot = new GameObject("BF_ConsumableHud");
             hudRoot.transform.SetParent(canvas.transform, false);
             RectTransform rt = hudRoot.AddComponent<RectTransform>();
-            rt.anchorMin = bottomLeft; rt.anchorMax = bottomLeft;
-            rt.anchoredPosition = new Vector2(205f, 82f);
-            rt.sizeDelta = new Vector2(390f, 144f);
-            Image panel = hudRoot.AddComponent<Image>();
-            panel.sprite = BlockFallUI.Rounded;
-            panel.type = Image.Type.Sliced;
-            panel.color = new Color(0.10f, 0.12f, 0.16f, 0.72f);
-            panel.raycastTarget = false;
+            rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.zero;
+            rt.anchoredPosition = new Vector2(224f, 68f);
+            rt.sizeDelta = new Vector2(384f, 80f);
 
-            empText = BlockFallUI.Label(hudRoot.transform, "EmpCount", "", 30,
-                BlockFallUI.Cream, new Vector2(0.5f, 0.5f), new Vector2(0f, 44f),
-                new Vector2(370f, 42f), TextAnchor.MiddleLeft);
-            repairText = BlockFallUI.Label(hudRoot.transform, "RepairCount", "", 30,
-                BlockFallUI.Cream, new Vector2(0.5f, 0.5f), new Vector2(0f, 2f),
-                new Vector2(370f, 42f), TextAnchor.MiddleLeft);
-            shieldText = BlockFallUI.Label(hudRoot.transform, "ShieldCount", "", 30,
-                new Color(1f, 0.85f, 0.35f), new Vector2(0.5f, 0.5f),
-                new Vector2(0f, -40f), new Vector2(370f, 42f), TextAnchor.MiddleLeft);
-            foreach (Text t in new[] { empText, repairText, shieldText })
-                t.raycastTarget = false;
+            empChip = BuildChip(hudRoot.transform, "EmpChip",
+                new Vector2(-100f, 0f), new Vector2(184f, 80f),
+                EmpAccent, "EMP", "Q", ChipIcon.Bolt);
+            repairChip = BuildChip(hudRoot.transform, "RepairChip",
+                new Vector2(100f, 0f), new Vector2(184f, 80f),
+                RepairAccent, "REPAIR", "G", ChipIcon.RepairCross);
+            shieldChip = BuildChip(hudRoot.transform, "ShieldChip",
+                new Vector2(268f, 0f), new Vector2(128f, 80f),
+                ShieldAccent, "SHIELD", null, ChipIcon.Shield);
+            shieldChip.root.SetActive(false);
 
-            // EMP flash, above the HUD panel, never blocks input.
+            // EMP flash, above the chips, never blocks input.
             flashImage = BlockFallUI.PanelImage(canvas.transform, "BF_EmpFlash",
                 new Color(0.75f, 0.95f, 1f, 0f), new Vector2(0.5f, 0.5f),
                 Vector2.zero, new Vector2(1920f, 1080f));
             flashImage.raycastTarget = false;
 
             hudRoot.SetActive(false);
+        }
+
+        // Chip anatomy, left to right: tinted icon well (shape icon,
+        // no font glyphs — they render as boxes in the built-in
+        // font), count over a tiny label, round key-cap badge.
+        ConsumableChip BuildChip(Transform parent, string name, Vector2 pos,
+            Vector2 size, Color accent, string label, string key, ChipIcon icon)
+        {
+            ConsumableChip chip = new ConsumableChip { accent = accent };
+
+            chip.border = ChipPanel(parent, name + "Border",
+                new Color(accent.r, accent.g, accent.b, 0.5f), pos, size + new Vector2(4f, 4f));
+            chip.root = chip.border.gameObject;
+            chip.bg = ChipPanel(chip.root.transform, name + "Bg", ChipBg,
+                Vector2.zero, size);
+            chip.gloss = ChipBar(chip.root.transform, name + "Gloss",
+                new Color(1f, 1f, 1f, 0.07f),
+                new Vector2(0f, size.y * 0.5f - 7f),
+                new Vector2(size.x - 36f, 3f), 0f);
+
+            float wellSize = key != null ? 52f : 44f;
+            float wellX = -size.x * 0.5f + wellSize * 0.5f + 7f;
+            chip.well = ChipPanel(chip.root.transform, name + "Well",
+                new Color(accent.r, accent.g, accent.b, 0.20f),
+                new Vector2(wellX, 0f), new Vector2(wellSize, wellSize));
+            BuildIcon(chip, icon, new Vector2(wellX, 0f));
+            // Disabled slash across the well, toggled by RefreshChip.
+            chip.slash = ChipBar(chip.root.transform, name + "Slash",
+                new Color(1f, 0.42f, 0.38f, 0.85f),
+                new Vector2(wellX, 0f), new Vector2(wellSize + 2f, 5f), -32f);
+            chip.slash.gameObject.SetActive(false);
+
+            float textRight = key != null ? size.x * 0.5f - 42f : size.x * 0.5f - 4f;
+            float textLeft = wellX + wellSize * 0.5f;
+            Vector2 textPos = new Vector2((textLeft + textRight) * 0.5f, 0f);
+            Vector2 textSize = new Vector2(textRight - textLeft + 16f, 40f);
+            chip.count = ChipLabel(chip.root.transform, name + "Count", "x0", 34,
+                BlockFallUI.Cream, textPos + new Vector2(0f, 13f), textSize);
+            chip.label = ChipLabel(chip.root.transform, name + "Label", label, 14,
+                Color.Lerp(accent, BlockFallUI.Cream, 0.35f),
+                textPos + new Vector2(0f, -19f), new Vector2(textSize.x, 22f));
+
+            if (key != null)
+            {
+                // Key cap: pale disc, darker shadow peeking below it.
+                Vector2 badgePos = new Vector2(size.x * 0.5f - 25f, 2f);
+                chip.badgeShadow = ChipPanel(chip.root.transform, name + "BadgeShadow",
+                    new Color(0f, 0f, 0f, 0.45f),
+                    badgePos + new Vector2(0f, -4f), new Vector2(34f, 34f));
+                chip.badge = ChipPanel(chip.root.transform, name + "Badge",
+                    new Color(0.94f, 0.95f, 0.97f, 1f), badgePos,
+                    new Vector2(34f, 34f));
+                chip.badgeText = ChipLabel(chip.root.transform, name + "Key", key, 19,
+                    BlockFallUI.Ink, badgePos + new Vector2(0f, 1f),
+                    new Vector2(34f, 30f));
+            }
+            return chip;
+        }
+
+        // Shape icons built from rotated bars / squircles, centred
+        // on the well. Parts register their lit tint so the disabled
+        // state can grey the whole icon in one pass.
+        void BuildIcon(ConsumableChip chip, ChipIcon icon, Vector2 at)
+        {
+            Transform root = chip.root.transform;
+            Color accent = chip.accent;
+            switch (icon)
+            {
+                case ChipIcon.Bolt:
+                    // True lightning silhouette (polygon mesh — bars
+                    // read as a slanted stick), pale inner bolt shine.
+                    Vector2[] bolt =
+                    {
+                        new Vector2(10f, 24f), new Vector2(-12f, -4f),
+                        new Vector2(0f, -4f), new Vector2(-8f, -24f),
+                        new Vector2(14f, 6f), new Vector2(2f, 6f),
+                    };
+                    IconPolygon(chip, root, accent, 1f, at, bolt, 1f);
+                    IconPolygon(chip, root, BlockFallUI.Cream, 0.85f,
+                        at + new Vector2(1f, 3f), bolt, 0.52f);
+                    break;
+                case ChipIcon.RepairCross:
+                    // Ring (outer disc + well-coloured cutout) with a
+                    // bold cross and a pale diamond heart.
+                    IconPanel(chip, root, accent, 1f, at, new Vector2(42f, 42f));
+                    chip.cutouts.Add(ChipPanel(root, "RepairRingHole", ChipBg,
+                        at, new Vector2(33f, 33f)));
+                    IconBar(chip, root, accent, 1f, at, new Vector2(11f, 27f), 0f);
+                    IconBar(chip, root, accent, 1f, at, new Vector2(27f, 11f), 0f);
+                    IconBar(chip, root, BlockFallUI.Cream, 0.95f, at,
+                        new Vector2(9f, 9f), 45f);
+                    break;
+                case ChipIcon.Shield:
+                    // Shield silhouette, well-coloured inset, gold core.
+                    Vector2[] shield =
+                    {
+                        new Vector2(-16f, 18f), new Vector2(16f, 18f),
+                        new Vector2(16f, -2f), new Vector2(0f, -20f),
+                        new Vector2(-16f, -2f),
+                    };
+                    IconPolygon(chip, root, accent, 1f, at, shield, 1f);
+                    chip.cutouts.Add(MakePolygon(root, "ShieldInset", ChipBg,
+                        at, shield, 0.72f));
+                    IconBar(chip, root, accent, 1f, at + new Vector2(0f, 1f),
+                        new Vector2(12f, 12f), 45f);
+                    break;
+            }
+        }
+
+        static Image ChipPanel(Transform parent, string name, Color color,
+            Vector2 pos, Vector2 size)
+        {
+            Image img = BlockFallUI.PanelImage(parent, name, color,
+                new Vector2(0.5f, 0.5f), pos, size);
+            img.raycastTarget = false;
+            return img;
+        }
+
+        static Image ChipBar(Transform parent, string name, Color color,
+            Vector2 pos, Vector2 size, float rotationZ)
+        {
+            RectTransform rt = BlockFallUI.Rect(parent, name,
+                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), pos, size);
+            Image img = rt.gameObject.AddComponent<Image>();
+            img.color = color;
+            img.raycastTarget = false;
+            rt.localEulerAngles = new Vector3(0f, 0f, rotationZ);
+            return img;
+        }
+
+        static void IconBar(ConsumableChip chip, Transform parent, Color tint,
+            float alpha, Vector2 pos, Vector2 size, float rotationZ)
+        {
+            Image img = ChipBar(parent, "IconPart",
+                new Color(tint.r, tint.g, tint.b, alpha), pos, size, rotationZ);
+            chip.parts.Add(new ChipPart { image = img, tint = tint, alpha = alpha });
+        }
+
+        static void IconPanel(ConsumableChip chip, Transform parent, Color tint,
+            float alpha, Vector2 pos, Vector2 size)
+        {
+            Image img = ChipPanel(parent, "IconPart",
+                new Color(tint.r, tint.g, tint.b, alpha), pos, size);
+            chip.parts.Add(new ChipPart { image = img, tint = tint, alpha = alpha });
+        }
+
+        static void IconPolygon(ConsumableChip chip, Transform parent,
+            Color tint, float alpha, Vector2 pos, Vector2[] points, float scale)
+        {
+            Graphic img = MakePolygon(parent, "IconPart",
+                new Color(tint.r, tint.g, tint.b, alpha), pos, points, scale);
+            chip.parts.Add(new ChipPart { image = img, tint = tint, alpha = alpha });
+        }
+
+        static Graphic MakePolygon(Transform parent, string name, Color color,
+            Vector2 pos, Vector2[] points, float scale)
+        {
+            RectTransform rt = BlockFallUI.Rect(parent, name,
+                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), pos,
+                new Vector2(52f, 52f));
+            PolygonGraphic img = rt.gameObject.AddComponent<PolygonGraphic>();
+            img.color = color;
+            img.raycastTarget = false;
+            img.points = new Vector2[points.Length];
+            for (int i = 0; i < points.Length; i++)
+                img.points[i] = points[i] * scale;
+            return img;
+        }
+
+        // Filled simple-polygon graphic (ear clipping), for icon
+        // silhouettes bars cannot draw: lightning bolt, shield.
+        class PolygonGraphic : Graphic
+        {
+            public Vector2[] points;
+
+            protected override void OnPopulateMesh(VertexHelper vh)
+            {
+                vh.Clear();
+                if (points == null || points.Length < 3) return;
+                float signedArea = 0f;
+                for (int i = 0; i < points.Length; i++)
+                {
+                    Vector2 a = points[i];
+                    Vector2 b = points[(i + 1) % points.Length];
+                    signedArea += a.x * b.y - b.x * a.y;
+                }
+                List<int> idx = new List<int>();
+                for (int i = 0; i < points.Length; i++) idx.Add(i);
+                int guard = points.Length * points.Length;
+                while (idx.Count > 3 && guard-- > 0)
+                {
+                    bool clipped = false;
+                    for (int i = 0; i < idx.Count; i++)
+                    {
+                        int prev = idx[(i + idx.Count - 1) % idx.Count];
+                        int curr = idx[i];
+                        int next = idx[(i + 1) % idx.Count];
+                        float cross = Cross(points[prev], points[curr],
+                                            points[next]);
+                        if (signedArea > 0f ? cross <= 0f : cross >= 0f)
+                            continue;
+                        bool ear = true;
+                        foreach (int j in idx)
+                        {
+                            if (j == prev || j == curr || j == next) continue;
+                            if (InTriangle(points[j], points[prev],
+                                           points[curr], points[next]))
+                            { ear = false; break; }
+                        }
+                        if (!ear) continue;
+                        AddTriangle(vh, points[prev], points[curr],
+                                    points[next]);
+                        idx.RemoveAt(i);
+                        clipped = true;
+                        break;
+                    }
+                    if (!clipped) break;
+                }
+                if (idx.Count == 3)
+                    AddTriangle(vh, points[idx[0]], points[idx[1]],
+                                points[idx[2]]);
+            }
+
+            void AddTriangle(VertexHelper vh, Vector2 a, Vector2 b, Vector2 c)
+            {
+                int start = vh.currentVertCount;
+                vh.AddVert(a, color, Vector2.zero);
+                vh.AddVert(b, color, Vector2.zero);
+                vh.AddVert(c, color, Vector2.zero);
+                vh.AddTriangle(start, start + 1, start + 2);
+            }
+
+            static float Cross(Vector2 a, Vector2 b, Vector2 c)
+            {
+                return (b.x - a.x) * (c.y - b.y)
+                     - (b.y - a.y) * (c.x - b.x);
+            }
+
+            static bool InTriangle(Vector2 p, Vector2 a, Vector2 b, Vector2 c)
+            {
+                float d1 = Cross(a, b, p);
+                float d2 = Cross(b, c, p);
+                float d3 = Cross(c, a, p);
+                return (d1 > 0.001f && d2 > 0.001f && d3 > 0.001f)
+                    || (d1 < -0.001f && d2 < -0.001f && d3 < -0.001f);
+            }
+        }
+
+        static Text ChipLabel(Transform parent, string name, string text,
+            int fontSize, Color color, Vector2 pos, Vector2 size)
+        {
+            Text label = BlockFallUI.Label(parent, name, text, fontSize, color,
+                new Vector2(0.5f, 0.5f), pos, size, TextAnchor.MiddleCenter);
+            label.raycastTarget = false;
+            // Factory shadow muddies small chip text.
+            Shadow shadow = label.GetComponent<Shadow>();
+            if (shadow != null) Destroy(shadow);
+            return label;
+        }
+
+        // Lit vs disabled: count 0 greys the icon, dims the chip,
+        // fades the key cap and strikes the well with a slash.
+        static void RefreshChip(ConsumableChip chip, int count)
+        {
+            if (chip == null) return;
+            bool lit = count > 0;
+            Color accent = chip.accent;
+            Color bg = lit ? ChipBg : ChipBgOff;
+            chip.bg.color = bg;
+            chip.border.color = lit
+                ? new Color(accent.r, accent.g, accent.b, 0.50f)
+                : new Color(1f, 1f, 1f, 0.07f);
+            chip.well.color = lit
+                ? new Color(accent.r, accent.g, accent.b, 0.20f)
+                : new Color(1f, 1f, 1f, 0.05f);
+            chip.gloss.color = new Color(1f, 1f, 1f, lit ? 0.07f : 0.03f);
+            Color cutout = Color.Lerp(
+                new Color(bg.r, bg.g, bg.b, 1f),
+                lit ? accent : Color.white, lit ? 0.20f : 0.05f);
+            foreach (Graphic hole in chip.cutouts) hole.color = cutout;
+            foreach (ChipPart part in chip.parts)
+                part.image.color = lit
+                    ? new Color(part.tint.r, part.tint.g, part.tint.b, part.alpha)
+                    : new Color(PartOff.r, PartOff.g, PartOff.b, part.alpha * 0.38f);
+            chip.count.text = "x" + count;
+            chip.count.color = lit ? BlockFallUI.Cream
+                : new Color(BlockFallUI.Dim.r, BlockFallUI.Dim.g,
+                            BlockFallUI.Dim.b, 0.5f);
+            Color labelLit = Color.Lerp(accent, BlockFallUI.Cream, 0.35f);
+            chip.label.color = lit
+                ? new Color(labelLit.r, labelLit.g, labelLit.b, 0.9f)
+                : new Color(BlockFallUI.Dim.r, BlockFallUI.Dim.g,
+                            BlockFallUI.Dim.b, 0.45f);
+            if (chip.badge != null)
+            {
+                chip.badge.color = lit
+                    ? new Color(0.94f, 0.95f, 0.97f, 1f)
+                    : new Color(0.35f, 0.40f, 0.48f, 0.45f);
+                chip.badgeShadow.color = new Color(0f, 0f, 0f, lit ? 0.45f : 0.20f);
+                chip.badgeText.color = lit ? BlockFallUI.Ink
+                    : new Color(BlockFallUI.Dim.r, BlockFallUI.Dim.g,
+                                BlockFallUI.Dim.b, 0.6f);
+            }
+            chip.slash.gameObject.SetActive(!lit);
         }
 
         void RefreshHud()
@@ -560,11 +893,11 @@ namespace BlockFall.Equipment
             string key = emp + "|" + repair + "|" + shieldCharges + "|" + hat;
             if (key == lastHudKey) return;
             lastHudKey = key;
-            empText.text = "  EMP x" + emp + "   [Q]";
-            empText.color = emp > 0 ? BlockFallUI.Cream : BlockFallUI.Dim;
-            repairText.text = "  REPAIR x" + repair + "   [G]";
-            repairText.color = repair > 0 ? BlockFallUI.Cream : BlockFallUI.Dim;
-            shieldText.text = hat ? "  SHIELD x" + shieldCharges : "";
+            RefreshChip(empChip, emp);
+            RefreshChip(repairChip, repair);
+            if (shieldChip.root.activeSelf != hat)
+                shieldChip.root.SetActive(hat);
+            if (hat) RefreshChip(shieldChip, shieldCharges);
         }
     }
 }

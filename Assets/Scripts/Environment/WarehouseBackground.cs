@@ -9,19 +9,22 @@ namespace BlockFall.Environment
     ///
     /// The camera is orthographic, so depth is faked in the picture plane
     /// (2.5D): the back wall is NARROWER than the screen (x +/-6.9 of a
-    /// +/-10.4 design rect), pallet racking recedes along both side walls
+    /// +/-9.0 design rect), pallet racking recedes along both side walls
     /// with shrinking uprights and converging orange beams, and the floor
     /// is a perspective band whose lane lines converge from the front lip
     /// (y=0.15, the real ground line) to the back wall base (y=1.22).
-    /// Spacious-framing pass (20.8 x 11.7 design rect, view y -0.5..11.2):
-    /// the extra width/height is filled with depth, not bigger gameplay —
-    /// a far skyline + clerestory windows behind/above the back wall seen
-    /// through a skylight gap in the ceiling soffits, a fifth nearer
-    /// racking upright at each edge, swaying hanging bay signs over the
-    /// aprons, painted floor guide lines/joints/plates, and foreground
-    /// crate/barrel silhouettes cropped at the bottom corners. Nothing
-    /// new enters x +/-8.7 in the play band, so zones (edge +/-7.7) and
-    /// the player clamp (+/-7.825) stay unoccluded even at max parallax.
+    /// Arena-fills-screen pass (18.0 x 10.125 design rect, view
+    /// y -0.25..9.87, tightened from 20.8 x 11.7): the depth dressing
+    /// stays — far skyline + clerestory windows, skylight soffits,
+    /// racking, swaying bay signs, floor guides, foreground silhouettes
+    /// — but the edge pieces (signs, nearest racking, foreground
+    /// crates/barrel/hook) moved in to the new +/-9.0 frame so they
+    /// still crop at the screen edges instead of sitting off-screen,
+    /// and parallax eased so nothing foreground crosses the player
+    /// clamp (+/-7.825) or occludes the zones (edge +/-7.7). The
+    /// skyline/soffit tops now crop above the frame at 16:9 (ceiling
+    /// continuing off-screen); they reappear on taller aspects, where
+    /// CameraFitter expands the visible height.
     /// Depth pass: sharp-edged wall-base/ceiling AO bands, a contact-
     /// shadow strip under the drop zone and shaded racking-crate sides
     /// join the same top-left key rig as the boxes and Sorter.
@@ -56,7 +59,7 @@ namespace BlockFall.Environment
         // Picture-plane perspective anchors.
         const float FrontLipY = 0.15f;   // real ground top / front floor edge
         const float BackFloorY = 1.22f;  // where floor meets back wall
-        const float BackWallHalf = 6.9f; // back wall half-width (< screen 10.4)
+        const float BackWallHalf = 6.9f; // back wall half-width (< screen 9.0)
         const float BackCeilY = 9.9f;    // where side walls meet ceiling
 
         Transform farLayer, midLayer, nearLayer, floorLayer, foreLayer;
@@ -83,7 +86,7 @@ namespace BlockFall.Environment
         static readonly Color FloorBack = new Color(0.26f, 0.31f, 0.39f);
         static readonly Color FloorFront = new Color(0.10f, 0.12f, 0.16f);
         static readonly Color Stripe = new Color(0.88f, 0.66f, 0.12f);
-        static readonly Color Lane = new Color(0.56f, 0.69f, 0.80f, 0.80f);
+        static readonly Color Lane = new Color(0.40f, 0.50f, 0.60f, 0.32f);
         static readonly Color DarkMetal = new Color(0.12f, 0.15f, 0.20f);
         static readonly Color Silhouette = new Color(0.03f, 0.04f, 0.06f);
 
@@ -104,9 +107,12 @@ namespace BlockFall.Environment
             // Gentle parallax: far layers drift least, foreground most.
             // Floor/pads (floorLayer) and conveyor/lamps (nearLayer) are
             // locked to gameplay, so they do not move.
-            if (farLayer != null) farLayer.localPosition = new Vector3(-px * 0.02f, 0f, 6f);
-            if (midLayer != null) midLayer.localPosition = new Vector3(-px * 0.045f, 0f, 4f);
-            if (foreLayer != null) foreLayer.localPosition = new Vector3(-px * 0.10f, 0f, -2.2f);
+            // Eased for the tighter 18-wide frame: max fore shift is
+            // 7.825 * 0.04 = 0.31, so foreground innermost edges stay
+            // clear of the player clamp (see BuildForeground).
+            if (farLayer != null) farLayer.localPosition = new Vector3(-px * 0.015f, 0f, 6f);
+            if (midLayer != null) midLayer.localPosition = new Vector3(-px * 0.03f, 0f, 4f);
+            if (foreLayer != null) foreLayer.localPosition = new Vector3(-px * 0.04f, 0f, -2.2f);
             // Hanging signs sway gently on their chains (opposite phase).
             float sway = Mathf.Sin(Time.time * 0.9f) * 1.6f;
             if (signL != null) signL.localRotation = Quaternion.Euler(0f, 0f, sway);
@@ -388,9 +394,10 @@ namespace BlockFall.Environment
         {
             // Five upright frames receding toward the back wall: each one
             // shorter, higher-based, thinner and hazier than the last.
-            // The nearest (x +/-10.05) is cropped by the screen edge —
-            // it sells the stage width without entering the play band.
-            float[] ux = { 10.05f, 8.95f, 7.95f, 7.05f, 6.35f };
+            // The nearest (x +/-9.5) is cropped by the +/-9.0 screen
+            // edge — it sells the stage width without entering the
+            // play band (mid layer is behind gameplay regardless).
+            float[] ux = { 9.5f, 8.6f, 7.75f, 6.95f, 6.35f };
             float[] top = { 8.6f, 7.95f, 7.35f, 6.85f, 6.4f };
             float[] baseY = { FrontLipY, 0.42f, 0.66f, 0.88f, 1.06f };
             float[] thick = { 0.26f, 0.22f, 0.18f, 0.15f, 0.13f };
@@ -588,11 +595,12 @@ namespace BlockFall.Environment
 
         void BuildHangingSigns()
         {
-            // Swaying signs over the aprons (x +/-8.3: clear of the drop
-            // columns and above the delivery zones). Pivot groups sit at
+            // Swaying signs over the aprons (x +/-8.0, board edge 8.8
+            // inside the +/-9.0 frame: clear of the drop columns and
+            // above/outside the delivery zones). Pivot groups sit at
             // the soffit so Update's sway swings board + chains together.
-            signL = BuildSign(-8.3f, new Color(0.90f, 0.48f, 0.16f), -1f);
-            signR = BuildSign(8.3f, new Color(0.24f, 0.55f, 0.90f), 1f);
+            signL = BuildSign(-8.0f, new Color(0.90f, 0.48f, 0.16f), -1f);
+            signR = BuildSign(8.0f, new Color(0.24f, 0.55f, 0.90f), 1f);
         }
 
         Transform BuildSign(float cx, Color accent, float s)
@@ -759,7 +767,7 @@ namespace BlockFall.Environment
             // so setup retunes stay in sync.
             Material laneMat = BlockFallMaterials.MakeTransparent(Lane);
             Material dashMat = BlockFallMaterials.MakeTransparent(
-                new Color(0.60f, 0.72f, 0.82f, 0.50f));
+                new Color(0.50f, 0.60f, 0.70f, 0.22f));
             Sphere(floorLayer, "DropZoneContactShadow",
                 new Vector3(0.12f, FrontLipY + 0.05f, -0.02f),
                 new Vector3(dropZoneHalfWidth * 2f + 0.7f, 0.34f, 0.05f),
@@ -799,7 +807,7 @@ namespace BlockFall.Environment
                 new Color(0.88f, 0.66f, 0.12f, 0.55f));
             foreach (float s in new[] { -1f, 1f })
             {
-                Beam(floorLayer, "WalkwayLine", new Vector2(s * 9.7f, FrontLipY + 0.03f),
+                Beam(floorLayer, "WalkwayLine", new Vector2(s * 8.9f, FrontLipY + 0.03f),
                     new Vector2(s * 7.45f, BackFloorY), 0.07f, -0.05f, guideMat);
                 Beam(floorLayer, "WalkwayLine", new Vector2(s * 8.55f, FrontLipY + 0.03f),
                     new Vector2(s * 6.85f, BackFloorY), 0.05f, -0.05f, guideMat);
@@ -808,8 +816,8 @@ namespace BlockFall.Environment
                 new Color(0.42f, 0.48f, 0.56f, 0.35f));
             foreach (Vector2 pp in new[]
             {
-                new Vector2(-9.3f, 0.34f), new Vector2(-8.1f, 0.58f),
-                new Vector2(8.2f, 0.40f), new Vector2(9.5f, 0.62f),
+                new Vector2(-8.55f, 0.34f), new Vector2(-8.1f, 0.58f),
+                new Vector2(8.2f, 0.40f), new Vector2(8.55f, 0.62f),
                 new Vector2(-3.1f, 0.30f), new Vector2(2.6f, 0.34f),
             })
                 Box(floorLayer, "FloorPlate", new Vector3(pp.x, pp.y, -0.045f),
@@ -827,9 +835,23 @@ namespace BlockFall.Environment
                     new Vector3(0.30f, 0.34f, 0.03f), stripeMat);
                 st.localRotation = Quaternion.Euler(0f, 0f, 38f);
             }
-            Box(floorLayer, "FloorLipTop", new Vector3(0f, FrontLipY + 0.015f, -0.12f),
-                new Vector3(23.5f, 0.045f, 0.05f),
-                BlockFallMaterials.Shade(FloorFront, 1.8f));
+            // Detailed steel floor edge: segmented plates + rivets,
+            // no plain white line.
+            Material edgeSteel = BlockFallMaterials.Make(new Color(0.16f, 0.19f, 0.24f), 0.35f);
+            Material edgeSteelLight = BlockFallMaterials.Make(new Color(0.24f, 0.28f, 0.34f), 0.35f);
+            for (int i = -12; i <= 12; i++)
+            {
+                Box(floorLayer, "FloorEdgePlate",
+                    new Vector3(i * 0.95f, FrontLipY + 0.01f, -0.12f),
+                    new Vector3(0.88f, 0.07f, 0.06f),
+                    (i & 1) == 0 ? edgeSteel : edgeSteelLight);
+                Sphere(floorLayer, "FloorEdgeRivet",
+                    new Vector3(i * 0.95f - 0.36f, FrontLipY + 0.01f, -0.16f),
+                    new Vector3(0.05f, 0.05f, 0.03f), DarkMetal);
+                Sphere(floorLayer, "FloorEdgeRivet",
+                    new Vector3(i * 0.95f + 0.36f, FrontLipY + 0.01f, -0.16f),
+                    new Vector3(0.05f, 0.05f, 0.03f), DarkMetal);
+            }
         }
 
         void BuildZonePad(float cx, Color color, string name)
@@ -923,37 +945,38 @@ namespace BlockFall.Environment
 
         void BuildForeground()
         {
-            // Near-camera silhouettes cropped by the screen edges: rack
-            // uprights, hanging hook/chain, stacked crates + a barrel in
-            // the bottom corners. They parallax most, which is what sells
-            // the depth. Innermost point (barrel, x +/-9.35) stays clear
-            // of the player clamp (+/-7.825) even at max parallax shift.
+            // Near-camera silhouettes cropped by the +/-9.0 screen
+            // edges: rack uprights, hanging hook/chain, stacked crates
+            // + a barrel in the bottom corners. They parallax most,
+            // which is what sells the depth. Innermost point (crate
+            // inner edge x +/-8.2) stays clear of the player clamp
+            // (+/-7.825) even at max parallax shift (0.31).
             foreach (float s in new[] { -1f, 1f })
             {
-                Box(foreLayer, "ForeUpright", new Vector3(s * 10.3f, 5.3f, 0f),
+                Box(foreLayer, "ForeUpright", new Vector3(s * 9.3f, 5.3f, 0f),
                     new Vector3(0.95f, 12.4f, 0.4f), Silhouette);
-                Box(foreLayer, "ForeUprightEdge", new Vector3(s * 9.82f, 5.3f, -0.1f),
+                Box(foreLayer, "ForeUprightEdge", new Vector3(s * 8.82f, 5.3f, -0.1f),
                     new Vector3(0.07f, 12.4f, 0.1f), new Color(0.10f, 0.13f, 0.19f));
                 foreach (float by in new[] { 2.2f, 5.2f, 8.2f })
-                    Box(foreLayer, "ForeBeamStub", new Vector3(s * 10.05f, by, 0f),
+                    Box(foreLayer, "ForeBeamStub", new Vector3(s * 9.05f, by, 0f),
                         new Vector3(1.5f, 0.32f, 0.35f), Silhouette);
                 // Bottom-corner crate stack + barrel, cropped by the frame.
-                Box(foreLayer, "ForeCrate", new Vector3(s * 10.05f, 0.05f, 0f),
+                Box(foreLayer, "ForeCrate", new Vector3(s * 9.05f, 0.05f, 0f),
                     new Vector3(1.7f, 1.05f, 0.5f), Silhouette);
-                Box(foreLayer, "ForeCrateTop", new Vector3(s * 10.2f, 0.98f, 0f),
+                Box(foreLayer, "ForeCrateTop", new Vector3(s * 9.2f, 0.98f, 0f),
                     new Vector3(1.35f, 0.85f, 0.5f), Silhouette);
-                Box(foreLayer, "ForeCrateEdge", new Vector3(s * 9.22f, 0.05f, -0.12f),
+                Box(foreLayer, "ForeCrateEdge", new Vector3(s * 8.22f, 0.05f, -0.12f),
                     new Vector3(0.06f, 1.05f, 0.1f), new Color(0.10f, 0.13f, 0.19f));
-                Cylinder(foreLayer, "ForeBarrel", new Vector3(s * 9.35f, 0.0f, 0.1f),
+                Cylinder(foreLayer, "ForeBarrel", new Vector3(s * 8.85f, 0.0f, 0.1f),
                     new Vector3(0.78f, 0.55f, 0.78f), Silhouette);
-                Cylinder(foreLayer, "ForeBarrelRim", new Vector3(s * 9.35f, 0.42f, 0.1f),
+                Cylinder(foreLayer, "ForeBarrelRim", new Vector3(s * 8.85f, 0.42f, 0.1f),
                     new Vector3(0.82f, 0.05f, 0.82f), new Color(0.09f, 0.12f, 0.18f));
                 // Hanging chain + hook near the top corner.
                 for (int i = 0; i < 6; i++)
                     Sphere(foreLayer, "ChainLink",
-                        new Vector3(s * 9.5f, 11.05f - i * 0.17f, 0f),
+                        new Vector3(s * 8.85f, 9.95f - i * 0.17f, 0f),
                         new Vector3(0.09f, 0.13f, 0.05f), Silhouette);
-                Transform hook = Box(foreLayer, "Hook", new Vector3(s * 9.5f, 9.92f, 0f),
+                Transform hook = Box(foreLayer, "Hook", new Vector3(s * 8.85f, 8.95f, 0f),
                     new Vector3(0.09f, 0.34f, 0.07f), Silhouette);
                 hook.localRotation = Quaternion.Euler(0f, 0f, s * 28f);
             }

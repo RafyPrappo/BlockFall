@@ -9,14 +9,18 @@ namespace BlockFall.Equipment
     /// <summary>
     /// Playfield width for sectors that want a wider (or narrower) drop
     /// zone than the settled base: 11 columns x 0.95 = 10.45 units,
-    /// column centres at -4.75..+4.75, camera design rect 20.8 x 11.7.
+    /// column centres at -4.75..+4.75, camera design rect 18.0 x 10.125.
     /// (Depth pass: boxes shrank from 1.14 to 0.88 against the ~2.9
     /// Sorter, so columns went 8 x 1.2 -> 11 x 0.95 — smaller boxes,
     /// more of them, slightly wider and airier drop zone. Spacious-
-    /// framing pass: grid untouched, camera zoomed out 16.85 x 9.6 ->
-    /// 20.8 x 11.7 so the drop zone is ~half the screen width and the
-    /// aprons/racking/skyline breathe, Metal Slug-style. HUD is
-    /// screen-space overlay, so its size/readability is unchanged.)
+    /// framing pass zoomed out to 20.8 x 11.7, but that left ~2.6 units
+    /// of dead margin each side beyond the player clamp, so the arena-
+    /// fills-screen pass tightened to 18.0 x 10.125: grid, zones
+    /// (+/-6.6), companions (+/-6.85) and clamp (+/-7.825) untouched,
+    /// drop zone ~58% of screen width, ~1.18 units of breathing room
+    /// past the clamp each side — Metal Slug spacious, not cavernous.
+    /// HUD is screen-space overlay, so its size/readability is
+    /// unchanged; only the world behind it reads ~16% larger.)
     ///
     /// SectorSession applies the width BEFORE loading GameScene
     /// (SectorDefinition.playfieldColumns for sector runs, base 11 for
@@ -53,14 +57,15 @@ namespace BlockFall.Equipment
         /// <summary>Player x clamp: drop zone plus the delivery aprons.
         /// Base: 5.225 + 2.6 = 7.825.</summary>
         public static float PlayerClampX { get { return HalfWidth + 2.6f; } }
-        /// <summary>Camera design width: playfield plus wide aprons of
-        /// breathing space. Base: 10.45 + 10.35 = 20.8 (screen half-
-        /// width 10.4 vs player clamp 7.825).</summary>
-        public static float DesignWidth { get { return Width + 10.35f; } }
-        /// <summary>Camera design height (20.8 x 11.7 = exact 16:9;
-        /// view y -0.5..11.2 at FocusY).</summary>
-        public const float DesignHeight = 11.7f;
-        public const float FocusY = 5.35f;
+        /// <summary>Camera design width: playfield plus aprons of
+        /// breathing space. Base: 10.45 + 7.55 = 18.0 (screen half-
+        /// width 9.0 vs player clamp 7.825, zone outer edge 7.7).</summary>
+        public static float DesignWidth { get { return Width + 7.55f; } }
+        /// <summary>Camera design height (18.0 x 10.125 = exact 16:9;
+        /// view y -0.25..9.87 at FocusY — floor lip below, drone hull
+        /// 9.0 / conveyor 9.08 / windows 9.7 inside the top).</summary>
+        public const float DesignHeight = 10.125f;
+        public const float FocusY = 4.8125f;
 
         public static event Action Changed;
 
@@ -92,7 +97,7 @@ namespace BlockFall.Equipment
             CameraFitter fitter = UnityEngine.Object.FindAnyObjectByType<CameraFitter>();
             if (fitter == null) return;
             // Width AND height/focus: the scene-serialized fitter values
-            // predate the spacious framing, so runtime framing must not
+            // predate the current framing, so runtime framing must not
             // depend on re-running BlockFall > Apply Everything.
             fitter.designWidth = DesignWidth;
             fitter.designHeight = DesignHeight;

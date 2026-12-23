@@ -152,7 +152,7 @@ namespace BlockFall.Sectors
             // Palette tint: in front of background layers (z 2.2..6),
             // behind gameplay (z 0), so only the warehouse re-colours.
             Prim(PrimitiveType.Cube, root, "SectorTint",
-                new Vector3(0f, 4.65f, 1.0f), new Vector3(17f, 10.3f, 0.05f),
+                new Vector3(0f, 4.65f, 1.0f), new Vector3(19f, 10.3f, 0.05f),
                 BlockFallMaterials.MakeTransparent(def.paletteTint));
 
             switch (def.hazard)
@@ -353,7 +353,7 @@ namespace BlockFall.Sectors
             blackoutMaterial = BlockFallMaterials.MakeTransparentUnique(
                 new Color(0.02f, 0.03f, 0.09f, BlackoutOverlayAlpha));
             Prim(PrimitiveType.Cube, root, "BlackoutOverlay",
-                new Vector3(0f, 4.65f, -1.3f), new Vector3(17f, 10.3f, 0.05f),
+                new Vector3(0f, 4.65f, -1.3f), new Vector3(19f, 10.3f, 0.05f),
                 blackoutMaterial);
 
             // Emergency lights on the side walls.

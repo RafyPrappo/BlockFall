@@ -85,13 +85,19 @@ namespace BlockFall.Tests
                 Assert.AreEqual(11, PlayfieldWidthConfig.Columns);
                 Assert.AreEqual(10.45f, PlayfieldWidthConfig.Width, 0.001f);
                 Assert.AreEqual(7.825f, PlayfieldWidthConfig.PlayerClampX, 0.001f);
-                Assert.AreEqual(20.8f, PlayfieldWidthConfig.DesignWidth, 0.001f);
+                Assert.AreEqual(18.0f, PlayfieldWidthConfig.DesignWidth, 0.001f);
+                Assert.AreEqual(10.125f, PlayfieldWidthConfig.DesignHeight, 0.001f);
+                Assert.AreEqual(4.8125f, PlayfieldWidthConfig.FocusY, 0.001f);
+                // Arena fills the width: only ~1.18 units of dead
+                // margin past the player clamp on each side.
+                Assert.AreEqual(1.175f, PlayfieldWidthConfig.DesignWidth * 0.5f
+                    - PlayfieldWidthConfig.PlayerClampX, 0.001f);
                 Assert.AreEqual(-4.75f, PlayfieldWidthConfig.ColumnX(0), 0.001f);
                 Assert.AreEqual(4.75f, PlayfieldWidthConfig.ColumnX(10), 0.001f);
 
                 PlayfieldWidthConfig.SetWidth(13);
                 Assert.AreEqual(12.35f, PlayfieldWidthConfig.Width, 0.001f);
-                Assert.AreEqual(22.7f, PlayfieldWidthConfig.DesignWidth, 0.001f);
+                Assert.AreEqual(19.9f, PlayfieldWidthConfig.DesignWidth, 0.001f);
 
                 PlayfieldWidthConfig.SetWidth(99);
                 Assert.AreEqual(PlayfieldWidthConfig.MaxColumns,

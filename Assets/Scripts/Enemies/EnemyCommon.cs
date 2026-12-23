@@ -24,7 +24,8 @@ namespace BlockFall.Enemies
     /// Playfield facts (single source = GridManager): drop zone is
     /// 11 columns x 0.95 = 10.45 units (centres -4.75..+4.75), ground
     /// top y = 0.15, delivery pads at x = +/-6.6, player clamped to
-    /// +/-7.825, boxes spawn at y = 8.2 in the 9.6-tall camera rect.
+    /// +/-7.825, boxes spawn at y = 8.2 in the 18.0 x 10.125 camera
+    /// rect (half-width 9.0, view y -0.25..9.87).
     /// </summary>
     public static class EnemyContext
     {

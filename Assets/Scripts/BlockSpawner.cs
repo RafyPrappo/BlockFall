@@ -19,8 +19,9 @@ namespace BlockFall.Gameplay
     /// arena-pressure easing below are unchanged, so delivery theatre
     /// never changes how often boxes drop — if anti-flood holds the
     /// timer, the drone simply hovers gripping its box until release.
-    /// Sizing: spawnY 8.2 sits inside the 11.7-tall camera design rect
-    /// (focus y 5.35, view to y 11.2), so boxes are visible from release.
+    /// Sizing: spawnY 8.2 sits inside the 10.125-tall camera design
+    /// rect (focus y 4.8125, view to y 9.87; drone hull 9.0), so
+    /// boxes are visible from release.
     /// </summary>
     public class BlockSpawner : MonoBehaviour
     {

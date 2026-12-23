@@ -18,8 +18,9 @@ keyboard + mouse playable.
   in that doc
 - **Playfield:** drop zone 11 columns × 0.95 = **10.45 units** wide,
   boxes 0.88, delivery zones at x = ±6.6, spawn height 8.2, camera
-  design 20.8 × 11.7 (spacious framing: drop zone ≈ half the screen
-  width, Sorter visualScale 1.18 ≈ 22% of screen height)
+  design 18.0 × 10.125 (arena fills the screen width: drop zone
+  ≈ 58% of screen width, ~1.18 units dead margin past the player
+  clamp per side, Sorter visualScale 1.18 ≈ 25% of screen height)
 
 ## Controls
 

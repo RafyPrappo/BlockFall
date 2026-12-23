@@ -30,12 +30,17 @@ namespace BlockFall.Editor
     /// (MainMenu first, GameScene second, SampleScene removed).
     ///
     /// Sizing (depth pass — boxes smaller vs the Sorter, more space;
-    /// spacious-framing pass — camera zoomed out, grid untouched):
+    /// arena-fills-screen pass — camera tightened from the 20.8 x 11.7
+    /// spacious rect, grid/zones/clamp untouched):
     /// 11 columns x 0.95 = 10.45 units wide, blockHeight 0.95,
     /// maxRows 7, block visual/collider 0.88, spawnY 8.2, camera
-    /// design 20.8 x 11.7 focus y 5.35, Sorter visualScale 1.18,
+    /// design 18.0 x 10.125 focus y 4.8125, Sorter visualScale 1.18,
     /// delivery zones centred x=+/-6.6 (~2.2 wide), companions
-    /// x=+/-6.85, ground resized to span the wider rect.
+    /// x=+/-6.85, ground spans past the rect. Re-running Apply is the
+    /// migration for old scenes: it rewrites the serialized
+    /// CameraFitter (and menu camera) to the current rect; runtime
+    /// PlayfieldWidthConfig.ApplyCameraFraming does the same on scene
+    /// load even if Apply was never re-run.
     ///
     /// v2 (professional pass): also creates the ScriptableObject config
     /// assets under Assets/_Project/Config if missing (GameConfig +
@@ -84,7 +89,8 @@ namespace BlockFall.Editor
             FixBuildSettings();
             EditorSceneManager.OpenScene(MenuScene);
             Debug.Log("[BlockFall] Apply Everything done. Press Play from MainMenu. " +
-                      "Drop zone 11x0.95=10.45 wide, zones at x=+/-6.6, spawnY 8.2. " +
+                      "Drop zone 11x0.95=10.45 wide, zones at x=+/-6.6, spawnY 8.2, " +
+                      "camera 18.0x10.125 focus y 4.8125. " +
                       "Expansion systems wired (sectors, boss, enemies, " +
                       "upgrades, equipment, co-op).");
             EditorUtility.DisplayDialog("BlockFall",
@@ -145,8 +151,8 @@ namespace BlockFall.Editor
             if (cam != null)
             {
                 cam.orthographic = true;
-                cam.orthographicSize = 5.85f; // spacious framing, matches GameScene
-                cam.transform.position = new Vector3(0f, 5.35f, -10f);
+                cam.orthographicSize = 5.0625f; // 18.0x10.125 arena framing, matches GameScene
+                cam.transform.position = new Vector3(0f, 4.8125f, -10f);
                 cam.backgroundColor = new Color(0.10f, 0.13f, 0.19f);
                 SharpenCamera(cam);
             }
@@ -184,9 +190,9 @@ namespace BlockFall.Editor
             CameraFitter fitter = Object.FindFirstObjectByType<CameraFitter>();
             if (fitter != null)
             {
-                fitter.designWidth = 20.8f;
-                fitter.designHeight = 11.7f;
-                fitter.focusPoint = new Vector2(0f, 5.35f);
+                fitter.designWidth = 18.0f;
+                fitter.designHeight = 10.125f;
+                fitter.focusPoint = new Vector2(0f, 4.8125f);
                 EditorUtility.SetDirty(fitter);
             }
             Camera cam = Camera.main;
@@ -197,7 +203,7 @@ namespace BlockFall.Editor
             }
             EnsureGlobalVolume();
 
-            // Ground: span the 20.8-wide design rect, top face y=0.15.
+            // Ground: span past the 18.0-wide design rect, top face y=0.15.
             GameObject ground = GameObject.Find("Ground");
             if (ground != null)
             {

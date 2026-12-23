@@ -12,7 +12,7 @@ but each one creates itself at runtime if setup was never re-run.
 Base geometry is unchanged everywhere: drop zone **11 columns ×
 0.95 = 10.45 units** (boxes 0.88, depth pass), delivery zones at
 x = ±6.6, companions at x = ±6.85, spawn height 8.2, camera design
-20.8 × 11.7 (spacious framing; grid unchanged).
+18.0 × 10.125 (arena fills screen width; grid/zones/clamp unchanged).
 
 ## Systems overview
 

@@ -53,14 +53,14 @@ Single source of truth: **GridManager** fields in the Inspector
 
 | Setting | Value | Why |
 |---|---|---|
-| columns | 11 | drop zone 11 × 0.95 = **10.45 units** of the 20.8-wide screen (~half) |
+| columns | 11 | drop zone 11 × 0.95 = **10.45 units** of the 18.0-wide screen (~58%) |
 | columnWidth | 0.95 | block visual 0.88 → small gap between columns |
 | blockHeight | 0.95 | matches columnWidth, stacks stay square |
 | maxRows | 7 | stack top 6.8, clear under the 8.2 spawn point |
 | groundY | 0.15 | top face of the ground slab |
-| BlockSpawner.spawnY | 8.2 | inside camera view y −0.5..11.2 (focus y 5.35), boxes visible from release |
-| CameraFitter | 20.8 × 11.7, focus (0, 5.35) | spacious framing at exact 16:9; HUD is screen-space, unchanged |
-| Zones | x = ±6.6, ~2.2 wide | wide aprons inside the 20.8 width; drop zone ends at ±5.225 |
+| BlockSpawner.spawnY | 8.2 | inside camera view y −0.25..9.87 (focus y 4.8125), boxes visible from release |
+| CameraFitter | 18.0 × 10.125, focus (0, 4.8125) | arena fills screen width at exact 16:9 (~1.18 dead margin past clamp/side); HUD is screen-space, unchanged |
+| Zones | x = ±6.6, ~2.2 wide | aprons inside the 18.0 width (zone edge ±7.7, clamp ±7.825, frame ±9.0); drop zone ends at ±5.225 |
 | Player jumpForce | 7.6 | ≈2.9-unit jump, clears 3 blocks (2.85) |
 
 To retune: change GridManager `columns`/`columnWidth`/`maxRows`, then

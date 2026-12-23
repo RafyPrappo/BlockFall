@@ -18,7 +18,8 @@ namespace BlockFall.UI
     /// top-right Score/Gears pill (stacked label/value columns, divider
     /// between) with the pause button separate beside it. Combo is a
     /// small pill under the stage pill; co-op status is a small pill
-    /// bottom-left stacked above the equipment (EMP) panel; the carried
+    /// bottom-left stacked above the equipment chips (a quiet hint
+    /// until P2 joins, then a full status pill); the carried
     /// pill sits bottom-centre and only shows while carrying.
     /// Polls GameManager/PlayerHealth but only touches UI elements when
     /// a value actually changes (cached last values — no per-frame
@@ -60,6 +61,7 @@ namespace BlockFall.UI
         Image dashFill;
         Text dashText;
         Text coopText;
+        Image coopPill, coopDot;
         Image carriedAccent;
         GameObject coopRoot, carriedRoot, comboRoot;
         Image comboPill;
@@ -174,7 +176,13 @@ namespace BlockFall.UI
                 if (text != lastCoopText)
                 {
                     lastCoopText = text;
-                    coopText.text = text;
+                    // Before P2 joins this is only a hint: quiet,
+                    // small, mixed-case. Once joined it becomes a
+                    // real status pill (see ApplyCoopStyle).
+                    bool joined = text.StartsWith("P2 -");
+                    coopText.text = joined ? text
+                        : "P2 join  \u00b7  Num 0 / R-Ctrl / 2nd pad";
+                    ApplyCoopStyle(joined);
                     coopRoot.SetActive(text.Length > 0);
                 }
             }
@@ -502,14 +510,21 @@ namespace BlockFall.UI
                 () => { if (GameManager.Instance != null) GameManager.Instance.TogglePause(); },
                 28);
 
-            // --- Co-op status bottom-left, stacked above the equipment
-            // (EMP/repair) panel, which owns the corner itself. ---
-            Image coopPill = MakePill(root, "CoopPill", bl,
-                new Vector2(302f, 186f), new Vector2(540f, 42f));
+            // --- Co-op hint/status bottom-left, stacked just above
+            // the equipment chips (which own the corner, top edge
+            // y=108). Starts in the subtle join-hint style. ---
+            coopPill = MakePill(root, "CoopPill", bl,
+                new Vector2(212f, 131f), new Vector2(360f, 34f));
             coopRoot = coopPill.gameObject;
-            coopText = MakeLabel(coopPill.transform, "CoopText", "", 19,
-                new Color(0.55f, 0.95f, 1f), centre, Vector2.zero,
-                new Vector2(500f, 36f), TextAnchor.MiddleLeft);
+            coopDot = BlockFallUI.PanelImage(coopPill.transform, "CoopDot",
+                new Color(0.55f, 0.95f, 1f, 0.45f), centre,
+                new Vector2(-162f, 0f), new Vector2(10f, 10f));
+            coopDot.raycastTarget = false;
+            coopText = MakeLabel(coopPill.transform, "CoopText", "", 16,
+                new Color(0.62f, 0.82f, 0.88f, 0.62f), centre,
+                new Vector2(12f, 0f), new Vector2(320f, 30f),
+                TextAnchor.MiddleCenter);
+            ApplyCoopStyle(false);
             coopRoot.SetActive(false);
 
             // --- Carried pill bottom-centre, only while carrying ---
@@ -530,6 +545,39 @@ namespace BlockFall.UI
             gameOverPanel = BuildGameOver(root, centre);
             pausePanel.SetActive(false);
             gameOverPanel.SetActive(false);
+        }
+
+        // Join hint: small, translucent, dim — discoverable, never
+        // competing with the chips below it. Joined: full-strength
+        // status pill, wider for companion name/HP/carrying.
+        void ApplyCoopStyle(bool joined)
+        {
+            if (coopPill == null || coopText == null) return;
+            RectTransform pillRt = coopPill.rectTransform;
+            pillRt.anchoredPosition = joined
+                ? new Vector2(262f, 135f) : new Vector2(212f, 131f);
+            pillRt.sizeDelta = joined
+                ? new Vector2(460f, 42f) : new Vector2(360f, 34f);
+            Color pill = Pill;
+            pill.a = joined ? Pill.a : Pill.a * 0.45f;
+            coopPill.color = pill;
+            if (coopDot != null)
+            {
+                coopDot.rectTransform.anchoredPosition =
+                    new Vector2(joined ? -212f : -162f, 0f);
+                coopDot.color = new Color(0.55f, 0.95f, 1f,
+                    joined ? 0.95f : 0.45f);
+            }
+            coopText.fontSize = joined ? 19 : 16;
+            coopText.color = joined
+                ? new Color(0.55f, 0.95f, 1f)
+                : new Color(0.62f, 0.82f, 0.88f, 0.62f);
+            coopText.alignment = joined
+                ? TextAnchor.MiddleLeft : TextAnchor.MiddleCenter;
+            RectTransform textRt = coopText.rectTransform;
+            textRt.anchoredPosition = new Vector2(joined ? 16f : 12f, 0f);
+            textRt.sizeDelta = joined
+                ? new Vector2(404f, 36f) : new Vector2(320f, 30f);
         }
 
         // Full-screen dim that stretches with the canvas (a fixed

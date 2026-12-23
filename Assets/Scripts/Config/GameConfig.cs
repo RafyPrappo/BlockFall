@@ -17,8 +17,8 @@ namespace BlockFall.Config
     ///
     /// Playfield geometry note: columns x columnWidth = 11 x 0.95 =
     /// 10.45 units is the settled drop-zone width — do not change one
-    /// without the other (camera design rect is 20.8 x 11.7, so the
-    /// drop zone is ~half the screen width — spacious framing).
+    /// without the other (camera design rect is 18.0 x 10.125, so
+    /// the drop zone is ~58% of the screen width).
     /// </summary>
     [CreateAssetMenu(fileName = "GameConfig", menuName = "BlockFall/Game Config")]
     public class GameConfig : ScriptableObject

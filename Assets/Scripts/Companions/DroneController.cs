@@ -27,7 +27,7 @@ namespace BlockFall.Companions
         public static DroneController Instance { get; private set; }
 
         [Header("Flight")]
-        [Tooltip("Off-screen entry/exit distance. Camera design half-width is 8.")]
+        [Tooltip("Off-screen entry/exit distance. Camera design half-width is 9.0, so 10.2 starts truly off-screen.")]
         public float entryDistance = 10.2f;
         [Tooltip("Grip drop: box centre hangs this far under the hull, " +
                  "so hull hover = spawnY + gripDrop.")]
