@@ -128,7 +128,7 @@ Packages/packages-lock.json linguist-generated
 *.jpeg                  lfs
 *.jpg                   lfs
 *.pict                  lfs
-*.png                   lfs
+*.png                   binary
 *.psd                   lfs
 *.tga                   lfs
 *.tif                   lfs
@@ -171,4 +171,5 @@ Packages/packages-lock.json linguist-generated
 LightingData.asset     binary
 
 # Sprite PNGs are binary (Unity reimport must never text-merge them)
-Assets/Resources/Sprites/**/*.png binary filter=lfs
+Assets/Resources/Sprites/**/*.png binary -filter -diff -merge
+Assets/Resources/Textures/**/*.png binary -filter -diff -merge
