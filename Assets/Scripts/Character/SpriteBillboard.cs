@@ -21,6 +21,7 @@ namespace BlockFall.Character
         float feetY;
         int current = -1;
         float facingSign = 1f;
+        float bobY;
         public bool Ready { get; private set; }
 
         public static SpriteBillboard Create(Transform parent, string folder,
@@ -101,6 +102,10 @@ namespace BlockFall.Character
             s.transform.localScale=new Vector3(height*0.42f,height*0.07f,1f);
             s.transform.localPosition=new Vector3(0.06f,feetY+0.03f,0.02f);
         }
+        // Pelvis bob applied to the quad only, never the root, so
+        // the contact shadow stays planted (Gemini Phase 1).
+        public void SetBob(float y) { bobY = y; }
+
         public void SetFrame(int index, float facing)
         {
             if (!Ready || frames == null || frames.Length == 0) return;
@@ -121,7 +126,7 @@ namespace BlockFall.Character
             facingSign = Mathf.Sign(facing == 0f ? 1f : facing);
             float w = height * aspect;
             quad.localScale = new Vector3(w * facingSign, height, 1f);
-            quad.localPosition = new Vector3(0f, feetY + height * 0.5f, 0f);
+            quad.localPosition = new Vector3(0f, feetY + height * 0.5f + bobY, 0f);
         }
 
         // World-aspect guard: parent squash/stretch or non-uniform
@@ -135,7 +140,7 @@ namespace BlockFall.Character
             float h = height / Mathf.Max(0.001f, Mathf.Abs(lossy.y));
             quad.localScale = new Vector3(w * facingSign, h, 1f);
             quad.localPosition = new Vector3(0f,
-                (feetY + height * 0.5f) / Mathf.Max(0.001f, Mathf.Abs(lossy.y)), 0f);
+                (feetY + height * 0.5f + bobY) / Mathf.Max(0.001f, Mathf.Abs(lossy.y)), 0f);
         }
 
         public void SetTint(Color tint)

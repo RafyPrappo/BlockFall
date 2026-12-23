@@ -40,6 +40,16 @@ namespace BlockFall.Character
     /// </summary>
     public static class BlockFallMaterials
     {
+        // Industrial Toybox palette (Gemini Phase 2, exact hex;
+        // channels capped <=0.94 by Clamp at material creation).
+        public static readonly Color Ink = new Color(0.078f, 0.094f, 0.141f);       // #141824
+        public static readonly Color SteelNight = new Color(0.133f, 0.161f, 0.220f); // #222938
+        public static readonly Color SteelDawn = new Color(0.231f, 0.275f, 0.369f);  // #3B465E
+        public static readonly Color SteelDay = new Color(0.361f, 0.420f, 0.522f);   // #5C6B85
+        public static readonly Color SafetyAmber = new Color(1f, 0.624f, 0.110f);    // #FF9F1C
+        public static readonly Color IndustrialTeal = new Color(0.180f, 0.769f, 0.714f); // #2EC4B6
+        public static readonly Color HazardCrimson = new Color(0.906f, 0.114f, 0.212f); // #E71D36
+
         static readonly Dictionary<string, Material> Cache =
             new Dictionary<string, Material>();
         static readonly Dictionary<string, Texture2D> TextureCache =

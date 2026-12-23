@@ -32,7 +32,7 @@ namespace BlockFall.Character
 
         [Header("Feel")]
         public float runLeanDegrees = 10f;
-        public float limbSwingDegrees = 55f;
+        public float limbSwingDegrees = 34f;
         public float blinkInterval = 3.2f;
 
         SorterVisualBuilder visual;
@@ -55,7 +55,7 @@ namespace BlockFall.Character
         float dampedRun;    // SmoothDamp swing amount: no snap to idle
         float dampedRunVel;
         const float StrideLength = 1.6f;
-        Vector3 prevPos; bool hasPrevPos; float measuredSpeedX;
+        float measuredSpeedX;
 
         // One-shot timers: <0 = inactive, else seconds elapsed.
         float headbuttT = -1f;
@@ -213,27 +213,30 @@ namespace BlockFall.Character
             if (blinkTimer <= 0f) { blinkTimer = blinkInterval * Random.Range(0.7f, 1.3f); blinkAmount = 1f; }
             blinkAmount = Mathf.Max(0f, blinkAmount - dt * 8f);
 
-            // Measured displacement is ground truth: rb velocity can
-            // read ~0 in LateUpdate after collision resolution while
-            // the body visibly moves (legs frozen, position stutters).
-            float dx = hasPrevPos ? transform.position.x - prevPos.x : 0f;
-            prevPos = transform.position; hasPrevPos = true;
-            measuredSpeedX = dt > 0f ? Mathf.Abs(dx) / dt : 0f;
+            // Gemini Phase 1: velocity+input speed, smoothed. No
+            // displacement sampling (FixedUpdate/LateUpdate rate
+            // mismatch made dx 0 on render frames, spike on physics).
+            float rawVelX = Mathf.Abs(vel.x);
             float inputSpeed = controller != null
-                ? Mathf.Abs(controller.HorizontalInput) * controller.walkSpeed : 0f;
-            float speedX = Mathf.Max(Mathf.Abs(vel.x), measuredSpeedX);
-            if (grounded && speedX < 0.1f) speedX = inputSpeed;
-            float runAmount = grounded ? Mathf.Clamp01(speedX / 5f) : 0f;
-            // Advance by actual metres travelled; input fallback
-            // guarantees frames advance whenever he walks.
-            bool walking = speedX > 0.1f || inputSpeed > 0.1f;
-            if (walking)
-                stridePhase = (stridePhase + Mathf.Max(Mathf.Abs(dx), Mathf.Max(speedX, inputSpeed) * dt) / StrideLength) % 1f;
-            runPhase = stridePhase * 2f * Mathf.PI;
-            // Damp swing to 0 over ~0.08s on stop instead of snapping.
-            dampedRun = Mathf.SmoothDamp(dampedRun,
-                grounded && speedX > 0.1f ? runAmount : 0f,
+                ? Mathf.Abs(controller.HorizontalInput) * (controller.IsRunning ? controller.runSpeed : controller.walkSpeed)
+                : 0f;
+            float targetSpeedX = grounded ? Mathf.Max(rawVelX, inputSpeed) : rawVelX;
+            measuredSpeedX = Mathf.MoveTowards(measuredSpeedX, targetSpeedX, dt * 35f);
+            float baseWalk = controller != null ? Mathf.Max(0.1f, controller.walkSpeed) : 5f;
+            float runAmount = grounded ? Mathf.Clamp01(measuredSpeedX / baseWalk) : 0f;
+            float speedX = measuredSpeedX;
+
+            dampedRun = Mathf.SmoothDamp(
+                dampedRun,
+                (grounded && measuredSpeedX > 0.15f) ? runAmount : 0f,
                 ref dampedRunVel, 0.08f);
+
+            if (grounded && dampedRun > 0.05f)
+                stridePhase = (stridePhase + (measuredSpeedX / StrideLength) * dt) % 1f;
+            else if (grounded && dampedRun <= 0.05f)
+                stridePhase = 0f; // start next step on contact frame, never mid-split
+
+            runPhase = stridePhase * 2f * Mathf.PI;
 
             // ---- compose pose ----
             float bodySquashY = 1f;
@@ -543,13 +546,15 @@ namespace BlockFall.Character
             else if (carrying || (interactor != null && interactor.IsCarrying))
                 // Carry-walk frames 25-32: carry upper body + run-cycle
                 // legs, distance-keyed like the run so legs move.
-                frame = speedX > 0.1f
-                    ? 25 + (int)(stridePhase * 8f) % 8 : 21;
-            else if (speedX > 0.1f)
+                frame = dampedRun > 0.12f
+                    ? 25 + Mathf.FloorToInt(stridePhase * 8f) % 8 : 21;
+            else if (dampedRun > 0.12f)
                 // 8 frames per 1.6m stridePhase, same as carry-walk.
-                frame = 4 + (int)(stridePhase * 8f) % 8;
+                frame = 4 + Mathf.FloorToInt(stridePhase * 8f) % 8;
             else
                 frame = (int)(time * 2f) % 4;
+            float bobY = (grounded && dampedRun > 0.12f) ? Mathf.Abs(Mathf.Sin(runPhase)) * 0.06f * dampedRun : 0f;
+            bb.SetBob(bobY); // quad only; contact shadow stays anchored
             bb.SetFrame(frame, facing);
             Color tint = Color.white;
             if (flashAmount > 0f)

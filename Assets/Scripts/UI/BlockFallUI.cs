@@ -22,14 +22,14 @@ namespace BlockFall.UI
             ColorUtility.TryParseHtmlString(h, out Color c); c.a = a; return c;
         }
         public static readonly Color Ink = Hex("#141824");          // outlines/shadow, never pure black
-        public static readonly Color Panel = Hex("#1B2232", 0.92f);
+        public static readonly Color Panel = Hex("#161C2A", 0.92f);
         public static readonly Color Accent = Hex("#FF9F1C");       // safety amber, primary focus
         public static readonly Color Teal = Hex("#2EC4B6");         // interactive/confirm
         public static readonly Color Danger = Hex("#E71D36");       // hazard crimson
-        public static readonly Color Border = Hex("#3A4660");
+        public static readonly Color Border = Hex("#38445E");
         public static readonly Color AccentBlue = Teal;
-        public static readonly Color Cream = Hex("#F7F9FC");        // primary text
-        public static readonly Color Dim = Hex("#A0AEC0");          // secondary text
+        public static readonly Color Cream = Hex("#F2F5FA");        // primary text
+        public static readonly Color Dim = Hex("#9AA7BD");          // secondary text
         public static readonly Color Secondary = Hex("#232C42");
         public static readonly Color CardBg = Panel;
         public static readonly Color CardBorder = Border;
@@ -149,8 +149,11 @@ namespace BlockFall.UI
             t.fontStyle = style;
             t.color = color;
             t.alignment = align;
-            t.horizontalOverflow = HorizontalWrapMode.Overflow;
-            t.verticalOverflow = VerticalWrapMode.Overflow;
+            t.horizontalOverflow = HorizontalWrapMode.Wrap;
+            t.verticalOverflow = VerticalWrapMode.Truncate;
+            t.resizeTextForBestFit = true;
+            t.resizeTextMinSize = 16;
+            t.resizeTextMaxSize = fontSize; // dynamic labels <=34 per spec; titles keep size
             t.raycastTarget = false; // labels never swallow button clicks
             Shadow shadow = rt.gameObject.AddComponent<Shadow>();
             shadow.effectColor = new Color(Ink.r, Ink.g, Ink.b, 0.9f);
@@ -295,15 +298,21 @@ namespace BlockFall.UI
                 outline.effectColor = new Color(Accent.r, Accent.g, Accent.b,
                     focused ? 0.95f : 0f);
             };
+            Text chevron = Label(img.transform, "Chevron", ">", 34,
+                Accent, new Vector2(0.5f, 0.5f),
+                new Vector2(-size.x * 0.5f + 26f, 0f), new Vector2(32f, size.y - 10f));
+            chevron.gameObject.SetActive(false);
+            System.Action refreshChevron = () =>
+                chevron.gameObject.SetActive(hovered || selected);
             EventTrigger trigger = img.gameObject.AddComponent<EventTrigger>();
             AddTrigger(trigger, EventTriggerType.PointerEnter,
-                () => { hovered = true; refreshFocus(); btn.Select(); });
+                () => { hovered = true; refreshFocus(); refreshChevron(); btn.Select(); });
             AddTrigger(trigger, EventTriggerType.PointerExit,
-                () => { hovered = false; refreshFocus(); });
+                () => { hovered = false; refreshFocus(); refreshChevron(); });
             AddTrigger(trigger, EventTriggerType.Select,
-                () => { selected = true; refreshFocus(); });
+                () => { selected = true; refreshFocus(); refreshChevron(); });
             AddTrigger(trigger, EventTriggerType.Deselect,
-                () => { selected = false; refreshFocus(); });
+                () => { selected = false; refreshFocus(); refreshChevron(); });
             return btn;
         }
 
@@ -397,12 +406,28 @@ namespace BlockFall.UI
             return btn;
         }
 
+        /// <summary>Explicit vertical navigation chain (Gemini
+        /// Phase 4): D-pad/stick order never depends on geometry.</summary>
+        public static void WireVertical(params Selectable[] items)
+        {
+            for (int i = 0; i < items.Length; i++)
+            {
+                if (items[i] == null) continue;
+                Navigation nav = items[i].navigation;
+                nav.mode = Navigation.Mode.Explicit;
+                nav.selectOnUp = i > 0 ? items[i - 1] : items[items.Length - 1];
+                nav.selectOnDown = i < items.Length - 1 ? items[i + 1] : items[0];
+                items[i].navigation = nav;
+            }
+        }
+
         public static void SelectFirst(params Selectable[] selectables)
         {
             foreach (Selectable s in selectables)
             {
                 if (s != null && s.gameObject.activeInHierarchy)
                 {
+                    EnsureEventSystem();
                     EventSystem.current.SetSelectedGameObject(s.gameObject);
                     return;
                 }

@@ -66,14 +66,14 @@ namespace BlockFall.Character
         static readonly Color Skin    = new Color(0.80f, 0.53f, 0.35f);
         static readonly Color HatYellow = new Color(0.94f, 0.72f, 0.08f);
         static readonly Color ShirtTeal = new Color(0.05f, 0.38f, 0.43f);
-        static readonly Color VestOrange = new Color(0.94f, 0.42f, 0.06f);
+        static readonly Color VestOrange = new Color(0.94f, 0.62f, 0.11f); // #FF9F1C safety amber (capped 0.94)
         static readonly Color Silver  = new Color(0.80f, 0.84f, 0.87f);
         static readonly Color PantsNavy = new Color(0.09f, 0.12f, 0.27f);
         static readonly Color BootBrown = new Color(0.30f, 0.17f, 0.08f);
         static readonly Color Glove   = new Color(0.48f, 0.32f, 0.16f);
         static readonly Color Dark    = new Color(0.07f, 0.06f, 0.06f);
         static readonly Color White   = new Color(0.92f, 0.92f, 0.90f);
-        static readonly Color Outline = new Color(0.05f, 0.07f, 0.12f);
+        static readonly Color Outline = new Color(0.078f, 0.094f, 0.141f); // #141824 ink
 
         Material matSkin, matHat, matShirt, matVest, matSilver, matPants, matBoot, matGlove, matDark, matWhite, matOutline;
         Transform shadowBlob;
@@ -128,8 +128,8 @@ namespace BlockFall.Character
             // Body group is anchored at the feet so squash/stretch keeps feet planted.
             Body = NewGroup("Body", VisualRoot, new Vector3(0f, -1f, 0f));
 
-            BuildOutline();
             BuildLegs();
+            BuildOutline();
             BuildTorso();
             BuildArms();
             BuildHead();
@@ -152,10 +152,13 @@ namespace BlockFall.Character
         void BuildOutline()
         {
             Transform o = NewGroup("Outline", Body, new Vector3(0f, 0f, 0.10f));
-            Part(PrimitiveType.Capsule, "OutlineLegL", o,
-                 new Vector3(-0.15f, 0.38f, 0f), new Vector3(0.34f, 0.42f, 0.30f), matOutline);
-            Part(PrimitiveType.Capsule, "OutlineLegR", o,
-                 new Vector3(0.15f, 0.38f, 0f), new Vector3(0.34f, 0.42f, 0.30f), matOutline);
+            // Outline legs parented to the swinging hips (z +0.10
+            // behind), not the static outline group: frozen outline
+            // legs were the 3D-fallback leg-split (Gemini Phase 1).
+            Part(PrimitiveType.Capsule, "OutlineLegL", LegL,
+                 new Vector3(0f, -0.36f, 0.10f), new Vector3(0.34f, 0.42f, 0.30f), matOutline);
+            Part(PrimitiveType.Capsule, "OutlineLegR", LegR,
+                 new Vector3(0f, -0.36f, 0.10f), new Vector3(0.34f, 0.42f, 0.30f), matOutline);
             Part(PrimitiveType.Cube, "OutlineTorso", o,
                  new Vector3(0f, 0.99f, 0f), new Vector3(0.74f, 0.70f, 0.30f), matOutline);
             Part(PrimitiveType.Capsule, "OutlineArmL", o,

@@ -108,12 +108,12 @@ namespace BlockFall.Environment
         int lampFlickerIx;
 
         // Muted blue-grey warehouse palette (all channels well under 1).
-        // Steel ramp: night #2B3345 -> dawn #4A5568 -> day #718096
-        static readonly Color WallLow = new Color(0.07f, 0.10f, 0.15f);
-        static readonly Color WallHigh = new Color(0.24f, 0.30f, 0.40f);
+        // Steel ramp: night #222938 -> dawn #3B465E -> day #5C6B85 (Gemini Phase 2)
+        static readonly Color WallLow = new Color(0.078f, 0.094f, 0.141f); // #141824 ink
+        static readonly Color WallHigh = new Color(0.133f, 0.161f, 0.220f); // #222938 steel night
         static readonly Color Seam = new Color(0.04f, 0.06f, 0.09f);
-        static readonly Color Girder = new Color(0.13f, 0.17f, 0.24f);
-        static readonly Color SideWall = new Color(0.09f, 0.12f, 0.17f);
+        static readonly Color Girder = new Color(0.133f, 0.161f, 0.220f); // #222938
+        static readonly Color SideWall = new Color(0.133f, 0.161f, 0.220f); // #222938
         static readonly Color UprightNear = new Color(0.13f, 0.22f, 0.38f);
         static readonly Color UprightFar = new Color(0.24f, 0.33f, 0.46f);
         static readonly Color BeamNear = new Color(0.62f, 0.32f, 0.12f);
@@ -122,7 +122,7 @@ namespace BlockFall.Environment
         static readonly Color FloorFront = new Color(0.07f, 0.09f, 0.12f);
         static readonly Color Stripe = new Color(0.88f, 0.66f, 0.12f);
         static readonly Color DarkMetal = new Color(0.12f, 0.15f, 0.20f);
-        static readonly Color Silhouette = new Color(0.03f, 0.04f, 0.06f);
+        static readonly Color Silhouette = new Color(0.078f, 0.094f, 0.141f); // #141824
 
         void Awake() { Build(); }
 
@@ -233,9 +233,10 @@ namespace BlockFall.Environment
             BuildFloor();
             if (showZonePads)
             {
-                BuildZonePad(-zoneCenterX, new Color(0.90f, 0.48f, 0.16f), "RustyPad");
-                BuildZonePad(zoneCenterX, new Color(0.24f, 0.55f, 0.90f), "BoltsPad");
+                BuildZonePad(-zoneCenterX, BlockFallMaterials.SafetyAmber, "RustyPad");
+                BuildZonePad(zoneCenterX, BlockFallMaterials.IndustrialTeal, "BoltsPad");
             }
+            BuildCompanionAlcoves();
             BuildWallDetail();
             BuildDust();
             BuildConeDust();
@@ -489,6 +490,59 @@ namespace BlockFall.Environment
                 BlockFallMaterials.MakeTransparent(new Color(0.01f, 0.02f, 0.04f, 0.26f)));
             // (No key/rim washes: low-alpha overlays read as blur —
             // sharpening pass. AO bands above are sharp-edged.)
+        }
+
+        // Framed side work-alcoves behind Rusty/Bolts (Gemini Phase 3):
+        // I-beam columns at x=+/-5.45 framing the drop zone, shelving
+        // + stacked crates filling x=+/-6.6..8.2, bay status lights
+        // (amber Rusty / teal Bolts), diagonal dust-light cones.
+        // Zero flat empty void behind the companions.
+        void BuildCompanionAlcoves()
+        {
+            foreach (float s in new[] { -1f, 1f })
+            {
+                Color bay = s < 0f ? BlockFallMaterials.SafetyAmber
+                                   : BlockFallMaterials.IndustrialTeal;
+                // I-beam column: web + two flanges.
+                Box(midLayer, "AlcoveIBeamWeb", new Vector3(s * 5.45f, 4.4f, -0.4f),
+                    new Vector3(0.16f, 8.8f, 0.30f), BlockFallMaterials.SteelDawn);
+                Box(midLayer, "AlcoveIBeamFlangeF", new Vector3(s * 5.45f, 4.4f, -0.62f),
+                    new Vector3(0.42f, 8.8f, 0.10f), BlockFallMaterials.SteelNight);
+                Box(midLayer, "AlcoveIBeamFlangeB", new Vector3(s * 5.45f, 4.4f, -0.18f),
+                    new Vector3(0.42f, 8.8f, 0.10f), BlockFallMaterials.SteelNight);
+                // Bay status light strip on the column + overhead lamp.
+                Box(midLayer, "AlcoveBayLight", new Vector3(s * 5.45f, 7.6f, -0.70f),
+                    new Vector3(0.20f, 0.55f, 0.06f), bay);
+                Sphere(midLayer, "AlcoveBayLamp", new Vector3(s * 7.4f, 8.35f, -0.5f),
+                    new Vector3(0.34f, 0.22f, 0.22f), bay);
+                // Shelving uprights + beams behind the companion.
+                foreach (float ux in new[] { 6.6f, 7.4f, 8.2f })
+                    Box(midLayer, "AlcoveUpright", new Vector3(s * ux, 3.6f, 0.2f),
+                        new Vector3(0.14f, 7.2f, 0.24f), BlockFallMaterials.SteelDawn);
+                Color[] crateCols = {
+                    new Color(0.42f, 0.33f, 0.22f), new Color(0.27f, 0.38f, 0.44f),
+                    new Color(0.46f, 0.30f, 0.21f), new Color(0.32f, 0.42f, 0.30f) };
+                int ci = s < 0f ? 0 : 2;
+                foreach (float by in new[] { 1.55f, 3.15f, 4.75f, 6.35f })
+                {
+                    Box(midLayer, "AlcoveShelfBeam", new Vector3(s * 7.4f, by, 0.05f),
+                        new Vector3(1.85f, 0.13f, 0.30f), bay);
+                    foreach (float cx in new[] { 6.95f, 7.85f })
+                    {
+                        Box(midLayer, "AlcoveCrate", new Vector3(s * cx, by + 0.48f, 0.15f),
+                            new Vector3(0.72f, 0.82f, 0.40f), crateCols[ci++ % crateCols.Length]);
+                        Box(midLayer, "AlcoveCrateLabel", new Vector3(s * cx, by + 0.48f, -0.08f),
+                            new Vector3(0.34f, 0.20f, 0.04f), new Color(0.72f, 0.70f, 0.62f));
+                    }
+                }
+                // Diagonal dust-light cone from the bay lamp.
+                Material cone = BlockFallMaterials.MakeTransparent(
+                    new Color(bay.r, bay.g, bay.b, 0.07f));
+                Transform dustCone = Box(nearLayer, "AlcoveDustCone",
+                    new Vector3(s * 7.15f, 5.4f, 0.4f),
+                    new Vector3(1.5f, 6.2f, 0.05f), cone);
+                dustCone.localRotation = Quaternion.Euler(0f, 0f, s * 7f);
+            }
         }
 
         // ---------- side walls + receding pallet racking ----------
