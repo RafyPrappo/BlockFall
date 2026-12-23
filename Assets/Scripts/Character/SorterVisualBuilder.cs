@@ -55,6 +55,7 @@ namespace BlockFall.Character
         public GameObject characterModelPrefab;
         public bool UsingModel { get; private set; }
         public Animator ModelAnimator { get; private set; }
+        public SpriteBillboard Billboard { get; private set; }
 
 
         // Part references (filled in Awake, used by SorterAnimator).
@@ -170,6 +171,14 @@ namespace BlockFall.Character
             AllRenderers = VisualRoot.GetComponentsInChildren<Renderer>();
             foreach (Renderer r in AllRenderers) r.sortingOrder = 100;
 
+            // Default visual until a Humanoid FBX is assigned: the
+            // bold-outline side-profile sprite (33 frames). The
+            // front-facing primitive rig is only a fallback if the
+            // sprite textures fail to load.
+            Billboard = SpriteBillboard.Create(transform, "Sorter", "sorter",
+                33, 3.15f, -1f, -1.15f, 101);
+            if (Billboard != null)
+                foreach (Renderer r in AllRenderers) r.enabled = false;
         }
 
         // Dark backing silhouette: same body plan, ~10% larger, pushed

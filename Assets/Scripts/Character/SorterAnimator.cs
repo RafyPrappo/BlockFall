@@ -624,7 +624,39 @@ namespace BlockFall.Character
             visual.EyeR.localScale = new Vector3(1f, eyeScaleY, 1f);
 
             if (grounded) runDistance += speedX * dt;
+            DriveBillboard(vel, grounded, time);
             ApplyFlashes();
+        }
+
+        // Side-profile sprite frames (default until FBX): idle 0-3,
+        // run 4-11, jump/fall 13/15, headbutt 17-20, carry 21,
+        // carry-walk 25-32. Distance-keyed via stridePhase.
+        void DriveBillboard(Vector3 vel, bool grounded, float time)
+        {
+            SpriteBillboard bb = visual.Billboard;
+            if (bb == null) return;
+            int frame;
+            if (headbuttT >= 0f)
+                frame = 17 + Mathf.Min(3, (int)(headbuttT / HeadbuttDuration * 4f));
+            else if (!grounded && Mathf.Abs(vel.y) > 2.5f)
+                frame = vel.y > 2f ? 13 : 15;
+            else if (carrying || (interactor != null && interactor.IsCarrying))
+                frame = dampedRun > 0.12f
+                    ? 25 + Mathf.FloorToInt(stridePhase * 8f) % 8 : 21;
+            else if (dampedRun > 0.12f)
+                frame = 4 + Mathf.FloorToInt(stridePhase * 8f) % 8;
+            else
+                frame = (int)(time * 2f) % 4;
+            float bobY = (grounded && dampedRun > 0.12f)
+                ? Mathf.Abs(Mathf.Sin(runPhase)) * 0.06f * dampedRun : 0f;
+            bb.SetBob(bobY);
+            bb.SetFrame(frame, facing);
+            Color tint = Color.white;
+            if (flashAmount > 0f)
+                tint = Color.Lerp(tint, new Color(1f, 0.35f, 0.3f), flashAmount * 0.7f);
+            if (dashFlashAmount > 0f)
+                tint = Color.Lerp(tint, new Color(0.55f, 0.9f, 1f), dashFlashAmount * 0.5f);
+            bb.SetTint(tint);
         }
 
         static float Advance(float t, float duration, float dt)
