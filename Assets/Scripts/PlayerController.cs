@@ -67,8 +67,31 @@ namespace BlockFall.Character
         public float runSpeed = 9f;
         public float crouchSpeed = 2.5f;
 
-        [Header("Jump")]
-        public float jumpForce = 6.2f; // lower hop, clears 2 blocks
+        [Header("Jump (Gemini spec: height + time-to-apex)")]
+        [Tooltip("Held-jump apex height in world units (~2.2 blocks).")]
+        public float jumpHeight = 2.05f;
+        [Tooltip("Seconds from takeoff to apex while jump is held.")]
+        public float jumpApexTime = 0.30f;
+        [Tooltip("Gravity multiplier while falling: snappy descent, no float.")]
+        public float fallGravityMultiplier = 1.55f;
+        [Tooltip("Gravity multiplier while rising with jump released: tap = short hop.")]
+        public float jumpReleaseGravityMultiplier = 2.4f;
+        [Tooltip("Terminal fall speed (ground pound ignores this).")]
+        public float maxFallSpeed = 20f;
+        /// <summary>Takeoff velocity from height/apex: v = 2h/t.</summary>
+        public float JumpVelocity
+        {
+            get { return 2f * jumpHeight / Mathf.Max(0.05f, jumpApexTime); }
+        }
+        /// <summary>Rising gravity from height/apex: g = 2h/t^2.</summary>
+        public float RiseGravity
+        {
+            get
+            {
+                float t = Mathf.Max(0.05f, jumpApexTime);
+                return 2f * jumpHeight / (t * t);
+            }
+        }
         public float groundCheckDistance = 0.9f;
         [Tooltip("Grace period to still jump after leaving a ledge.")]
         public float coyoteTime = 0.10f;
@@ -603,7 +626,7 @@ namespace BlockFall.Character
                 EndClimb();
                 Vector3 jumpVel = rb.linearVelocity;
                 jumpVel.x = -dir * wallJumpAwaySpeed;
-                jumpVel.y = jumpForce * wallJumpForceScale;
+                jumpVel.y = JumpVelocity * wallJumpForceScale;
                 rb.linearVelocity = jumpVel;
                 facing = -dir;
                 wallJumpKickDir = -dir;
@@ -846,9 +869,24 @@ namespace BlockFall.Character
 
             Vector3 vel = rb.linearVelocity;
 
-            // Snappier fall: extra gravity only on the way down.
-            if (!isGrounded && rb.linearVelocity.y < 0f)
-                rb.AddForce(Vector3.down * 22f, ForceMode.Acceleration);
+            // Variable gravity (Gemini jump spec): held rise uses
+            // RiseGravity so apex = jumpHeight at jumpApexTime;
+            // released rise and falling are heavier. Unity's own
+            // gravity still applies, so add only the difference.
+            // Skipped while dash/pound/climb/wall-slide own velocity.
+            if (!isGrounded && dashTimer <= 0f && !isPounding
+                && !isClimbing && !isWallSliding)
+            {
+                float g = RiseGravity;
+                if (rb.linearVelocity.y < 0f)
+                    g *= fallGravityMultiplier;
+                else if (input == null || !input.JumpHeld)
+                    g *= jumpReleaseGravityMultiplier;
+                float extra = g + Physics.gravity.y; // gravity.y is negative
+                if (Mathf.Abs(extra) > 0.01f)
+                    rb.AddForce(Vector3.down * extra,
+                                ForceMode.Acceleration);
+            }
             // --- dash overrides everything horizontal, gravity paused ---
             if (dashTimer > 0f)
             {
@@ -953,7 +991,7 @@ namespace BlockFall.Character
             {
                 if (canJump)
                 {
-                    vel.y = jumpForce;
+                    vel.y = JumpVelocity;
                     jumpBufferTimer = 0f;
                     coyoteTimer = 0f;
                     AudioManager.SfxAt(SfxId.Jump, transform.position, 0.8f);
@@ -961,7 +999,7 @@ namespace BlockFall.Character
                 else if (isWallSliding)
                 {
                     vel.x = -wallDirection * wallJumpAwaySpeed;
-                    vel.y = jumpForce * wallJumpForceScale;
+                    vel.y = JumpVelocity * wallJumpForceScale;
                     facing = -wallDirection;
                     wallJumpKickDir = -wallDirection;
                     wallJumpLockoutTimer = wallJumpLockout;
@@ -979,7 +1017,7 @@ namespace BlockFall.Character
                 }
                 else if (HasDoubleJump && !doubleJumpUsed)
                 {
-                    vel.y = jumpForce * doubleJumpForceScale;
+                    vel.y = JumpVelocity * doubleJumpForceScale;
                     doubleJumpUsed = true;
                     jumpBufferTimer = 0f;
                     if (animator != null) animator.PlayDoubleJump();
@@ -1000,6 +1038,7 @@ namespace BlockFall.Character
                 rb.position = pos;
             }
 
+            if (vel.y < -maxFallSpeed) vel.y = -maxFallSpeed;
             prevVelocityY = vel.y;
             rb.linearVelocity = vel;
             ClampToPlayfield();

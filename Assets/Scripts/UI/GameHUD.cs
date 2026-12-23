@@ -596,32 +596,22 @@ namespace BlockFall.UI
             dim.raycastTarget = true;
         }
 
-        // Pause and game-over cards share one grid: 680 wide,
-        // 440x52 buttons with 12px gaps.
+        // Pause menu via the one BlockFallUI.MenuPanel factory:
+        // computed grid, 52px buttons / 12px gaps, no overlap.
         GameObject BuildPanel(Transform root, string name, string title,
             Vector2 centre, out Button firstButton)
         {
-            GameObject panel = new GameObject(name);
-            panel.transform.SetParent(root, false);
-            RectTransform rt = panel.AddComponent<RectTransform>();
-            rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one;
-            rt.offsetMin = Vector2.zero; rt.offsetMax = Vector2.zero;
-            MakeDim(panel.transform, new Color(0.04f, 0.06f, 0.09f, 0.72f));
-            BlockFallUI.Card(panel.transform, "Card",
-                centre, Vector2.zero, new Vector2(680f, 340f));
-            BlockFallUI.Label(panel.transform, "Title", title, 54, BlockFallUI.Cream,
-                centre, new Vector2(0f, 106f), new Vector2(600f, 64f));
-            firstButton = BlockFallUI.ChunkyButton(panel.transform, "ResumeButton",
-                "RESUME", centre, new Vector2(0f, 12f), new Vector2(440f, 52f),
-                BlockFallUI.Accent,
-                () => { if (GameManager.Instance != null) GameManager.Instance.SetPaused(false); }, 38);
-            Button restartBtn = BlockFallUI.SecondaryButton(panel.transform, "RestartButton", "RESTART",
-                centre, new Vector2(0f, -44f), new Vector2(440f, 76f),
-                () => { if (GameManager.Instance != null) GameManager.Instance.Restart(); }, 38);
-            Button menuBtn = BlockFallUI.SecondaryButton(panel.transform, "MenuButton", "MAIN MENU",
-                centre, new Vector2(0f, -136f), new Vector2(440f, 76f),
-                () => { if (GameManager.Instance != null) GameManager.Instance.GoToMenu(); }, 38);
-            BlockFallUI.WireVertical(firstButton, restartBtn, menuBtn);
+            Button[] buttons;
+            GameObject panel = BlockFallUI.MenuPanel(root, name, title,
+                new[] { "RESUME", "RESTART", "MAIN MENU" },
+                new UnityEngine.Events.UnityAction[]
+                {
+                    () => { if (GameManager.Instance != null) GameManager.Instance.SetPaused(false); },
+                    () => { if (GameManager.Instance != null) GameManager.Instance.Restart(); },
+                    () => { if (GameManager.Instance != null) GameManager.Instance.GoToMenu(); },
+                },
+                0, out buttons);
+            firstButton = buttons[0];
             return panel;
         }
 
@@ -639,7 +629,7 @@ namespace BlockFall.UI
             BlockFallUI.Card(panel.transform, "Card",
                 centre, Vector2.zero, new Vector2(680f, 668f));
             BlockFallUI.Label(panel.transform, "Title", "SHIFT OVER", 60,
-                new Color(1f, 0.45f, 0.40f), centre, new Vector2(0f, 270f),
+                BlockFallUI.Danger, centre, new Vector2(0f, 270f),
                 new Vector2(600f, 64f));
             MakeLabel(panel.transform, "Sub", "The Optimizer wins this round.",
                 28, BlockFallUI.Dim, centre, new Vector2(0f, 212f),

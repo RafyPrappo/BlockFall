@@ -67,6 +67,7 @@ namespace BlockFall.Character
         float dampedRunVel;
         const float StrideLength = 1.55f;
         float measuredSpeedX;
+        float lastSquashX = 1f, lastSquashY = 1f; // fed to billboard
         float measuredSpeedVel;
         bool walkCycleActive; // hysteresis: no idle/walk flicker at threshold
 
@@ -611,6 +612,8 @@ namespace BlockFall.Character
             else
                 root.localScale = new Vector3(facing * visual.visualScale, visual.visualScale, visual.visualScale);
 
+            lastSquashX = bodyStretchX;
+            lastSquashY = bodySquashY;
             Transform body = visual.Body;
             body.localScale = new Vector3(bodyStretchX, bodySquashY, 1f);
             body.localPosition = new Vector3(0f, -1f + bodyBobY, 0f);
@@ -655,8 +658,13 @@ namespace BlockFall.Character
             int frame;
             if (headbuttT >= 0f)
                 frame = 17 + Mathf.Min(3, (int)(headbuttT / HeadbuttDuration * 4f));
-            else if (!grounded && Mathf.Abs(vel.y) > 2.5f)
-                frame = vel.y > 2f ? 13 : 15;
+            else if (!grounded)
+                // Jump arc by vertical velocity (apex 0.30s, takeoff
+                // ~13.7 u/s): launch / rise / apex hang / fall / dive.
+                frame = vel.y > 8f ? 12
+                      : vel.y > 2.5f ? 13
+                      : vel.y > -2.5f ? 14
+                      : vel.y > -9f ? 15 : 16;
             else if (carrying || (interactor != null && interactor.IsCarrying))
                 frame = walkCycleActive
                     ? 25 + Mathf.FloorToInt(stridePhase * 8f) % 8 : 21;
@@ -667,6 +675,7 @@ namespace BlockFall.Character
             float bobY = (grounded && walkCycleActive)
                 ? Mathf.Abs(Mathf.Sin(runPhase)) * 0.06f * dampedRun : 0f;
             bb.SetBob(bobY);
+            bb.SetSquash(lastSquashX, lastSquashY);
             bb.SetFrame(frame, facing);
             Color tint = Color.white;
             if (flashAmount > 0f)

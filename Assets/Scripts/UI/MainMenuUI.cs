@@ -107,10 +107,10 @@ namespace BlockFall.UI
             // it can no longer sit on top of Settings/Quit.
             BlockFallUI.Card(mainPanel.transform, "DailyPill", centre,
                 new Vector2(-576f, -251f), new Vector2(576f, 56f),
-                new Color(0.16f, 0.14f, 0.07f, 0.95f), BlockFallUI.Gold);
+                BlockFallUI.StatBg, BlockFallUI.Accent);
             BlockFallUI.WrappedLabel(mainPanel.transform, "DailyHint",
                 DailyChallenge.Today.SummaryLine,
-                26, BlockFallUI.Gold, centre, new Vector2(-576f, -251f),
+                26, BlockFallUI.Accent, centre, new Vector2(-576f, -251f),
                 new Vector2(544f, 48f), TextAnchor.MiddleCenter,
                 FontStyle.Bold);
 

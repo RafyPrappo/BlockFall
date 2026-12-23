@@ -57,11 +57,44 @@ namespace BlockFall.Audio
             get { return 16f * 60f / MusicBpm; } // 8.571s
         }
 
+        // Kenney CC0 clips (Assets/Resources/Audio/Kenney, LICENSE
+        // included) are the primary one-shots; the procedural synth
+        // below is only a fallback if a clip fails to import.
+        static string KenneyName(SfxId id)
+        {
+            switch (id)
+            {
+                case SfxId.Jump: return "jump";
+                case SfxId.Land: return "land";
+                case SfxId.HeadbuttBonk: return "headbutt";
+                case SfxId.BlockBreak: return "blockbreak";
+                case SfxId.CatchPop: return "catch";
+                case SfxId.DeliverScore: return "deliver_score";
+                case SfxId.DeliverGears: return "deliver_gears";
+                case SfxId.CompanionHappy: return "companion_happy";
+                case SfxId.CompanionSad: return "companion_sad";
+                case SfxId.Hurt: return "hurt";
+                case SfxId.BoxLandLight: return "box_light";
+                case SfxId.BoxLandMedium: return "box_medium";
+                case SfxId.BoxLandHeavy: return "box_heavy";
+                case SfxId.PushScrape: return "push_scrape";
+                case SfxId.WarningTick: return "warning";
+                case SfxId.NearMiss: return "near_miss";
+                case SfxId.UiClick: return "ui_click";
+                case SfxId.StageUp: return "stage_up";
+                case SfxId.GameOver: return "game_over";
+                default: return null;
+            }
+        }
+
         public static AudioClip Get(SfxId id)
         {
             AudioClip clip;
             if (cache.TryGetValue(id, out clip) && clip != null) return clip;
-            clip = Build(id);
+            string name = KenneyName(id);
+            if (name != null)
+                clip = Resources.Load<AudioClip>("Audio/Kenney/" + name);
+            if (clip == null) clip = Build(id);
             cache[id] = clip;
             return clip;
         }

@@ -14,6 +14,21 @@ namespace BlockFall.UI
     /// Controller/keyboard: standard EventSystem navigation; callers set
     /// initial selection so a gamepad works from the first frame.
     /// </summary>
+    /// <summary>THE one BlockFall UI theme (Industrial Toybox).
+    /// Every screen takes colours/sizes from here via BlockFallUI;
+    /// no screen invents its own palette or button geometry.</summary>
+    public static class BlockFallTheme
+    {
+        public const float ButtonHeight = 52f;
+        public const float ButtonGap = 12f;
+        public const float ButtonWidth = 440f;
+        public const float CardMargin = 32f;
+        public const int TitleSize = 54;
+        public const int ButtonTextSize = 38;
+        public const int LabelSize = 28;
+        public const int SmallSize = 24;
+    }
+
     public static class BlockFallUI
     {
         // Industrial Toybox palette (exact hex, Gemini spec 2026-12-23).
@@ -427,6 +442,59 @@ namespace BlockFall.UI
                 if (t != null) t.text = valueText();
             });
             return btn;
+        }
+
+        /// <summary>One factory for every modal menu (pause etc.):
+        /// dim + card + title + button stack on a computed grid —
+        /// 52px buttons, 12px gaps, 32px margins — so buttons can
+        /// never overlap whatever the count. Primary index gets the
+        /// amber fill; the rest are secondary. Navigation wired.</summary>
+        public static GameObject MenuPanel(Transform parent, string name,
+            string title, string[] labels, UnityAction[] actions,
+            int primaryIndex, out Button[] buttons)
+        {
+            Vector2 centre = new Vector2(0.5f, 0.5f);
+            int n = labels.Length;
+            float stackH = n * BlockFallTheme.ButtonHeight
+                + (n - 1) * BlockFallTheme.ButtonGap;
+            float cardH = BlockFallTheme.CardMargin + 64f + 20f + stackH
+                + BlockFallTheme.CardMargin;
+            float cardW = BlockFallTheme.ButtonWidth
+                + BlockFallTheme.CardMargin * 2f + 120f;
+
+            GameObject panel = new GameObject(name);
+            panel.transform.SetParent(parent, false);
+            RectTransform rt = panel.AddComponent<RectTransform>();
+            rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one;
+            rt.offsetMin = Vector2.zero; rt.offsetMax = Vector2.zero;
+            DimOverlay(panel.transform, name + "Dim", 0.72f);
+            Card(panel.transform, "Card", centre, Vector2.zero,
+                new Vector2(cardW, cardH));
+            float titleY = cardH * 0.5f - BlockFallTheme.CardMargin - 32f;
+            Label(panel.transform, "Title", title,
+                BlockFallTheme.TitleSize, Cream, centre,
+                new Vector2(0f, titleY), new Vector2(cardW - 80f, 64f));
+
+            buttons = new Button[n];
+            float firstY = titleY - 32f - 20f
+                - BlockFallTheme.ButtonHeight * 0.5f;
+            for (int i = 0; i < n; i++)
+            {
+                float y = firstY - i * (BlockFallTheme.ButtonHeight
+                    + BlockFallTheme.ButtonGap);
+                Vector2 pos = new Vector2(0f, y);
+                Vector2 size = new Vector2(BlockFallTheme.ButtonWidth,
+                    BlockFallTheme.ButtonHeight);
+                buttons[i] = i == primaryIndex
+                    ? ChunkyButton(panel.transform, labels[i] + "Button",
+                        labels[i], centre, pos, size, Accent,
+                        actions[i], BlockFallTheme.ButtonTextSize)
+                    : SecondaryButton(panel.transform, labels[i] + "Button",
+                        labels[i], centre, pos, size,
+                        actions[i], BlockFallTheme.ButtonTextSize);
+            }
+            WireVertical(buttons);
+            return panel;
         }
 
         /// <summary>Explicit vertical navigation chain (Gemini

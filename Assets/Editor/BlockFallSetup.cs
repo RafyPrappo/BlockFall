@@ -242,7 +242,8 @@ namespace BlockFall.Editor
                 PlayerController controller = player.GetComponent<PlayerController>();
                 if (controller != null)
                 {
-                    controller.jumpForce = 7.6f; // clears 3 blocks (2.85u)
+                    controller.jumpHeight = 2.05f; // Gemini: apex height
+                    controller.jumpApexTime = 0.30f; // Gemini: time to apex
                     controller.groundCheckDistance = 0.9f; // scene value 0.75 is too short: jump/catch/push never register grounded
                     EditorUtility.SetDirty(controller);
                 }

@@ -22,6 +22,7 @@ namespace BlockFall.Character
         int current = -1;
         float facingSign = 1f;
         float bobY;
+        float squashX = 1f, squashY = 1f;
         public bool Ready { get; private set; }
 
         public static SpriteBillboard Create(Transform parent, string folder,
@@ -106,6 +107,15 @@ namespace BlockFall.Character
         // the contact shadow stays planted (Gemini Phase 1).
         public void SetBob(float y) { bobY = y; }
 
+        /// <summary>Intentional squash/stretch (jump/land), feet
+        /// anchored. Distinct from the aspect guard, which only
+        /// cancels accidental parent scale.</summary>
+        public void SetSquash(float x, float y)
+        {
+            squashX = Mathf.Clamp(x, 0.6f, 1.5f);
+            squashY = Mathf.Clamp(y, 0.6f, 1.5f);
+        }
+
         public void SetFrame(int index, float facing)
         {
             if (!Ready || frames == null || frames.Length == 0) return;
@@ -125,8 +135,10 @@ namespace BlockFall.Character
             float aspect = (float)refTex.width / Mathf.Max(1, refTex.height);
             facingSign = Mathf.Sign(facing == 0f ? 1f : facing);
             float w = height * aspect;
-            quad.localScale = new Vector3(w * facingSign, height, 1f);
-            quad.localPosition = new Vector3(0f, feetY + height * 0.5f + bobY, 0f);
+            quad.localScale = new Vector3(w * facingSign * squashX,
+                                          height * squashY, 1f);
+            quad.localPosition = new Vector3(0f,
+                feetY + height * squashY * 0.5f + bobY, 0f);
         }
 
         // World-aspect guard: parent squash/stretch or non-uniform
@@ -138,9 +150,11 @@ namespace BlockFall.Character
             float aspect = (float)frames[0].width / Mathf.Max(1, frames[0].height);
             float w = height * aspect / Mathf.Max(0.001f, Mathf.Abs(lossy.x));
             float h = height / Mathf.Max(0.001f, Mathf.Abs(lossy.y));
-            quad.localScale = new Vector3(w * facingSign, h, 1f);
+            quad.localScale = new Vector3(w * facingSign * squashX,
+                                          h * squashY, 1f);
             quad.localPosition = new Vector3(0f,
-                (feetY + height * 0.5f + bobY) / Mathf.Max(0.001f, Mathf.Abs(lossy.y)), 0f);
+                (feetY + height * squashY * 0.5f + bobY)
+                / Mathf.Max(0.001f, Mathf.Abs(lossy.y)), 0f);
         }
 
         public void SetTint(Color tint)
