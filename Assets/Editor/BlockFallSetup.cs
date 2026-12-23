@@ -123,6 +123,7 @@ namespace BlockFall.Editor
         {
             Scene scene = EditorSceneManager.OpenScene(MenuScene);
             CleanBFObjects();
+            DeleteStaleFloorGuides();
             HideByName("Canvas");       // old hand-built menu UI
             HideByName("MenuManager");  // old MainMenu.cs driver
 
@@ -166,6 +167,7 @@ namespace BlockFall.Editor
         {
             Scene scene = EditorSceneManager.OpenScene(GameScene);
             CleanBFObjects();
+            DeleteStaleFloorGuides();
             HideByName("Canvas"); // old HUD skeleton (Score/Gears hardcoded)
 
             GameConfig config = EnsureConfigAssets();
@@ -203,12 +205,23 @@ namespace BlockFall.Editor
             }
             EnsureGlobalVolume();
 
-            // Ground: span past the 18.0-wide design rect, top face y=0.15.
+            // Ground: span past the 18.0-wide design rect, top face
+            // y=0.15. Collider only — the cube's default-white renderer
+            // was the white band across the floor, so hide every
+            // renderer on it; WarehouseBackground.BuildFloor draws the
+            // actual (dark) floor behind gameplay.
             GameObject ground = GameObject.Find("Ground");
             if (ground != null)
             {
                 ground.transform.position = new Vector3(0f, 0f, 0f);
                 ground.transform.localScale = new Vector3(21.6f, 0.3f, 1f);
+                foreach (Renderer r in
+                         ground.GetComponentsInChildren<Renderer>(true))
+                {
+                    r.enabled = false;
+                    EditorUtility.SetDirty(r);
+                }
+                EditorUtility.SetDirty(ground);
             }
 
             // Delivery zones: centred +/-6.6, ~2.2 wide, visuals resized.
@@ -492,6 +505,16 @@ namespace BlockFall.Editor
                 {
                     child.localPosition = new Vector3(0f, 0.05f, 0f);
                     child.localScale = new Vector3(2.2f, 0.1f, 1f);
+                    // Collider/trigger only: the hand-built visual cube
+                    // (default material) sat on the pad as a pale slab.
+                    // The low trapezoid pad is drawn by
+                    // WarehouseBackground.BuildZonePad instead.
+                    foreach (Renderer r in
+                             child.GetComponentsInChildren<Renderer>(true))
+                    {
+                        r.enabled = false;
+                        EditorUtility.SetDirty(r);
+                    }
                 }
             }
         }
@@ -515,6 +538,40 @@ namespace BlockFall.Editor
         {
             GameObject go = GameObject.Find(name);
             if (go != null) go.SetActive(false);
+        }
+
+        /// <summary>
+        /// Delete floor-guide objects persisted into the scene by an
+        /// older build (runtime copies under BF_Background are already
+        /// removed by CleanBFObjects, and BuildFloor/BuildZonePad no
+        /// longer create any of these): the converging lane lines and
+        /// centre dashes, the yellow walkway guides, the segmented
+        /// front edge plates, and the zone-pad corner posts / side
+        /// edge beams that read as dashed vertical lines at the zone
+        /// edges. Exact names only — nothing else is touched.
+        /// </summary>
+        static void DeleteStaleFloorGuides()
+        {
+            string[] stale =
+            {
+                "LaneLine", "LaneDash", "WalkwayLine", "FloorEdgePlate",
+                "FloorEdgeRivet", "FloorSideEdge",
+                "RustyPadPost", "RustyPadPostLight",
+                "RustyPadEdgeL", "RustyPadEdgeR",
+                "BoltsPadPost", "BoltsPadPostLight",
+                "BoltsPadEdgeL", "BoltsPadEdgeR",
+            };
+            foreach (GameObject go in Object.FindObjectsByType<GameObject>(
+                         FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                if (go == null) continue;
+                foreach (string name in stale)
+                {
+                    if (go.name != name) continue;
+                    Object.DestroyImmediate(go);
+                    break;
+                }
+            }
         }
 
         /// <summary>Remove objects from a previous Apply run (BF_ prefix).</summary>

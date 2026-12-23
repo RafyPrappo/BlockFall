@@ -83,6 +83,7 @@ namespace BlockFall.Gameplay
             // are found, otherwise auto-created so a run works without it.
             AudioManager.Ensure();
             CameraShake.Ensure();
+            CameraDirector.Ensure();
             HitStop.Ensure();
             ComboTracker.Ensure();
             FeelDirector.Ensure();

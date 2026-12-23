@@ -5,9 +5,17 @@ namespace BlockFall.Character
 
     /// <summary>
     /// Builds "The Sorter" at runtime from Unity primitives — no model asset needed.
-    /// Chunky stylized warehouse worker, ~2 heads tall, BIG yellow hard hat so the
+    /// Stylised-real warehouse worker (AAA direction: 3D bevelled model on a
+    /// limited movement plane): longer limbs, smaller head, narrower torso
+    /// than the old chunky build, still with a BIG yellow hard hat so the
     /// headbutt reads at small size. Teal shirt, orange hi-vis vest with silver
     /// stripes, navy work pants, brown boots, work gloves, determined face.
+    /// Surfaces carry generated textures (Assets/Resources/Textures/
+    /// sorter_*: vest weave, shirt fabric, denim, skin, hat, leather, plus
+    /// a transparent face-detail overlay with stubble/cheek shading);
+    /// flat palette colours remain the no-texture fallback. Proportions
+    /// changed around the animator's hard-coded pivots (HeadGroup y=1.24,
+    /// Hat y=0.46, feet-anchored Body) so SorterAnimator is untouched.
     /// A slightly larger dark backing silhouette behind the body gives an
     /// outline read against the busy warehouse.
     ///
@@ -81,14 +89,23 @@ namespace BlockFall.Character
         {
             if (VisualRoot != null) return; // already built
 
-            matSkin = BlockFallMaterials.Make(Skin, 0.15f);
-            matHat = BlockFallMaterials.Make(HatYellow, 0.55f);
-            matShirt = BlockFallMaterials.Make(ShirtTeal);
-            matVest = BlockFallMaterials.Make(VestOrange, 0.35f);
+            // Textured surfaces: full-colour maps get a white tint,
+            // neutral fabric/leather maps are tinted by the palette.
+            matSkin = BlockFallMaterials.MakeTextured(
+                "sorter_skin", Color.white, Skin, 0.15f);
+            matHat = BlockFallMaterials.MakeTextured(
+                "sorter_hat", Color.white, HatYellow, 0.55f);
+            matShirt = BlockFallMaterials.MakeTextured(
+                "sorter_shirt", ShirtTeal, ShirtTeal, 0.25f);
+            matVest = BlockFallMaterials.MakeTextured(
+                "sorter_vest", Color.white, VestOrange, 0.35f);
             matSilver = BlockFallMaterials.Make(Silver, 0.7f);
-            matPants = BlockFallMaterials.Make(PantsNavy);
-            matBoot = BlockFallMaterials.Make(BootBrown);
-            matGlove = BlockFallMaterials.Make(Glove);
+            matPants = BlockFallMaterials.MakeTextured(
+                "sorter_pants", PantsNavy, PantsNavy, 0.25f);
+            matBoot = BlockFallMaterials.MakeTextured(
+                "sorter_leather", BootBrown, BootBrown, 0.3f);
+            matGlove = BlockFallMaterials.MakeTextured(
+                "sorter_leather", Glove, Glove, 0.3f);
             matDark = BlockFallMaterials.Make(Dark, 0.1f);
             matWhite = BlockFallMaterials.Make(White, 0.2f);
             matOutline = BlockFallMaterials.Make(Outline, 0.1f);
@@ -127,21 +144,21 @@ namespace BlockFall.Character
         {
             Transform o = NewGroup("Outline", Body, new Vector3(0f, 0f, 0.10f));
             Part(PrimitiveType.Capsule, "OutlineLegL", o,
-                 new Vector3(-0.17f, 0.34f, 0f), new Vector3(0.40f, 0.36f, 0.30f), matOutline);
+                 new Vector3(-0.15f, 0.38f, 0f), new Vector3(0.34f, 0.42f, 0.30f), matOutline);
             Part(PrimitiveType.Capsule, "OutlineLegR", o,
-                 new Vector3(0.17f, 0.34f, 0f), new Vector3(0.40f, 0.36f, 0.30f), matOutline);
+                 new Vector3(0.15f, 0.38f, 0f), new Vector3(0.34f, 0.42f, 0.30f), matOutline);
             Part(PrimitiveType.Cube, "OutlineTorso", o,
-                 new Vector3(0f, 0.92f, 0f), new Vector3(0.86f, 0.74f, 0.30f), matOutline);
+                 new Vector3(0f, 0.99f, 0f), new Vector3(0.74f, 0.70f, 0.30f), matOutline);
             Part(PrimitiveType.Capsule, "OutlineArmL", o,
-                 new Vector3(-0.47f, 0.82f, 0f), new Vector3(0.36f, 0.42f, 0.28f), matOutline);
+                 new Vector3(-0.40f, 0.80f, 0f), new Vector3(0.31f, 0.50f, 0.28f), matOutline);
             Part(PrimitiveType.Capsule, "OutlineArmR", o,
-                 new Vector3(0.47f, 0.82f, 0f), new Vector3(0.36f, 0.42f, 0.28f), matOutline);
+                 new Vector3(0.40f, 0.80f, 0f), new Vector3(0.31f, 0.50f, 0.28f), matOutline);
             Part(PrimitiveType.Sphere, "OutlineHead", o,
-                 new Vector3(0f, 1.50f, 0f), new Vector3(0.74f, 0.70f, 0.30f), matOutline);
+                 new Vector3(0f, 1.52f, 0f), new Vector3(0.62f, 0.62f, 0.30f), matOutline);
             Part(PrimitiveType.Sphere, "OutlineHat", o,
-                 new Vector3(0f, 1.82f, 0f), new Vector3(0.90f, 0.58f, 0.30f), matOutline);
+                 new Vector3(0f, 1.82f, 0f), new Vector3(0.76f, 0.54f, 0.30f), matOutline);
             Part(PrimitiveType.Cylinder, "OutlineBrim", o,
-                 new Vector3(0f, 1.68f, 0f), new Vector3(1.06f, 0.05f, 0.60f), matOutline);
+                 new Vector3(0f, 1.68f, 0f), new Vector3(0.94f, 0.05f, 0.60f), matOutline);
         }
 
         void BuildShadow()
@@ -218,9 +235,10 @@ namespace BlockFall.Character
 
         void BuildLegs()
         {
-            // Hip pivots at y=0.62 above feet. Legs swing around Z (side view).
-            LegL = NewGroup("LegL", Body, new Vector3(-0.17f, 0.62f, 0f));
-            LegR = NewGroup("LegR", Body, new Vector3(0.17f, 0.62f, 0f));
+            // Hip pivots at y=0.74 above feet (longer legs, stylised-real
+            // proportions). Legs swing around Z (side view).
+            LegL = NewGroup("LegL", Body, new Vector3(-0.15f, 0.74f, 0f));
+            LegR = NewGroup("LegR", Body, new Vector3(0.15f, 0.74f, 0f));
             BuildOneLeg(LegL);
             BuildOneLeg(LegR);
         }
@@ -229,91 +247,94 @@ namespace BlockFall.Character
         {
             // Navy pant leg (chunky capsule) + darker inner shading strip.
             Part(PrimitiveType.Capsule, "PantLeg", hip,
-                 new Vector3(0f, -0.26f, 0f), new Vector3(0.33f, 0.30f, 0.32f), matPants);
+                 new Vector3(0f, -0.32f, 0f), new Vector3(0.27f, 0.36f, 0.27f), matPants);
             Part(PrimitiveType.Cube, "PantShade", hip,
-                 new Vector3(0.10f, -0.28f, -0.13f), new Vector3(0.10f, 0.44f, 0.06f),
+                 new Vector3(0.085f, -0.34f, -0.11f), new Vector3(0.09f, 0.54f, 0.06f),
                  BlockFallMaterials.Make(BlockFallMaterials.Shade(PantsNavy, 0.6f)));
             // Knee pad.
             Part(PrimitiveType.Sphere, "KneePad", hip,
-                 new Vector3(0f, -0.34f, -0.15f), new Vector3(0.24f, 0.22f, 0.12f), matDark);
+                 new Vector3(0f, -0.42f, -0.13f), new Vector3(0.21f, 0.20f, 0.11f), matDark);
             // Brown boot: blocky, toe toward camera, lighter toe cap.
             Part(PrimitiveType.Cube, "Boot", hip,
-                 new Vector3(0f, -0.55f, -0.03f), new Vector3(0.33f, 0.17f, 0.46f), matBoot);
+                 new Vector3(0f, -0.66f, -0.03f), new Vector3(0.29f, 0.16f, 0.48f), matBoot);
             Part(PrimitiveType.Cube, "BootToe", hip,
-                 new Vector3(0f, -0.565f, -0.24f), new Vector3(0.33f, 0.13f, 0.08f),
+                 new Vector3(0f, -0.675f, -0.25f), new Vector3(0.29f, 0.12f, 0.08f),
                  BlockFallMaterials.Make(BlockFallMaterials.Shade(BootBrown, 1.45f)));
             // Cool rim down the right edge of the leg + warm key tick on
             // the boot top (same rig as the boxes).
             Part(PrimitiveType.Cube, "PantRim", hip,
-                 new Vector3(0.155f, -0.28f, -0.10f), new Vector3(0.045f, 0.44f, 0.05f),
+                 new Vector3(0.13f, -0.34f, -0.09f), new Vector3(0.04f, 0.54f, 0.05f),
                  BlockFallMaterials.Make(BlockFallMaterials.RimTint(PantsNavy, 1.9f)));
             Part(PrimitiveType.Cube, "BootKey", hip,
-                 new Vector3(-0.08f, -0.465f, -0.16f), new Vector3(0.16f, 0.035f, 0.20f),
+                 new Vector3(-0.07f, -0.575f, -0.16f), new Vector3(0.14f, 0.035f, 0.20f),
                  BlockFallMaterials.Make(BlockFallMaterials.KeyTint(BootBrown, 1.5f)));
-            // Boot sole stripe.
+            // Boot sole stripe (sole bottom lands on Body y=0).
             Part(PrimitiveType.Cube, "BootSole", hip,
-                 new Vector3(0f, -0.62f, -0.03f), new Vector3(0.35f, 0.05f, 0.48f), matDark);
+                 new Vector3(0f, -0.715f, -0.03f), new Vector3(0.31f, 0.05f, 0.50f), matDark);
         }
 
         void BuildTorso()
         {
             // Teal shirt torso (rounded box feel via scaled sphere + cube core).
             Part(PrimitiveType.Cube, "Torso", Body,
-                 new Vector3(0f, 0.92f, 0f), new Vector3(0.72f, 0.62f, 0.46f), matShirt);
-            // Belly roundness.
+                 new Vector3(0f, 0.99f, 0f), new Vector3(0.62f, 0.58f, 0.42f), matShirt);
+            // Belly roundness (flatter: stylised-real, not chunky).
             Part(PrimitiveType.Sphere, "Belly", Body,
-                 new Vector3(0f, 0.78f, -0.05f), new Vector3(0.70f, 0.55f, 0.48f), matShirt);
+                 new Vector3(0f, 0.87f, -0.04f), new Vector3(0.60f, 0.48f, 0.44f), matShirt);
+            // Neck: fills the gap under the smaller head when it tilts.
+            Part(PrimitiveType.Cylinder, "Neck", Body,
+                 new Vector3(0f, 1.27f, 0f), new Vector3(0.20f, 0.09f, 0.20f), matSkin);
 
             // Orange hi-vis vest: two wide front panels + back panel, open
             // at the chest centre, darker side shade for form.
             Part(PrimitiveType.Cube, "VestL", Body,
-                 new Vector3(-0.21f, 0.94f, -0.20f), new Vector3(0.34f, 0.62f, 0.11f), matVest);
+                 new Vector3(-0.18f, 1.00f, -0.185f), new Vector3(0.30f, 0.58f, 0.11f), matVest);
             Part(PrimitiveType.Cube, "VestR", Body,
-                 new Vector3(0.21f, 0.94f, -0.20f), new Vector3(0.34f, 0.62f, 0.11f), matVest);
+                 new Vector3(0.18f, 1.00f, -0.185f), new Vector3(0.30f, 0.58f, 0.11f), matVest);
             Part(PrimitiveType.Cube, "VestShadeR", Body,
-                 new Vector3(0.34f, 0.94f, -0.21f), new Vector3(0.09f, 0.62f, 0.06f),
+                 new Vector3(0.30f, 1.00f, -0.195f), new Vector3(0.08f, 0.58f, 0.06f),
                  BlockFallMaterials.Make(BlockFallMaterials.Shade(VestOrange, 0.68f)));
             Part(PrimitiveType.Cube, "VestBack", Body,
-                 new Vector3(0f, 0.94f, 0.20f), new Vector3(0.76f, 0.62f, 0.08f), matVest);
+                 new Vector3(0f, 1.00f, 0.185f), new Vector3(0.66f, 0.58f, 0.08f), matVest);
             // Silver reflective stripes: two horizontal + verticals over
             // the shoulders (the classic hi-vis read at small size).
             Part(PrimitiveType.Cube, "StripeLow", Body,
-                 new Vector3(0f, 0.76f, -0.26f), new Vector3(0.76f, 0.10f, 0.05f), matSilver);
+                 new Vector3(0f, 0.84f, -0.245f), new Vector3(0.66f, 0.09f, 0.05f), matSilver);
             Part(PrimitiveType.Cube, "StripeHigh", Body,
-                 new Vector3(0f, 1.07f, -0.26f), new Vector3(0.76f, 0.10f, 0.05f), matSilver);
+                 new Vector3(0f, 1.13f, -0.245f), new Vector3(0.66f, 0.09f, 0.05f), matSilver);
             Part(PrimitiveType.Cube, "StripeVertL", Body,
-                 new Vector3(-0.21f, 0.94f, -0.26f), new Vector3(0.09f, 0.62f, 0.05f), matSilver);
+                 new Vector3(-0.18f, 1.00f, -0.245f), new Vector3(0.08f, 0.58f, 0.05f), matSilver);
             Part(PrimitiveType.Cube, "StripeVertR", Body,
-                 new Vector3(0.21f, 0.94f, -0.26f), new Vector3(0.09f, 0.62f, 0.05f), matSilver);
+                 new Vector3(0.18f, 1.00f, -0.245f), new Vector3(0.08f, 0.58f, 0.05f), matSilver);
             // Zipper line + chest pocket.
             Part(PrimitiveType.Cube, "Zipper", Body,
-                 new Vector3(0f, 0.94f, -0.24f), new Vector3(0.045f, 0.58f, 0.04f), matDark);
+                 new Vector3(0f, 1.00f, -0.225f), new Vector3(0.04f, 0.54f, 0.04f), matDark);
             Part(PrimitiveType.Cube, "Pocket", Body,
-                 new Vector3(-0.21f, 0.90f, -0.27f), new Vector3(0.16f, 0.13f, 0.03f),
+                 new Vector3(-0.18f, 0.97f, -0.255f), new Vector3(0.15f, 0.12f, 0.03f),
                  BlockFallMaterials.Make(BlockFallMaterials.Shade(VestOrange, 0.78f)));
             // Key highlight on the left shoulder, cool rim down the
             // right silhouette, AO strip under the belt line.
             Part(PrimitiveType.Sphere, "ShoulderKey", Body,
-                 new Vector3(-0.30f, 1.20f, -0.14f), new Vector3(0.30f, 0.13f, 0.20f),
+                 new Vector3(-0.26f, 1.25f, -0.13f), new Vector3(0.27f, 0.12f, 0.19f),
                  BlockFallMaterials.Make(BlockFallMaterials.KeyTint(ShirtTeal, 1.55f)));
             Part(PrimitiveType.Cube, "TorsoRim", Body,
-                 new Vector3(0.375f, 0.94f, -0.12f), new Vector3(0.045f, 0.58f, 0.10f),
+                 new Vector3(0.325f, 1.00f, -0.11f), new Vector3(0.04f, 0.54f, 0.10f),
                  BlockFallMaterials.Make(BlockFallMaterials.RimTint(VestOrange, 1.25f)));
             Part(PrimitiveType.Cube, "BeltAO", Body,
-                 new Vector3(0f, 0.545f, -0.20f), new Vector3(0.70f, 0.05f, 0.06f),
+                 new Vector3(0f, 0.645f, -0.18f), new Vector3(0.62f, 0.05f, 0.06f),
                  BlockFallMaterials.Make(BlockFallMaterials.Shade(PantsNavy, 0.55f)));
-            // Belt + buckle.
+            // Belt + buckle (at the raised hips).
             Part(PrimitiveType.Cube, "Belt", Body,
-                 new Vector3(0f, 0.62f, 0f), new Vector3(0.76f, 0.11f, 0.50f), matDark);
+                 new Vector3(0f, 0.72f, 0f), new Vector3(0.66f, 0.10f, 0.46f), matDark);
             Part(PrimitiveType.Cube, "Buckle", Body,
-                 new Vector3(0f, 0.62f, -0.26f), new Vector3(0.16f, 0.09f, 0.04f), matSilver);
+                 new Vector3(0f, 0.72f, -0.24f), new Vector3(0.15f, 0.085f, 0.04f), matSilver);
         }
 
         void BuildArms()
         {
             // Shoulder pivots; arms hang down, swing around Z.
-            ArmL = NewGroup("ArmL", Body, new Vector3(-0.45f, 1.16f, 0f));
-            ArmR = NewGroup("ArmR", Body, new Vector3(0.45f, 1.16f, 0f));
+            ArmL = NewGroup("ArmL", Body, new Vector3(-0.39f, 1.20f, 0f));
+            ArmR = NewGroup("ArmR", Body, new Vector3(0.39f, 1.20f, 0f));
             BuildOneArm(ArmL);
             BuildOneArm(ArmR);
         }
@@ -322,24 +343,27 @@ namespace BlockFall.Character
         {
             // Teal sleeve (upper arm) + orange cuff stripe.
             Part(PrimitiveType.Capsule, "Sleeve", shoulder,
-                 new Vector3(0f, -0.16f, 0f), new Vector3(0.29f, 0.20f, 0.29f), matShirt);
+                 new Vector3(0f, -0.20f, 0f), new Vector3(0.24f, 0.24f, 0.24f), matShirt);
             Part(PrimitiveType.Cylinder, "Cuff", shoulder,
-                 new Vector3(0f, -0.30f, 0f), new Vector3(0.27f, 0.05f, 0.27f), matVest);
-            // Skin forearm, slightly darker than face (shadow side).
+                 new Vector3(0f, -0.40f, 0f), new Vector3(0.23f, 0.05f, 0.23f), matVest);
+            // Skin forearm, slightly darker than face (shadow side):
+            // same skin texture under a grey tint.
             Part(PrimitiveType.Capsule, "Forearm", shoulder,
-                 new Vector3(0f, -0.43f, 0f), new Vector3(0.24f, 0.18f, 0.24f),
-                 BlockFallMaterials.Make(BlockFallMaterials.Shade(Skin, 0.88f)));
-            // Work glove (chunky sphere) + thumb nub.
+                 new Vector3(0f, -0.55f, 0f), new Vector3(0.20f, 0.22f, 0.20f),
+                 BlockFallMaterials.MakeTextured("sorter_skin",
+                     new Color(0.88f, 0.88f, 0.88f),
+                     BlockFallMaterials.Shade(Skin, 0.88f), 0.15f));
+            // Work glove + thumb nub (hand now reaches mid-thigh).
             Part(PrimitiveType.Sphere, "Glove", shoulder,
-                 new Vector3(0f, -0.64f, 0f), new Vector3(0.31f, 0.33f, 0.31f), matGlove);
+                 new Vector3(0f, -0.80f, 0f), new Vector3(0.26f, 0.30f, 0.26f), matGlove);
             Part(PrimitiveType.Cube, "ArmRim", shoulder,
-                 new Vector3(0.135f, -0.34f, -0.08f), new Vector3(0.04f, 0.52f, 0.05f),
+                 new Vector3(0.115f, -0.42f, -0.07f), new Vector3(0.035f, 0.66f, 0.05f),
                  BlockFallMaterials.Make(BlockFallMaterials.RimTint(ShirtTeal, 1.8f)));
             Part(PrimitiveType.Sphere, "GloveKey", shoulder,
-                 new Vector3(-0.08f, -0.55f, -0.12f), new Vector3(0.15f, 0.13f, 0.10f),
+                 new Vector3(-0.07f, -0.71f, -0.10f), new Vector3(0.13f, 0.12f, 0.09f),
                  BlockFallMaterials.Make(BlockFallMaterials.KeyTint(Glove, 1.45f)));
             Part(PrimitiveType.Sphere, "GloveThumb", shoulder,
-                 new Vector3(0.13f, -0.60f, -0.08f), new Vector3(0.13f, 0.16f, 0.13f), matGlove);
+                 new Vector3(0.11f, -0.76f, -0.07f), new Vector3(0.11f, 0.15f, 0.11f), matGlove);
         }
 
         void BuildHead()
@@ -347,69 +371,89 @@ namespace BlockFall.Character
             // Neck pivot at top of torso.
             HeadGroup = NewGroup("HeadGroup", Body, new Vector3(0f, 1.24f, 0f));
 
-            // Big head (chunky proportions) + cheek shade on one side.
+            // Smaller head (stylised-real proportions) + cheek shade.
             Part(PrimitiveType.Sphere, "Head", HeadGroup,
-                 new Vector3(0f, 0.26f, 0f), new Vector3(0.66f, 0.60f, 0.58f), matSkin);
+                 new Vector3(0f, 0.28f, 0f), new Vector3(0.54f, 0.54f, 0.50f), matSkin);
             Part(PrimitiveType.Sphere, "CheekShade", HeadGroup,
-                 new Vector3(0.20f, 0.16f, -0.20f), new Vector3(0.30f, 0.36f, 0.22f),
+                 new Vector3(0.16f, 0.18f, -0.17f), new Vector3(0.25f, 0.32f, 0.20f),
                  BlockFallMaterials.Make(BlockFallMaterials.Shade(Skin, 0.82f)));
+            // Face-detail overlay: stubble, cheek shading, forehead
+            // creases (transparent sorter_face texture on a quad just
+            // off the face; eyes/brows/nose/mouth geometry sits in
+            // front of it). Double-sided material, so quad winding
+            // toward the camera does not matter.
+            Part(PrimitiveType.Quad, "FaceDetail", HeadGroup,
+                 new Vector3(0f, 0.24f, -0.252f), new Vector3(0.46f, 0.50f, 1f),
+                 BlockFallMaterials.MakeTexturedTransparent(
+                     "sorter_face", Color.white));
+            // Sideburns under the hat brim.
+            Part(PrimitiveType.Cube, "SideburnL", HeadGroup,
+                 new Vector3(-0.245f, 0.34f, -0.06f), new Vector3(0.055f, 0.20f, 0.16f), matDark);
+            Part(PrimitiveType.Cube, "SideburnR", HeadGroup,
+                 new Vector3(0.245f, 0.34f, -0.06f), new Vector3(0.055f, 0.20f, 0.16f), matDark);
             // Forehead key wash, cool rim on the right cheek, AO band
             // where the brim shadows the face.
             Part(PrimitiveType.Sphere, "ForeheadKey", HeadGroup,
-                 new Vector3(-0.13f, 0.42f, -0.22f), new Vector3(0.34f, 0.20f, 0.16f),
+                 new Vector3(-0.11f, 0.43f, -0.19f), new Vector3(0.29f, 0.18f, 0.15f),
                  BlockFallMaterials.Make(BlockFallMaterials.KeyTint(Skin, 1.18f), 0.15f));
             Part(PrimitiveType.Sphere, "CheekRim", HeadGroup,
-                 new Vector3(0.295f, 0.24f, -0.14f), new Vector3(0.07f, 0.34f, 0.16f),
+                 new Vector3(0.24f, 0.26f, -0.12f), new Vector3(0.06f, 0.31f, 0.15f),
                  BlockFallMaterials.Make(BlockFallMaterials.RimTint(Skin, 1.12f), 0.15f));
             Part(PrimitiveType.Cube, "BrimAO", HeadGroup,
-                 new Vector3(0f, 0.405f, -0.24f), new Vector3(0.56f, 0.055f, 0.08f),
+                 new Vector3(0f, 0.42f, -0.21f), new Vector3(0.47f, 0.05f, 0.08f),
                  BlockFallMaterials.Make(BlockFallMaterials.Shade(Skin, 0.62f), 0.15f));
             // Jaw/chin block for a determined, square jaw.
             Part(PrimitiveType.Cube, "Jaw", HeadGroup,
-                 new Vector3(0f, 0.05f, -0.10f), new Vector3(0.44f, 0.22f, 0.38f), matSkin);
+                 new Vector3(0f, 0.07f, -0.09f), new Vector3(0.37f, 0.20f, 0.34f), matSkin);
             // Nose.
             Part(PrimitiveType.Sphere, "Nose", HeadGroup,
-                 new Vector3(0f, 0.21f, -0.32f), new Vector3(0.15f, 0.15f, 0.14f),
+                 new Vector3(0f, 0.23f, -0.27f), new Vector3(0.13f, 0.14f, 0.13f),
                  BlockFallMaterials.Make(BlockFallMaterials.Shade(Skin, 0.92f)));
-            // Ears.
+            // Ears + darker inner ear.
             Part(PrimitiveType.Sphere, "EarL", HeadGroup,
-                 new Vector3(-0.31f, 0.24f, 0f), new Vector3(0.10f, 0.14f, 0.10f), matSkin);
+                 new Vector3(-0.26f, 0.26f, 0f), new Vector3(0.09f, 0.13f, 0.09f), matSkin);
             Part(PrimitiveType.Sphere, "EarR", HeadGroup,
-                 new Vector3(0.31f, 0.24f, 0f), new Vector3(0.10f, 0.14f, 0.10f), matSkin);
+                 new Vector3(0.26f, 0.26f, 0f), new Vector3(0.09f, 0.13f, 0.09f), matSkin);
+            Part(PrimitiveType.Sphere, "EarInnerL", HeadGroup,
+                 new Vector3(-0.285f, 0.26f, -0.03f), new Vector3(0.04f, 0.08f, 0.05f),
+                 BlockFallMaterials.Make(BlockFallMaterials.Shade(Skin, 0.72f), 0.15f));
+            Part(PrimitiveType.Sphere, "EarInnerR", HeadGroup,
+                 new Vector3(0.285f, 0.26f, -0.03f), new Vector3(0.04f, 0.08f, 0.05f),
+                 BlockFallMaterials.Make(BlockFallMaterials.Shade(Skin, 0.72f), 0.15f));
 
             // Eyes (white + pupil), blinked by scaling EyeL/EyeR.
-            EyeL = BuildEye("EyeL", -0.14f);
-            EyeR = BuildEye("EyeR", 0.14f);
+            EyeL = BuildEye("EyeL", -0.115f);
+            EyeR = BuildEye("EyeR", 0.115f);
 
             // Determined brows: angled down toward the centre.
             Transform browL = Part(PrimitiveType.Cube, "BrowL", HeadGroup,
-                 new Vector3(-0.16f, 0.43f, -0.29f), new Vector3(0.23f, 0.065f, 0.04f), matDark);
+                 new Vector3(-0.13f, 0.43f, -0.245f), new Vector3(0.19f, 0.055f, 0.04f), matDark);
             browL.localRotation = Quaternion.Euler(0f, 0f, -24f);
             Transform browR = Part(PrimitiveType.Cube, "BrowR", HeadGroup,
-                 new Vector3(0.16f, 0.43f, -0.29f), new Vector3(0.23f, 0.065f, 0.04f), matDark);
+                 new Vector3(0.13f, 0.43f, -0.245f), new Vector3(0.19f, 0.055f, 0.04f), matDark);
             browR.localRotation = Quaternion.Euler(0f, 0f, 24f);
 
             // Gritted mouth: flat dark line with a white teeth strip.
             Part(PrimitiveType.Cube, "Mouth", HeadGroup,
-                 new Vector3(0f, 0.02f, -0.30f), new Vector3(0.28f, 0.085f, 0.03f), matDark);
+                 new Vector3(0f, 0.04f, -0.26f), new Vector3(0.23f, 0.075f, 0.03f), matDark);
             Part(PrimitiveType.Cube, "Teeth", HeadGroup,
-                 new Vector3(0f, 0.038f, -0.315f), new Vector3(0.23f, 0.04f, 0.02f), matWhite);
+                 new Vector3(0f, 0.056f, -0.275f), new Vector3(0.19f, 0.035f, 0.02f), matWhite);
             // Chin strap from the hard hat.
             Part(PrimitiveType.Cube, "ChinStrap", HeadGroup,
-                 new Vector3(0f, -0.04f, -0.16f), new Vector3(0.46f, 0.05f, 0.30f), matDark);
+                 new Vector3(0f, -0.02f, -0.14f), new Vector3(0.39f, 0.045f, 0.27f), matDark);
 
             BuildHat();
         }
 
         Transform BuildEye(string name, float x)
         {
-            Transform eye = NewGroup(name, HeadGroup, new Vector3(x, 0.30f, -0.27f));
+            Transform eye = NewGroup(name, HeadGroup, new Vector3(x, 0.32f, -0.225f));
             Part(PrimitiveType.Sphere, "EyeWhite", eye,
-                 Vector3.zero, new Vector3(0.17f, 0.19f, 0.08f), matWhite);
+                 Vector3.zero, new Vector3(0.14f, 0.16f, 0.07f), matWhite);
             Part(PrimitiveType.Sphere, "Pupil", eye,
-                 new Vector3(0f, -0.01f, -0.045f), new Vector3(0.085f, 0.105f, 0.04f), matDark);
+                 new Vector3(0f, -0.01f, -0.04f), new Vector3(0.07f, 0.09f, 0.035f), matDark);
             Part(PrimitiveType.Sphere, "EyeGlint", eye,
-                 new Vector3(-0.03f, 0.04f, -0.075f), new Vector3(0.035f, 0.035f, 0.02f), matWhite);
+                 new Vector3(-0.025f, 0.035f, -0.065f), new Vector3(0.03f, 0.03f, 0.02f), matWhite);
             return eye;
         }
 
@@ -419,38 +463,38 @@ namespace BlockFall.Character
             Hat = NewGroup("Hat", HeadGroup, new Vector3(0f, 0.46f, 0f));
 
             Renderer dome = PartRenderer(PrimitiveType.Sphere, "HatDome", Hat,
-                 new Vector3(0f, 0.10f, 0f), new Vector3(0.82f, 0.54f, 0.76f), matHat);
+                 new Vector3(0f, 0.10f, 0f), new Vector3(0.68f, 0.48f, 0.64f), matHat);
             HatRenderer = dome;
             // Dome shade crescent on the shadow side.
             Part(PrimitiveType.Sphere, "HatShade", Hat,
-                 new Vector3(0.22f, 0.08f, -0.14f), new Vector3(0.44f, 0.44f, 0.5f),
+                 new Vector3(0.18f, 0.08f, -0.12f), new Vector3(0.38f, 0.40f, 0.44f),
                  BlockFallMaterials.Make(BlockFallMaterials.Shade(HatYellow, 0.78f)));
 
             // Key crescent top-left of the dome + cool rim crescent on
             // the right edge: the hat is the headbutt read, it gets the
             // strongest lighting on the character.
             Part(PrimitiveType.Sphere, "HatKey", Hat,
-                 new Vector3(-0.20f, 0.26f, -0.20f), new Vector3(0.42f, 0.26f, 0.30f),
+                 new Vector3(-0.17f, 0.24f, -0.17f), new Vector3(0.36f, 0.24f, 0.27f),
                  BlockFallMaterials.Make(BlockFallMaterials.KeyTint(HatYellow, 1.22f), 0.55f));
             Part(PrimitiveType.Sphere, "HatRim", Hat,
-                 new Vector3(0.385f, 0.10f, -0.10f), new Vector3(0.08f, 0.42f, 0.34f),
+                 new Vector3(0.32f, 0.10f, -0.09f), new Vector3(0.07f, 0.38f, 0.30f),
                  BlockFallMaterials.Make(BlockFallMaterials.RimTint(HatYellow, 1.10f), 0.55f));
             // Wide brim (flattened cylinder) + dark underside line.
             Part(PrimitiveType.Cylinder, "HatBrim", Hat,
-                 new Vector3(0f, -0.02f, 0f), new Vector3(1.0f, 0.045f, 0.94f), matHat);
+                 new Vector3(0f, -0.02f, 0f), new Vector3(0.86f, 0.04f, 0.80f), matHat);
             Part(PrimitiveType.Cylinder, "HatBrimUnder", Hat,
-                 new Vector3(0f, -0.055f, 0f), new Vector3(0.96f, 0.025f, 0.90f),
+                 new Vector3(0f, -0.05f, 0f), new Vector3(0.82f, 0.025f, 0.76f),
                  BlockFallMaterials.Make(BlockFallMaterials.Shade(HatYellow, 0.62f)));
             // Centre ridge running front-to-back + orange stripe on it.
             Part(PrimitiveType.Cube, "HatRidge", Hat,
-                 new Vector3(0f, 0.35f, 0f), new Vector3(0.17f, 0.13f, 0.64f), matHat);
+                 new Vector3(0f, 0.33f, 0f), new Vector3(0.15f, 0.12f, 0.56f), matHat);
             Part(PrimitiveType.Cube, "HatRidgeStripe", Hat,
-                 new Vector3(0f, 0.42f, 0f), new Vector3(0.09f, 0.05f, 0.58f), matVest);
+                 new Vector3(0f, 0.40f, 0f), new Vector3(0.08f, 0.05f, 0.50f), matVest);
             // Headlamp on the front so the hat front reads in side view.
             Part(PrimitiveType.Cube, "HatLampBox", Hat,
-                 new Vector3(0f, 0.14f, -0.38f), new Vector3(0.20f, 0.16f, 0.07f), matDark);
+                 new Vector3(0f, 0.13f, -0.32f), new Vector3(0.18f, 0.15f, 0.07f), matDark);
             Part(PrimitiveType.Sphere, "HatLampLens", Hat,
-                 new Vector3(0f, 0.14f, -0.43f), new Vector3(0.12f, 0.12f, 0.05f),
+                 new Vector3(0f, 0.13f, -0.37f), new Vector3(0.11f, 0.11f, 0.05f),
                  BlockFallMaterials.MakeEmissive(new Color(0.92f, 0.84f, 0.58f),
                      new Color(0.95f, 0.85f, 0.5f), 1.1f));
         }

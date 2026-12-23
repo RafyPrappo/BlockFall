@@ -11,12 +11,14 @@ namespace BlockFall.Environment
     /// (2.5D): the back wall is NARROWER than the screen (x +/-6.9 of a
     /// +/-9.0 design rect), pallet racking recedes along both side walls
     /// with shrinking uprights and converging orange beams, and the floor
-    /// is a perspective band whose lane lines converge from the front lip
-    /// (y=0.15, the real ground line) to the back wall base (y=1.22).
+    /// is a dark steel/concrete perspective band (strips, expansion
+    /// joints, riveted plates — no painted lane/dash/walkway guides)
+    /// from the front lip (y=0.15, the real ground line) to the back
+    /// wall base (y=1.22).
     /// Arena-fills-screen pass (18.0 x 10.125 design rect, view
     /// y -0.25..9.87, tightened from 20.8 x 11.7): the depth dressing
     /// stays — far skyline + clerestory windows, skylight soffits,
-    /// racking, swaying bay signs, floor guides, foreground silhouettes
+    /// racking, swaying bay signs, foreground silhouettes
     /// — but the edge pieces (signs, nearest racking, foreground
     /// crates/barrel/hook) moved in to the new +/-9.0 frame so they
     /// still crop at the screen edges instead of sitting off-screen,
@@ -45,7 +47,11 @@ namespace BlockFall.Environment
     /// SetVisible. Attach to an empty GameObject (BF_Background).
     ///
     /// All colours are unlit and capped below white (see
-    /// BlockFallMaterials) so nothing blows out.
+    /// BlockFallMaterials) so nothing blows out. Graphics-detail pass:
+    /// wall bands/side walls, floor slabs, racking crates, conveyor
+    /// rail and the steel front edge carry generated textures
+    /// (Assets/Resources/Textures, neutral maps tinted by the palette
+    /// colours below, flat fallback if missing).
     /// </summary>
     public class WarehouseBackground : MonoBehaviour
     {
@@ -83,10 +89,9 @@ namespace BlockFall.Environment
         static readonly Color UprightFar = new Color(0.24f, 0.33f, 0.46f);
         static readonly Color BeamNear = new Color(0.62f, 0.32f, 0.12f);
         static readonly Color BeamFar = new Color(0.55f, 0.36f, 0.24f);
-        static readonly Color FloorBack = new Color(0.26f, 0.31f, 0.39f);
-        static readonly Color FloorFront = new Color(0.10f, 0.12f, 0.16f);
+        static readonly Color FloorBack = new Color(0.17f, 0.20f, 0.26f);
+        static readonly Color FloorFront = new Color(0.07f, 0.09f, 0.12f);
         static readonly Color Stripe = new Color(0.88f, 0.66f, 0.12f);
-        static readonly Color Lane = new Color(0.40f, 0.50f, 0.60f, 0.32f);
         static readonly Color DarkMetal = new Color(0.12f, 0.15f, 0.20f);
         static readonly Color Silhouette = new Color(0.03f, 0.04f, 0.06f);
 
@@ -268,7 +273,9 @@ namespace BlockFall.Environment
                 float h = (y1 - y0) / bands;
                 Color c = Color.Lerp(WallLow, WallHigh, f * f);
                 Box(farLayer, "WallBand", new Vector3(0f, y0 + h * (i + 0.5f), 0f),
-                    new Vector3(BackWallHalf * 2f + 1.6f, h + 0.02f, 0.2f), c);
+                    new Vector3(BackWallHalf * 2f + 1.6f, h + 0.02f, 0.2f),
+                    BlockFallMaterials.MakeTextured("wall_panel", c, c,
+                        0.3f, 6f, 1f));
             }
             // Vertical panel seams + horizontal girders with rivet dots.
             for (int i = -4; i <= 4; i++)
@@ -353,7 +360,9 @@ namespace BlockFall.Environment
                     Color cc = Color.Lerp(new Color(0.30f, 0.26f, 0.20f),
                         new Color(0.24f, 0.30f, 0.38f), (float)brng.NextDouble());
                     Box(farLayer, "BackCrate", new Vector3(cx, BackFloorY + ch * 0.5f, -0.15f),
-                        new Vector3(cw, ch, 0.4f), cc);
+                        new Vector3(cw, ch, 0.4f),
+                        BlockFallMaterials.MakeTextured("crate_wood",
+                            Color.Lerp(Color.white, cc, 0.45f), cc, 0.3f));
                     Box(farLayer, "BackCrateTop",
                         new Vector3(cx, BackFloorY + ch - 0.04f, -0.37f),
                         new Vector3(cw, 0.08f, 0.04f), BlockFallMaterials.Shade(cc, 1.3f));
@@ -380,7 +389,9 @@ namespace BlockFall.Environment
                 // Side wall panel: big quad behind the racking, its top and
                 // bottom edges are the converging ceiling/floor lines.
                 Box(midLayer, "SideWall", new Vector3(s * 8.9f, 5.2f, 0.55f),
-                    new Vector3(4.6f, 11.5f, 0.15f), SideWall);
+                    new Vector3(4.6f, 11.5f, 0.15f),
+                    BlockFallMaterials.MakeTextured("wall_panel",
+                        SideWall, SideWall, 0.3f, 2f, 8f));
                 Beam(midLayer, "CeilEdge", new Vector2(s * BackWallHalf, BackCeilY),
                     new Vector2(s * 11.4f, 11.0f), 0.14f, 0.35f, Girder);
                 Beam(midLayer, "FloorEdge", new Vector2(s * BackWallHalf, BackFloorY),
@@ -456,7 +467,9 @@ namespace BlockFall.Environment
                         cc = Color.Lerp(cc, new Color(0.30f, 0.36f, 0.46f), f * 0.45f);
                         Box(midLayer, "RackCrate",
                             new Vector3(onBeam.x, onBeam.y + 0.08f + ch * 0.5f, 0.08f),
-                            new Vector3(cw, ch, 0.5f), cc);
+                            new Vector3(cw, ch, 0.5f),
+                            BlockFallMaterials.MakeTextured("crate_wood",
+                                Color.Lerp(Color.white, cc, 0.45f), cc, 0.3f));
                         // Crate top light + label so it reads as a box, not a slab.
                         Box(midLayer, "RackCrateTop",
                             new Vector3(onBeam.x, onBeam.y + 0.08f + ch - 0.045f, -0.18f),
@@ -544,7 +557,9 @@ namespace BlockFall.Environment
 
             // Conveyor rail across the drop zone: body, stripe, rollers,
             // hangers, end drums.
-            Material railMat = BlockFallMaterials.Make(new Color(0.26f, 0.30f, 0.37f), 0.5f);
+            Color railColor = new Color(0.26f, 0.30f, 0.37f);
+            Material railMat = BlockFallMaterials.MakeTextured(
+                "steel_diamond", railColor, railColor, 0.5f, 10f, 1f);
             float railW = dropZoneHalfWidth * 2f + 1.8f;
             Box(nearLayer, "ConveyorRail", new Vector3(0f, 9.08f, 0f),
                 new Vector3(railW, 0.24f, 0.55f), railMat);
@@ -744,8 +759,16 @@ namespace BlockFall.Environment
 
         void BuildFloor()
         {
-            // Perspective floor band: gradient strips, hazy at the back,
-            // dark at the front lip. Extends past the screen edges.
+            // Dark steel/concrete floor band, front lip (y=0.15, the
+            // real ground line) to back wall base. No painted guides:
+            // the old converging lane lines, centre dashes and yellow
+            // walkway lines read as stray dashed verticals, and the
+            // segmented front edge plates as a dashed light band, so
+            // detail comes from the material itself — gradient
+            // concrete strips, dark expansion joints, riveted steel
+            // plates, worn stains and a continuous dark front edge.
+            // Slabs/joints/plates sit behind the pads (pad fill z=0,
+            // floor detail z>=0.03) so pads occlude what is under them.
             int strips = 5;
             for (int i = 0; i < strips; i++)
             {
@@ -755,79 +778,85 @@ namespace BlockFall.Environment
                 Box(floorLayer, "FloorStrip",
                     new Vector3(0f, FrontLipY + h * (i + 0.5f), 0.15f),
                     new Vector3(23.5f, h + 0.02f, 0.1f), c);
+                // Concrete slab segments over the strip: alternating
+                // tone, hairline gaps showing the darker strip below.
+                float slabW = 2.35f;
+                for (int seg = -5; seg < 5; seg++)
+                {
+                    float tone = ((seg + i) & 1) == 0 ? 1.10f : 0.88f;
+                    Color slabColor = BlockFallMaterials.Shade(c, tone);
+                    Box(floorLayer, "FloorSlab",
+                        new Vector3((seg + 0.5f) * slabW,
+                                    FrontLipY + h * (i + 0.5f), 0.10f),
+                        new Vector3(slabW - 0.045f, h - 0.025f, 0.05f),
+                        BlockFallMaterials.MakeTextured("floor_concrete",
+                            slabColor, slabColor, 0.35f));
+                }
             }
-            // Back edge line where floor meets wall.
+            // Dark shadow line where floor meets the back wall (was a
+            // pale edge band).
             Box(floorLayer, "FloorBackEdge", new Vector3(0f, BackFloorY + 0.03f, 0.05f),
-                new Vector3(BackWallHalf * 2f + 0.6f, 0.07f, 0.05f),
-                BlockFallMaterials.Shade(FloorBack, 1.45f));
-            // Contact-shadow strip under the whole drop zone (stacks
-            // ground here) + converging lane lines at every column
-            // boundary and centre dashes, so the 11 drop columns read
-            // as floor lanes. Column pitch derived from the half-width
-            // so setup retunes stay in sync.
-            Material laneMat = BlockFallMaterials.MakeTransparent(Lane);
-            Material dashMat = BlockFallMaterials.MakeTransparent(
-                new Color(0.50f, 0.60f, 0.70f, 0.22f));
+                new Vector3(BackWallHalf * 2f + 0.6f, 0.07f, 0.05f), Seam);
+            // Contact-shadow strip under the whole drop zone, where
+            // the stacks ground.
             Sphere(floorLayer, "DropZoneContactShadow",
                 new Vector3(0.12f, FrontLipY + 0.05f, -0.02f),
                 new Vector3(dropZoneHalfWidth * 2f + 0.7f, 0.34f, 0.05f),
                 BlockFallMaterials.MakeTransparent(new Color(0.01f, 0.02f, 0.04f, 0.20f)));
-            int laneCols = Mathf.Max(1, Mathf.RoundToInt(dropZoneHalfWidth * 2f / 0.95f));
-            float laneW = dropZoneHalfWidth * 2f / laneCols;
-            for (int c = 0; c <= laneCols; c++)
-            {
-                float xf = -dropZoneHalfWidth + c * laneW;
-                Beam(floorLayer, "LaneLine", new Vector2(xf, FrontLipY + 0.02f),
-                    new Vector2(xf * 0.70f, BackFloorY), 0.045f, -0.05f, laneMat);
-            }
-            for (int c = 0; c < laneCols; c++)
-            {
-                float xf = -dropZoneHalfWidth + laneW * 0.5f + c * laneW;
-                Beam(floorLayer, "LaneDash", new Vector2(xf, FrontLipY + 0.10f),
-                    new Vector2(xf * 0.86f, 0.62f), 0.07f, -0.05f, dashMat);
-                Beam(floorLayer, "LaneDash", new Vector2(xf * 0.80f, 0.78f),
-                    new Vector2(xf * 0.72f, 1.08f), 0.055f, -0.05f, dashMat);
-            }
-            // Side floor edges converging to the back corners.
-            foreach (float s in new[] { -1f, 1f })
-                Beam(floorLayer, "FloorSideEdge", new Vector2(s * 11.4f, FrontLipY),
-                    new Vector2(s * BackWallHalf, BackFloorY), 0.09f, -0.02f,
-                    BlockFallMaterials.Make(BlockFallMaterials.Shade(FloorBack, 1.3f), 0.3f));
 
-            // Painted floor detail for the wider aprons: expansion joints
-            // across the band, yellow walkway guide lines converging
-            // past the pads, and worn steel plates (deterministic spots,
-            // kept off the pads themselves).
+            // Expansion joints across the band.
             Material jointMat = BlockFallMaterials.MakeTransparent(
-                new Color(0.03f, 0.04f, 0.06f, 0.45f));
+                new Color(0.02f, 0.03f, 0.05f, 0.55f));
             foreach (float jy in new[] { 0.42f, 0.72f, 0.98f })
-                Box(floorLayer, "FloorJoint", new Vector3(0f, jy, -0.04f),
+                Box(floorLayer, "FloorJoint", new Vector3(0f, jy, 0.06f),
                     new Vector3(23.5f, 0.035f, 0.03f), jointMat);
-            Material guideMat = BlockFallMaterials.MakeTransparent(
-                new Color(0.88f, 0.66f, 0.12f, 0.55f));
-            foreach (float s in new[] { -1f, 1f })
-            {
-                Beam(floorLayer, "WalkwayLine", new Vector2(s * 8.9f, FrontLipY + 0.03f),
-                    new Vector2(s * 7.45f, BackFloorY), 0.07f, -0.05f, guideMat);
-                Beam(floorLayer, "WalkwayLine", new Vector2(s * 8.55f, FrontLipY + 0.03f),
-                    new Vector2(s * 6.85f, BackFloorY), 0.05f, -0.05f, guideMat);
-            }
-            Material plateMat = BlockFallMaterials.MakeTransparent(
-                new Color(0.42f, 0.48f, 0.56f, 0.35f));
-            foreach (Vector2 pp in new[]
-            {
-                new Vector2(-8.55f, 0.34f), new Vector2(-8.1f, 0.58f),
-                new Vector2(8.2f, 0.40f), new Vector2(8.55f, 0.62f),
-                new Vector2(-3.1f, 0.30f), new Vector2(2.6f, 0.34f),
-            })
-                Box(floorLayer, "FloorPlate", new Vector3(pp.x, pp.y, -0.045f),
-                    new Vector3(0.85f, 0.16f, 0.03f), plateMat);
 
-            // Front lip: dark band + diagonal hazard stripes (front-facing,
-            // so the rotation is around Z where the camera can see it).
+            // Riveted steel plates in offset rows (smaller toward the
+            // back wall, floor perspective), alternating two dark
+            // steel tones. Behind the pads, so no plate crosses a pad.
+            Material plateA = BlockFallMaterials.Make(
+                new Color(0.14f, 0.17f, 0.22f), 0.4f);
+            Material plateB = BlockFallMaterials.Make(
+                new Color(0.11f, 0.13f, 0.18f), 0.4f);
+            float[] plateRowsY = { 0.33f, 0.60f, 0.87f };
+            float[] plateRowsH = { 0.17f, 0.14f, 0.11f };
+            for (int row = 0; row < plateRowsY.Length; row++)
+            {
+                float offset = (row & 1) == 0 ? 0f : 0.95f;
+                for (int i = -6; i <= 6; i++)
+                {
+                    float px = i * 1.90f + offset;
+                    if (Mathf.Abs(px) > 11.2f) continue;
+                    Box(floorLayer, "FloorPlate",
+                        new Vector3(px, plateRowsY[row], 0.06f),
+                        new Vector3(1.72f, plateRowsH[row], 0.03f),
+                        ((i + row) & 1) == 0 ? plateA : plateB);
+                    foreach (float dx in new[] { -0.74f, 0.74f })
+                        Sphere(floorLayer, "FloorPlateRivet",
+                            new Vector3(px + dx, plateRowsY[row], 0.03f),
+                            new Vector3(0.045f, 0.045f, 0.03f), DarkMetal);
+                }
+            }
+            // Worn dark stains on the concrete (deterministic spots).
+            Material stainMat = BlockFallMaterials.MakeTransparent(
+                new Color(0.02f, 0.03f, 0.04f, 0.20f));
+            foreach (Vector2 sp in new[]
+            {
+                new Vector2(-8.4f, 0.48f), new Vector2(-4.2f, 0.80f),
+                new Vector2(-1.3f, 0.38f), new Vector2(1.8f, 0.74f),
+                new Vector2(4.6f, 0.44f), new Vector2(8.5f, 0.52f),
+            })
+                Sphere(floorLayer, "FloorStain",
+                    new Vector3(sp.x, sp.y, 0.04f),
+                    new Vector3(1.15f, 0.20f, 0.03f), stainMat);
+
+            // Front lip: dark band + worn ochre hazard stripes
+            // (front-facing, rotation around Z where the camera sees
+            // it), dimmed so the lip is not a light band.
             Box(floorLayer, "FloorLip", new Vector3(0f, FrontLipY - 0.14f, -0.05f),
-                new Vector3(23.5f, 0.30f, 0.12f), new Color(0.08f, 0.09f, 0.12f));
-            Material stripeMat = BlockFallMaterials.Make(Stripe, 0.3f);
+                new Vector3(23.5f, 0.30f, 0.12f), new Color(0.06f, 0.07f, 0.10f));
+            Material stripeMat = BlockFallMaterials.Make(
+                new Color(0.52f, 0.38f, 0.10f), 0.3f);
             for (int i = -19; i <= 19; i++)
             {
                 Transform st = Box(floorLayer, "HazardStripe",
@@ -835,30 +864,32 @@ namespace BlockFall.Environment
                     new Vector3(0.30f, 0.34f, 0.03f), stripeMat);
                 st.localRotation = Quaternion.Euler(0f, 0f, 38f);
             }
-            // Detailed steel floor edge: segmented plates + rivets,
-            // no plain white line.
-            Material edgeSteel = BlockFallMaterials.Make(new Color(0.16f, 0.19f, 0.24f), 0.35f);
-            Material edgeSteelLight = BlockFallMaterials.Make(new Color(0.24f, 0.28f, 0.34f), 0.35f);
+            // Continuous dark steel front edge with rivets and dark
+            // joint ticks — one solid edge, no segmented light plates.
+            Color edgeSteelColor = new Color(0.11f, 0.14f, 0.18f);
+            Box(floorLayer, "FloorEdgeSteel",
+                new Vector3(0f, FrontLipY + 0.005f, -0.10f),
+                new Vector3(23.5f, 0.055f, 0.06f),
+                BlockFallMaterials.MakeTextured("steel_diamond",
+                    edgeSteelColor, edgeSteelColor, 0.35f, 16f, 1f));
             for (int i = -12; i <= 12; i++)
             {
-                Box(floorLayer, "FloorEdgePlate",
-                    new Vector3(i * 0.95f, FrontLipY + 0.01f, -0.12f),
-                    new Vector3(0.88f, 0.07f, 0.06f),
-                    (i & 1) == 0 ? edgeSteel : edgeSteelLight);
-                Sphere(floorLayer, "FloorEdgeRivet",
-                    new Vector3(i * 0.95f - 0.36f, FrontLipY + 0.01f, -0.16f),
-                    new Vector3(0.05f, 0.05f, 0.03f), DarkMetal);
-                Sphere(floorLayer, "FloorEdgeRivet",
-                    new Vector3(i * 0.95f + 0.36f, FrontLipY + 0.01f, -0.16f),
-                    new Vector3(0.05f, 0.05f, 0.03f), DarkMetal);
+                Sphere(floorLayer, "FloorEdgeSteelRivet",
+                    new Vector3(i * 0.95f, FrontLipY + 0.005f, -0.14f),
+                    new Vector3(0.04f, 0.04f, 0.03f), DarkMetal);
+                Box(floorLayer, "FloorEdgeJoint",
+                    new Vector3(i * 0.95f + 0.475f, FrontLipY + 0.005f, -0.13f),
+                    new Vector3(0.03f, 0.055f, 0.03f), Seam);
             }
         }
 
         void BuildZonePad(float cx, Color color, string name)
         {
-            // Trapezoid pad in floor perspective: wide front edge, narrow
-            // back edge, glowing rim, chevrons, corner lights, light
-            // column and a reflection streak on the front lip.
+            // Low trapezoid pad in floor perspective: wide front edge,
+            // narrow back edge, front/back rims, chevrons and a
+            // reflection streak on the front lip. No side edge beams
+            // and no corner posts/lights — those stood up at the zone
+            // edges and read as dashed vertical guide lines.
             float frontW = zoneWidth + 0.25f;
             float backW = zoneWidth * 0.72f;
             float yF = FrontLipY + 0.04f, yB = 1.02f;
@@ -876,12 +907,6 @@ namespace BlockFall.Environment
                 Box(floorLayer, name + "Fill", new Vector3(cx, y, 0f),
                     new Vector3(w, h + 0.015f, 0.05f), fill);
             }
-            Beam(floorLayer, name + "EdgeL",
-                new Vector2(cx - frontW * 0.5f, yF), new Vector2(cx - backW * 0.5f, yB),
-                0.09f, -0.06f, edge);
-            Beam(floorLayer, name + "EdgeR",
-                new Vector2(cx + frontW * 0.5f, yF), new Vector2(cx + backW * 0.5f, yB),
-                0.09f, -0.06f, edge);
             Box(floorLayer, name + "EdgeFront", new Vector3(cx, yF, -0.06f),
                 new Vector3(frontW, 0.09f, 0.05f), edge);
             Box(floorLayer, name + "EdgeBack", new Vector3(cx, yB, -0.06f),
@@ -897,18 +922,6 @@ namespace BlockFall.Environment
                 Beam(floorLayer, name + "Chevron",
                     new Vector2(cx, y + 0.10f), new Vector2(cx + w, y - 0.11f),
                     0.075f, -0.07f, edge);
-            }
-            // Corner light posts.
-            foreach (Vector2 p in new[]
-            {
-                new Vector2(cx - frontW * 0.5f, yF), new Vector2(cx + frontW * 0.5f, yF),
-                new Vector2(cx - backW * 0.5f, yB), new Vector2(cx + backW * 0.5f, yB),
-            })
-            {
-                Box(floorLayer, name + "Post", new Vector3(p.x, p.y + 0.14f, -0.08f),
-                    new Vector3(0.07f, 0.30f, 0.07f), DarkMetal);
-                Sphere(floorLayer, name + "PostLight", new Vector3(p.x, p.y + 0.33f, -0.08f),
-                    new Vector3(0.15f, 0.15f, 0.10f), edge);
             }
             // Front reflection streak only — no translucent light
             // column standing over the pad/companion.

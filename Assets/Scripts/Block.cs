@@ -313,6 +313,8 @@ namespace BlockFall.Gameplay
                     BlockFallEffects.FloatingText(transform.position + Vector3.up * 0.8f,
                         "+" + pts, new Color(1f, 0.85f, 0.25f), 0.9f);
                     Launch(new Vector3(dir * 6.5f, 8.5f, 0f));
+                    // Bullet-cam highlight (cooldown-gated in the director).
+                    CameraDirector.HeadbuttLaunch(transform);
                 }
                 if (rb != null)
                 {

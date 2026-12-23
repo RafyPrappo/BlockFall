@@ -250,6 +250,7 @@ namespace BlockFall.Enemies
             {
                 transform.position = Vector3.zero;
                 CameraShake.AddTrauma(0.35f);
+                CameraDirector.BossMoment(parts.Core, defeat: false);
                 EnemyAudio.Play(SfxId.BoxLandHeavy, Vector3.zero, 1f, 0.5f);
                 EnterIdle(1.2f);
             }
@@ -589,6 +590,7 @@ namespace BlockFall.Enemies
             if (parts.EyeX != null) parts.EyeX.gameObject.SetActive(true);
             HitStop.SlowMo(0.9f, 0.35f);
             CameraShake.AddTrauma(0.7f);
+            CameraDirector.BossMoment(parts.Core, defeat: true);
             EnemyAudio.Play(SfxId.BlockBreak, parts.Core.position, 1f, 0.5f);
             EnemyAudio.Play(SfxId.StageUp, Vector3.zero, 1f, 0.9f);
             ShowBanner("SECTOR CLEAR!", 2.6f);

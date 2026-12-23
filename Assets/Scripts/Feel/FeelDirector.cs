@@ -150,6 +150,9 @@ namespace BlockFall.Feel
                     if (fallDistance > 1.2f)
                     {
                         CameraShake.AddTrauma(0.16f * drop01 + 0.05f);
+                        // Bullet cam only on a real heavy slam, not settles.
+                        if (fallDistance > 3.2f)
+                            CameraDirector.HeavyDrop(pos);
                         if (Player != null
                             && Mathf.Abs(Player.position.x - pos.x) < 3f)
                             PlayerInputReader.RumbleNow(0.45f, 0.20f, 0.18f);
