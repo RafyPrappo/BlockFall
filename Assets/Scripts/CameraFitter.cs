@@ -20,6 +20,8 @@ namespace BlockFall.Environment
         {
             cam = GetComponent<Camera>();
             cam.orthographic = true;
+            cam.backgroundColor = new Color(0.10f, 0.13f, 0.19f);
+            cam.clearFlags = CameraClearFlags.SolidColor;
             Apply();
         }
 

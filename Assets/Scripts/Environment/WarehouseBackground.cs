@@ -78,7 +78,7 @@ namespace BlockFall.Environment
             // High windows + light shafts
             Material windowMat = BlockFallMaterials.MakeEmissive(
                 new Color(0.55f, 0.75f, 0.90f), new Color(0.45f, 0.65f, 0.85f), 0.9f);
-            Material shaftMat = BlockFallMaterials.MakeTransparent(new Color(0.75f, 0.85f, 1f, 0.10f));
+            Material shaftMat = BlockFallMaterials.MakeTransparent(new Color(0.75f, 0.85f, 1f, 0.05f));
             foreach (float wx in new[] { -6.4f, -3.2f, 3.2f, 6.4f })
             {
                 Box(farLayer, "Window", new Vector3(wx, 8.55f, -0.15f),
@@ -194,7 +194,7 @@ namespace BlockFall.Environment
                 new Vector3(0.09f, 0.06f, 1.9f), edge);
             // Soft light column so the delivery spot reads from across the floor.
             Material beam = BlockFallMaterials.MakeTransparent(
-                new Color(color.r, color.g, color.b, 0.08f));
+                new Color(color.r, color.g, color.b, 0.04f));
             Box(nearLayer, name + "Beam", new Vector3(cx, 2.2f, 0.7f),
                 new Vector3(zoneWidth * 0.9f, 4.2f, 0.1f), beam);
         }

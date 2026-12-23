@@ -60,11 +60,13 @@ namespace BlockFall.Effects
                           float lifetime, float gravity, float spread, bool flat = false)
         {
             GameObject go = new GameObject("FX_Burst");
+            go.SetActive(false); // configure before it can auto-play
             go.transform.position = pos;
             ParticleSystem ps = go.AddComponent<ParticleSystem>();
             ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
 
             ParticleSystem.MainModule main = ps.main;
+            main.playOnAwake = false;
             main.duration = 0.25f;
             main.loop = false;
             main.startLifetime = new ParticleSystem.MinMaxCurve(lifetime * 0.7f, lifetime);
@@ -101,6 +103,7 @@ namespace BlockFall.Effects
             renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             renderer.receiveShadows = false;
 
+            go.SetActive(true);
             ps.Play();
             UnityEngine.Object.Destroy(go, lifetime + 0.6f);
         }

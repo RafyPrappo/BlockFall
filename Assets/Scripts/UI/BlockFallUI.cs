@@ -68,7 +68,7 @@ namespace BlockFall.UI
             CanvasScaler scaler = go.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920f, 1080f);
-            scaler.matchWidthOrHeight = 0.5f;
+            scaler.matchWidthOrHeight = 0f; // width-fit: HUD never clips sides in Free Aspect
             go.AddComponent<GraphicRaycaster>();
             EnsureEventSystem();
             return canvas;

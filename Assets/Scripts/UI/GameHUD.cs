@@ -206,29 +206,29 @@ namespace BlockFall.UI
 
             // --- HP top-left ---
             BlockFallUI.PanelImage(root, "HpCard", BlockFallUI.Ink, tl,
-                new Vector2(215f, -58f), new Vector2(390f, 84f));
+                new Vector2(235f, -58f), new Vector2(390f, 84f));
             BlockFallUI.Label(root, "HeartIcon", "HP", 40, new Color(1f, 0.35f, 0.40f),
-                tl, new Vector2(58f, -56f), new Vector2(70f, 70f));
+                tl, new Vector2(78f, -56f), new Vector2(70f, 70f));
             hpBoxes = new Image[10];
             for (int i = 0; i < 10; i++)
             {
                 Image box = BlockFallUI.PanelImage(root, "HpBox" + i,
                     new Color(0.35f, 0.95f, 0.45f), tl,
-                    new Vector2(112f + i * 31f, -58f), new Vector2(24f, 44f));
+                    new Vector2(132f + i * 31f, -58f), new Vector2(24f, 44f));
                 box.raycastTarget = false;
                 hpBoxes[i] = box;
             }
 
             // --- Dash pip under the HP card (fills as it recharges) ---
             BlockFallUI.PanelImage(root, "DashCard", BlockFallUI.Ink, tl,
-                new Vector2(215f, -128f), new Vector2(390f, 52f));
+                new Vector2(235f, -128f), new Vector2(390f, 52f));
             dashText = BlockFallUI.Label(root, "DashText", "DASH READY", 26,
                 new Color(0.45f, 0.90f, 1f), tl,
-                new Vector2(112f, -128f), new Vector2(170f, 44f),
+                new Vector2(132f, -128f), new Vector2(170f, 44f),
                 TextAnchor.MiddleLeft);
             Image dashBg = BlockFallUI.PanelImage(root, "DashBarBg",
                 new Color(0.25f, 0.30f, 0.38f), tl,
-                new Vector2(300f, -128f), new Vector2(190f, 22f));
+                new Vector2(320f, -128f), new Vector2(190f, 22f));
             dashBg.raycastTarget = false;
             RectTransform dashRt = BlockFallUI.Rect(dashBg.transform,
                 "DashFill", Vector2.zero, new Vector2(1f, 1f),
@@ -269,15 +269,15 @@ namespace BlockFall.UI
 
             // --- Score / Gears top-right ---
             BlockFallUI.PanelImage(root, "ScoreCard", BlockFallUI.Ink, tr,
-                new Vector2(-330f, -58f), new Vector2(560f, 84f));
+                new Vector2(-380f, -58f), new Vector2(480f, 84f));
             BlockFallUI.Label(root, "ScoreIcon", "SCORE", 26, new Color(1f, 0.85f, 0.25f),
-                tr, new Vector2(-545f, -56f), new Vector2(120f, 60f));
+                tr, new Vector2(-560f, -56f), new Vector2(110f, 60f));
             scoreText = BlockFallUI.Label(root, "ScoreText", "0", 44, BlockFallUI.Cream,
-                tr, new Vector2(-440f, -56f), new Vector2(170f, 60f), TextAnchor.MiddleLeft);
+                tr, new Vector2(-470f, -56f), new Vector2(120f, 60f), TextAnchor.MiddleLeft);
             BlockFallUI.Label(root, "GearIcon", "GEARS", 26, BlockFallUI.AccentBlue,
-                tr, new Vector2(-295f, -56f), new Vector2(120f, 60f));
+                tr, new Vector2(-360f, -56f), new Vector2(110f, 60f));
             gearsText = BlockFallUI.Label(root, "GearsText", "0", 44, BlockFallUI.Cream,
-                tr, new Vector2(-185f, -56f), new Vector2(170f, 60f), TextAnchor.MiddleLeft);
+                tr, new Vector2(-260f, -56f), new Vector2(120f, 60f), TextAnchor.MiddleLeft);
 
             // Pause button, top-right corner.
             BlockFallUI.ChunkyButton(root, "PauseButton", "II", tr,

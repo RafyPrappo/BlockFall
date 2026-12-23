@@ -43,11 +43,13 @@ namespace BlockFall.Character
 
         static Material MakeUncached(Color color, float smoothness)
         {
-            // Sprites/Default first: Mesh2D-Lit rendered white silhouettes
-            // in the 2D renderer with no Light2D in scene (desktop test
-            // 2026-12-23). Sprite shader tints reliably by _Color.
-            Shader shader = Shader.Find("Sprites/Default");
-            if (shader == null) shader = Shader.Find("Universal Render Pipeline/Unlit");
+            // URP Unlit first: these are MeshRenderers (cubes/spheres).
+            // Sprites/Default ignores material colour on meshes and
+            // rendered the whole warehouse white (desktop 2026-12-23);
+            // 2D-Lit also whites out without correct Light2D setup.
+            // Unlit tints by _BaseColor in any renderer, no lighting.
+            Shader shader = Shader.Find("Universal Render Pipeline/Unlit");
+            if (shader == null) shader = Shader.Find("Sprites/Default");
             if (shader == null) shader = Shader.Find("Standard");
             Material mat = new Material(shader);
             mat.color = color;
@@ -68,7 +70,7 @@ namespace BlockFall.Character
             Material mat = MakeUncached(color, 0.4f);
             // 2D/Unlit shaders may have no _EmissionColor: bake the glow into
             // the base colour so emissive parts still read bright.
-            Color boosted = Color.Lerp(color, emission, 0.6f) * Mathf.Min(intensity, 1.4f);
+            Color boosted = Color.Lerp(color, emission, 0.6f) * Mathf.Min(intensity, 1.15f);
             boosted.a = color.a;
             mat.color = boosted;
             if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", boosted);
