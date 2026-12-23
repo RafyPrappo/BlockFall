@@ -2,7 +2,7 @@
 
 ## Quick start (2 minutes)
 
-1. Pull branch **`feature/sorter-character`** and open the project in Unity.
+1. Pull branch **`feature/expansion`** and open the project in Unity.
 2. In the top menu bar click **BlockFall → Apply Everything (Menu+Game)**.
    Click **Save** if Unity asks about unsaved scenes.
 3. It leaves **MainMenu** open. Press **Play** (top centre).
@@ -125,3 +125,28 @@ Score, Bolts (right) recycles hazards for Gears; launched boxes can damage
 them, correct deliveries heal them, offline companions pay half reward
 until they reboot. Controls add Headbutt (J / gamepad Y) and Catch
 (E / RB); pause Esc/P/Start. Music/SFX sliders drive the audio buses.
+
+## Expansion pass (sectors, boss, enemies, upgrades, equipment, co-op)
+
+Apply Everything now also wires the expansion systems as BF_ scene
+objects (cleaned and rebuilt on every re-apply, so still idempotent):
+
+- **GameScene:** `BF_CoopManager`, `BF_EnemyDirector`, `BF_TauntSystem`,
+  `BF_SectorRuntime`, `BF_UpgradeApplier`, `BF_RunUpgradeSystem`,
+  `BF_EquipmentEffects`, `BF_EquipmentShop`.
+- **MainMenu:** `BF_UpgradeApplier`, `BF_RunUpgradeSystem`,
+  `BF_EquipmentEffects`, `BF_EquipmentShop` (the shops behind the
+  UPGRADES / EQUIPMENT menu buttons).
+
+Every one of these also self-bootstraps at runtime (`Ensure()` or a
+scene-load hook), so the game works even if setup was never re-run;
+the scene copies exist so the systems are visible in the hierarchy
+and tunable in the Inspector, and their singleton checks keep exactly
+one live instance. Full systems/controls/save-key documentation and
+the desktop test checklist live in `docs/EXPANSION.md` at the repo
+root.
+
+First-Play checks for the expansion: SECTORS opens the campaign map;
+Sector 1 summons the Construct Conductor at 300 score and completes
+when it falls; UPGRADES and EQUIPMENT shops spend the same Gears
+balance; P2 joins with Numpad 0 / Right Ctrl or a second gamepad.

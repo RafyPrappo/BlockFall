@@ -3,11 +3,15 @@ using BlockFall.Boxes;
 using BlockFall.Character;
 using BlockFall.Companions;
 using BlockFall.Config;
+using BlockFall.Enemies;
 using BlockFall.Environment;
+using BlockFall.Equipment;
 using BlockFall.Feel;
 using BlockFall.Gameplay;
 using BlockFall.Input;
+using BlockFall.Sectors;
 using BlockFall.UI;
+using BlockFall.Upgrades;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -47,6 +51,14 @@ namespace BlockFall.Editor
     /// prefixed at scene root, so CleanBFObjects removes the previous
     /// run's copies and re-running stays idempotent; the singletons also
     /// auto-create at runtime via Ensure() if setup was never run.
+    ///
+    /// Expansion pass: GameScene also gets the co-op manager, enemy
+    /// director + Optimizer taunts, sector runtime, upgrade applier +
+    /// run-choice system and equipment effects; the menu gets the
+    /// upgrade/equipment systems its shops need. All of these also
+    /// self-bootstrap at runtime (Ensure()/scene hooks), so the scene
+    /// copies are for visibility and Inspector tuning, and their
+    /// Ensure() de-duplication keeps exactly one live instance.
     /// </summary>
     public static class BlockFallSetup
     {
@@ -65,7 +77,9 @@ namespace BlockFall.Editor
             FixBuildSettings();
             EditorSceneManager.OpenScene(MenuScene);
             Debug.Log("[BlockFall] Apply Everything done. Press Play from MainMenu. " +
-                      "Drop zone 8x1.2=9.6 wide, zones at x=+/-6.3, spawnY 8.2.");
+                      "Drop zone 8x1.2=9.6 wide, zones at x=+/-6.3, spawnY 8.2. " +
+                      "Expansion systems wired (sectors, boss, enemies, " +
+                      "upgrades, equipment, co-op).");
             EditorUtility.DisplayDialog("BlockFall",
                 "Setup applied to MainMenu + GameScene.\n\n" +
                 "Press Play (MainMenu is open). Play/Settings/Quit, HUD, pause, " +
@@ -110,6 +124,15 @@ namespace BlockFall.Editor
             // it carries into GameScene; the game scene copy then dedupes).
             GameObject menuAudio = new GameObject("BF_AudioManager");
             menuAudio.AddComponent<AudioManager>();
+
+            // Expansion systems the menu shops/flows use. Each also
+            // self-bootstraps at runtime; scene copies keep them
+            // visible/tunable and Ensure() de-duplicates. Equipment
+            // effects/shop are DontDestroyOnLoad and carry into the run.
+            AddSystem<UpgradeApplier>("BF_UpgradeApplier");
+            AddSystem<RunUpgradeSystem>("BF_RunUpgradeSystem");
+            AddSystem<EquipmentEffects>("BF_EquipmentEffects");
+            AddSystem<EquipmentShopUI>("BF_EquipmentShop");
 
             Camera cam = Camera.main;
             if (cam != null)
@@ -255,6 +278,19 @@ namespace BlockFall.Editor
             drone.AddComponent<DroneVisualBuilder>();
             drone.AddComponent<DroneController>();
 
+            // Expansion systems. All BF_ roots, so CleanBFObjects
+            // above keeps re-runs idempotent; every one also
+            // self-bootstraps at runtime if setup was never run, and
+            // Ensure()/singleton checks keep exactly one live copy.
+            AddSystem<CoopManager>("BF_CoopManager");
+            AddSystem<EnemyDirector>("BF_EnemyDirector");
+            AddSystem<TauntSystem>("BF_TauntSystem");
+            AddSystem<SectorRuntime>("BF_SectorRuntime");
+            AddSystem<UpgradeApplier>("BF_UpgradeApplier");
+            AddSystem<RunUpgradeSystem>("BF_RunUpgradeSystem");
+            AddSystem<EquipmentEffects>("BF_EquipmentEffects");
+            AddSystem<EquipmentShopUI>("BF_EquipmentShop");
+
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
         }
@@ -390,6 +426,13 @@ namespace BlockFall.Editor
         {
             T c = go.GetComponent<T>();
             return c != null ? c : go.AddComponent<T>();
+        }
+
+        /// <summary>Scene-root BF_ system object (cleaned on re-apply).</summary>
+        static void AddSystem<T>(string name) where T : Component
+        {
+            GameObject go = new GameObject(name);
+            go.AddComponent<T>();
         }
 
         static void HideByName(string name)
