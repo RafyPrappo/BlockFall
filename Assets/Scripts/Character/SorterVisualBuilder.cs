@@ -93,7 +93,7 @@ namespace BlockFall.Character
             // position, so this offset survives; the backflip pivot sits
             // a little high, which reads fine.
             VisualRoot = NewGroup("SorterVisual", transform,
-                new Vector3(0f, visualScale - 1f, 0f));
+                new Vector3(0f, visualScale - 1f, -1.15f)); // always in front of boxes (z=0)
             VisualRoot.localScale = Vector3.one * visualScale;
 
             // Body group is anchored at the feet so squash/stretch keeps feet planted.
@@ -107,6 +107,7 @@ namespace BlockFall.Character
             BuildShadow();
 
             AllRenderers = VisualRoot.GetComponentsInChildren<Renderer>();
+            foreach (Renderer r in AllRenderers) r.sortingOrder = 100;
         }
 
         // Dark backing silhouette: same body plan, ~10% larger, pushed

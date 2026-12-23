@@ -35,6 +35,7 @@ namespace BlockFall.Gameplay
         bool warnedTick;    // warning tick played for this fall
         static Transform cachedPlayer;
         bool hasDealtDamage = false;
+        float landedAge; // anti-flood decay
         Vector3 launchVelocity;
         float launchAge;
         Vector3 slideFrom, slideTo;
@@ -86,11 +87,13 @@ namespace BlockFall.Gameplay
                         pos.y = targetY;
                         transform.position = pos;
                         isLanded = true;
+                        landedAge = 0f;
                         state = State.Landed;
                         GridManager.Instance.RegisterBlock(column, row, this);
                         // Thud by weight + near-miss (real falls only; the
                         // director ignores one-row collapse settles).
                         FeelDirector.Ensure().OnBoxLanded(this, fallStartY - targetY);
+                        GridManager.Instance.CheckFullRows();
                     }
                     break;
 
@@ -104,6 +107,11 @@ namespace BlockFall.Gameplay
                         Destroy(gameObject);
                     break;
 
+                case State.Landed:
+                    landedAge += Time.deltaTime;
+                    if (landedAge > 27f && visual != null) { float s=1f+Mathf.Sin(Time.time*14f)*0.04f; visual.localScale=new Vector3(s,s,s); }
+                    if (landedAge >= 30f) { BlockFallEffects.FloatingText(transform.position+Vector3.up*0.8f,"CLEARED",new Color(0.7f,0.9f,1f),0.8f); BreakBlock(false); }
+                    break;
                 case State.Sliding:
                     slideT += Time.deltaTime / 0.22f;
                     float t = Mathf.Clamp01(slideT);
@@ -254,7 +262,7 @@ namespace BlockFall.Gameplay
             // CATCH: grounded, not already carrying. Useful/Light safe;
             // hazards catchable for Gears but bite while carried;
             // Heavy Iron cannot be caught (stun + full damage below).
-            bool catchable = boxType != BoxType.HeavyIron;
+            bool catchable = boxType != BoxType.HeavyIron && (!data.isHazard || (readerActiveCatch(other)));
             // Holding Catch is an active snatch: it also works mid-hop
             // (rising slower than a full jump), not only while grounded.
             PlayerInputReader reader = other.GetComponent<PlayerInputReader>();
@@ -282,6 +290,8 @@ namespace BlockFall.Gameplay
                 BlockFallEffects.FloatingText(transform.position + Vector3.up * 0.8f,
                     "HANDS FULL!", new Color(1f, 0.8f, 0.4f), 0.8f);
         }
+        bool readerActiveCatch(Collider other){ PlayerInputReader r=other.GetComponent<PlayerInputReader>(); return r!=null && r.CatchHeld; }
+        void OnTriggerStay(Collider other){ if(state==State.Falling && !hasDealtDamage) OnTriggerEnter(other); }
         /// <summary>One quiet tick as a real fall nears the player's column,
         /// timed with the telegraph turning red. Collapse settles skip it.</summary>
         void MaybeWarningTick()

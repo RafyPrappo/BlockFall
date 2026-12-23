@@ -49,7 +49,11 @@ namespace BlockFall.Gameplay
         {
             GameManager gm = GameManager.Instance;
             if (gm != null && (gm.IsPaused || gm.IsGameOver)) return;
-            timer -= Time.deltaTime;
+            // Anti-flood: cap concurrent falls; ease off as arena fills.
+            int falling=0; foreach(Block b in FindObjectsByType<Block>(FindObjectsSortMode.None)) if(!b.isLanded) falling++;
+            if (falling >= 3) { timer = Mathf.Max(timer, 0.35f); return; }
+            float pressure = GridManager.Instance!=null ? GridManager.Instance.TotalBlocks : 0;
+            timer -= Time.deltaTime / (pressure>=36?2.2f:pressure>=28?1.7f:pressure>=20?1.3f:1f);
             if (!warned && timer <= warningLeadTime) PrepareNext();
             if (timer <= 0f)
             {

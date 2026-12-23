@@ -58,6 +58,8 @@ namespace BlockFall.Gameplay
             return columnHeights[column];
         }
 
+        public int TotalBlocks { get { int n=0; foreach(int h in columnHeights) n+=h; return n; } }
+        public int MaxColumnHeight { get { int m=0; foreach(int h in columnHeights) m=Mathf.Max(m,h); return m; } }
         public bool IsColumnFull(int column)
         {
             return columnHeights[column] >= maxRows;
@@ -76,6 +78,8 @@ namespace BlockFall.Gameplay
             grid[column, row] = block;
         }
 
+        /// <summary>Full row = combo clear: removes that row, columns collapse.</summary>
+        public void CheckFullRows(){ for(int r=0;r<maxRows;r++){ bool full=true; for(int c=0;c<columns;c++) if(grid[c,r]==null||!grid[c,r].isLanded) full=false; if(full){ System.Collections.Generic.List<Block> row=new System.Collections.Generic.List<Block>(); for(int c=0;c<columns;c++) row.Add(grid[c,r]); foreach(Block b in row) if(b!=null) b.BreakBlock(true); return; } } }
         // ---------- gameplay extensions (catch / headbutt / push) ----------
 
         public Block GetBlock(int column, int row)

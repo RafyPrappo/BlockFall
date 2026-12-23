@@ -28,11 +28,11 @@ namespace BlockFall.Gameplay
         public GameConfig config;
 
         [Header("Difficulty ramp")]
-        public float startSpawnInterval = 2.0f;
-        public float minSpawnInterval = 0.85f;
-        public float rampSeconds = 180f;          // time to reach full speed
-        public float hazardWeightStart = 0.25f;   // chance a spawn is a hazard
-        public float hazardWeightEnd = 0.45f;
+        public float startSpawnInterval = 2.4f;
+        public float minSpawnInterval = 1.25f;
+        public float rampSeconds = 240f;          // time to reach full speed
+        public float hazardWeightStart = 0.22f;   // chance a spawn is a hazard
+        public float hazardWeightEnd = 0.38f;
 
         [Header("Stage")]
         public int scorePerStage = 100;

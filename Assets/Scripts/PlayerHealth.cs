@@ -19,6 +19,8 @@ namespace BlockFall.Character
         public Color fullColor  = new Color(0.3f, 1f, 0.4f);
         public Color emptyColor = new Color(0.15f, 0.15f, 0.15f, 0.5f);
 
+        float invulnUntil;
+        public bool IsInvulnerable { get { return Time.time < invulnUntil; } }
         private void Start()
         {
             currentHP = maxHP;
@@ -30,6 +32,8 @@ namespace BlockFall.Character
         public void TakeDamage(int amount, bool major = true)
         {
             if (amount <= 0 || currentHP <= 0) return;
+            if (major && IsInvulnerable) return; // i-frames: one falling box, one hit
+            if (major) invulnUntil = Time.time + 0.9f;
             currentHP = Mathf.Max(0, currentHP - amount);
             UpdateHUD();
             SorterAnimator anim = GetComponent<SorterAnimator>();
