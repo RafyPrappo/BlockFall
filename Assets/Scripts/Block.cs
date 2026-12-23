@@ -16,10 +16,13 @@ namespace BlockFall.Gameplay
     /// Landed boxes are inert on contact: standing near a landed
     /// elemental box is PlayerStatus's proximity hazard, and lifting a
     /// landed stack-top into carry is PlayerInteractor's Catch press
-    /// (ConsumeForPickup below).
+    /// (ConsumeForPickup below). Before the fall, a spawner box is
+    /// Held: the delivery drone flies it in gripped under its hull
+    /// (row already reserved, collider off, no contact logic), then
+    /// ReleaseHeld starts the normal fall at the target column.
     /// Grid bookkeeping (collapse after removal) lives in GridManager.
-    /// Playfield sizing (single source = GridManager): 8 cols x 1.2 wide,
-    /// blockHeight 1.2, maxRows 7, block visual ~1.14.
+    /// Playfield sizing (single source = GridManager): 11 cols x 0.95
+    /// wide, blockHeight 0.95, maxRows 7, block visual 0.88.
     /// </summary>
     public class Block : MonoBehaviour
     {
@@ -30,7 +33,7 @@ namespace BlockFall.Gameplay
 
         public int damageToPlayer = 1; // kept for Inspector compatibility; type data wins
 
-        enum State { Falling, Landed, Launched, Sliding, Gone }
+        enum State { Falling, Landed, Launched, Sliding, Gone, Held }
         State state = State.Falling;
 
         float fallSpeed = 5.5f;
@@ -47,6 +50,10 @@ namespace BlockFall.Gameplay
         Transform visual;
 
         public BoxTypeData Data { get { return BoxTypes.Get(boxType); } }
+
+        /// <summary>Still gripped by the delivery drone, not yet
+        /// falling. Systems scanning for falling boxes must skip it.</summary>
+        public bool IsHeld { get { return state == State.Held; } }
 
         public void Initialize(int col, int r, float targetYPos)
         {
@@ -72,6 +79,42 @@ namespace BlockFall.Gameplay
             GridManager.Instance.RegisterBlock(column, row, this);
         }
 
+        /// <summary>Spawner/drone path: reserve + register this box in
+        /// its column while the delivery drone flies it in. The row
+        /// can still shift under it (collapse below), exactly like a
+        /// falling box, so the drop column/row can never go stale.</summary>
+        public void InitializeHeld(int col, int r, BoxType type)
+        {
+            column = col;
+            row = r;
+            boxType = type;
+            damageToPlayer = Data.fallingDamage;
+            state = State.Held;
+            isLanded = false;
+            hasDealtDamage = false;
+            targetY = GridManager.Instance.GetStackY(row);
+            Collider heldCollider = GetComponent<Collider>();
+            if (heldCollider != null) heldCollider.enabled = false;
+            GridManager.Instance.RegisterBlock(column, row, this);
+        }
+
+        /// <summary>The drone lets go over the target column: start
+        /// the ordinary fall from wherever the grip held the box
+        /// (the spawner places it exactly at spawn height first).</summary>
+        public void ReleaseHeld()
+        {
+            if (state != State.Held) return;
+            state = State.Falling;
+            isLanded = false;
+            hasDealtDamage = false;
+            fallStartY = transform.position.y;
+            warnedTick = false;
+            targetY = GridManager.Instance.GetStackY(row);
+            Collider col = GetComponent<Collider>();
+            if (col != null) col.enabled = true;
+            GridManager.Instance.RegisterBlock(column, row, this);
+        }
+
         void Start()
         {
             foreach (Transform child in transform)
@@ -82,6 +125,8 @@ namespace BlockFall.Gameplay
         {
             switch (state)
             {
+                case State.Held:
+                    break; // the delivery drone moves the transform
                 case State.Falling:
                     transform.position += Vector3.down * fallSpeed * Time.deltaTime;
                     MaybeWarningTick();
@@ -202,7 +247,8 @@ namespace BlockFall.Gameplay
 
         public void Launch(Vector3 velocity)
         {
-            if (state == State.Gone || state == State.Launched) return;
+            if (state == State.Gone || state == State.Launched
+                || state == State.Held) return;
             RemoveFromGrid();
             state = State.Launched;
             isLanded = false;
@@ -218,11 +264,12 @@ namespace BlockFall.Gameplay
 
         void OnTriggerEnter(Collider other)
         {
-            if (state == State.Gone || state == State.Launched || state == State.Sliding) return;
+            if (state == State.Gone || state == State.Launched
+                || state == State.Sliding || state == State.Held) return;
             if (!other.CompareTag("Player")) return;
 
             Collider myCol = GetComponent<Collider>();
-            float blockBottom = myCol != null ? myCol.bounds.min.y : transform.position.y - 0.57f;
+            float blockBottom = myCol != null ? myCol.bounds.min.y : transform.position.y - 0.44f;
             float playerCenter = other.bounds.center.y;
             float playerTop = other.bounds.max.y;
             if (blockBottom < playerCenter) return; // sideways brush: nothing

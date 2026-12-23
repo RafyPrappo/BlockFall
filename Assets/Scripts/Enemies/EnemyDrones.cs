@@ -211,7 +211,7 @@ namespace BlockFall.Enemies
             {
                 case State.Enter:
                 {
-                    float wantX = dir * -4.2f; // start of the run
+                    float wantX = dir * -4.75f; // start of the run
                     float d = FlyTowards(new Vector3(wantX, HoverY, 0.25f),
                                          flySpeed, dt);
                     if (d < 0.5f)
@@ -358,7 +358,7 @@ namespace BlockFall.Enemies
             {
                 case State.Enter:
                 {
-                    float wantX = Mathf.Clamp(EnemyContext.PlayerPos.x, -4.2f, 4.2f);
+                    float wantX = Mathf.Clamp(EnemyContext.PlayerPos.x, -4.75f, 4.75f);
                     float d = FlyTowards(new Vector3(wantX, HoverY + 0.15f, 0.25f),
                                          7.5f, dt);
                     if (d < 0.6f)

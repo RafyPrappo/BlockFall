@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
 using BlockFall.Character;
+using BlockFall.Companions;
 using BlockFall.Sectors;
 using BlockFall.Upgrades;
 using NUnit.Framework;
+using UnityEngine;
 
 namespace BlockFall.Tests
 {
@@ -94,9 +96,9 @@ namespace BlockFall.Tests
         [Test]
         public void EverySectorStaysAtBasePlayfieldWidth()
         {
-            // First expansion pass: all sectors 8 columns x 1.2 = 9.6.
+            // Depth pass: all sectors 11 columns x 0.95 = 10.45.
             foreach (SectorDefinition def in SectorCatalog.All)
-                Assert.AreEqual(8, def.playfieldColumns, def.displayName);
+                Assert.AreEqual(11, def.playfieldColumns, def.displayName);
         }
 
         [Test]
@@ -104,7 +106,7 @@ namespace BlockFall.Tests
         {
             Assert.AreEqual(SectorGoalKind.Score,
                 SectorCatalog.Get(1).goalKind);
-            Assert.AreEqual(300, SectorCatalog.Get(1).goalValue);
+            Assert.AreEqual(1050, SectorCatalog.Get(1).goalValue);
             Assert.AreEqual(SectorHazardKind.None,
                 SectorCatalog.Get(1).hazard);
             Assert.AreEqual(SectorHazardKind.IceFloor,
@@ -169,6 +171,60 @@ namespace BlockFall.Tests
             foreach (UpgradeDef def in UpgradeCatalog.All)
                 foreach (int cost in def.costs) total += cost;
             Assert.AreEqual(3880, total);
+        }
+
+        // ---- stack climb geometry ----
+
+        [Test]
+        public void ClimbHangAndStandHeights()
+        {
+            // 3-high stack: top surface 0.15 + 3*0.95 = 3.00.
+            Assert.AreEqual(3.55f,
+                PlayerController.ClimbHangCenterY(3.00f), 0.001f);
+            // Standing on it: centre one capsule half-height (1.0) up.
+            Assert.AreEqual(4.00f,
+                PlayerController.ClimbStandCenterY(3.00f, 1f), 0.001f);
+            // Hang is below stand height, so Catch reach (1.75) covers
+            // the topmost block centre (2.525) from the hang (dy ~1.03).
+            Assert.Less(PlayerController.ClimbHangCenterY(3.00f),
+                        PlayerController.ClimbStandCenterY(3.00f, 1f));
+        }
+
+        // ---- delivery drone flight ----
+
+        [Test]
+        public void DroneEntersFromFarNearestSide()
+        {
+            // Right-hand columns are served from far right, left from
+            // far left; both entries are off the 16-wide camera rect.
+            Assert.AreEqual(10.2f,
+                DroneController.EntryXForTarget(4.2f, false), 0.001f);
+            Assert.AreEqual(-10.2f,
+                DroneController.EntryXForTarget(-4.2f, true), 0.001f);
+            Assert.Greater(Mathf.Abs(
+                DroneController.EntryXForTarget(4.2f, false)), 8f);
+            // Centre columns alternate entry sides.
+            Assert.AreEqual(10.2f,
+                DroneController.EntryXForTarget(0f, true), 0.001f);
+            Assert.AreEqual(-10.2f,
+                DroneController.EntryXForTarget(0f, false), 0.001f);
+        }
+
+        [Test]
+        public void DeliveryEaseSettlesAtColumn()
+        {
+            Assert.AreEqual(0f, DroneController.DeliveryEase(0f), 0.001f);
+            Assert.AreEqual(1f, DroneController.DeliveryEase(1f), 0.001f);
+            Assert.AreEqual(0.5f, DroneController.DeliveryEase(0.5f), 0.001f);
+            // Clamped and monotonic: no overshoot past the column.
+            Assert.AreEqual(1f, DroneController.DeliveryEase(2f), 0.001f);
+            float prev = 0f;
+            for (float t = 0f; t <= 1.001f; t += 0.1f)
+            {
+                float e = DroneController.DeliveryEase(t);
+                Assert.GreaterOrEqual(e, prev);
+                prev = e;
+            }
         }
 
         // ---- daily challenge ----

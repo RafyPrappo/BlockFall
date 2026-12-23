@@ -25,6 +25,17 @@ namespace BlockFall.Character
     ///   Ground-pound  crouch/down pressed mid-air: brief hover, then a
     ///                 slam. Landing breaks a light (headbutt-breakable)
     ///                 landed stack top underfoot, with shake + dust AoE.
+    ///   Stack climb   hold Up (W/Up/stick up) + toward a landed stack
+    ///                 to grip its side; Up/Down climb the face, holding
+    ///                 toward at the top mantles onto the stack top,
+    ///                 pressing away lets go, Space/A (or J/Y) jumps off.
+    ///                 Catch from the top hang (or stood on top) lifts
+    ///                 the topmost landed block (PlayerInteractor).
+    ///                 Gripping past landed Fire/Ice/Radiation/Magnetic
+    ///                 boxes midway uses PlayerStatus's landed-elemental
+    ///                 telegraph/cooldown ticks; gripping Heavy Iron in
+    ///                 the climbed column ticks damage + a grip-breaking
+    ///                 stun on the same telegraph/cooldown.
     /// Carry-throw aiming lives in PlayerInteractor; while aiming this
     /// controller slows the Sorter and suppresses jump/crouch verbs so
     /// W/S can steer the aim instead.
@@ -57,7 +68,7 @@ namespace BlockFall.Character
         public float crouchSpeed = 2.5f;
 
         [Header("Jump")]
-        public float jumpForce = 7.6f; // ~2.9u jump: clears 2 blocks (2.4u)
+        public float jumpForce = 7.6f; // ~2.9u jump: clears 3 blocks (2.85u)
         public float groundCheckDistance = 0.9f;
         [Tooltip("Grace period to still jump after leaving a ledge.")]
         public float coyoteTime = 0.10f;
@@ -94,6 +105,16 @@ namespace BlockFall.Character
         [Header("Crouch")]
         public float crouchHeightMultiplier = 0.5f;
 
+        [Header("Stack climb")]
+        [Tooltip("Vertical climb speed up/down a stack face (before status slow/disrupt).")]
+        public float climbSpeed = 2.6f;
+        [Tooltip("How far from the stack face (player centre to face) a grip can start.")]
+        public float climbReach = 1.05f;
+        [Tooltip("Player-centre distance from the stack face while gripping " +
+                 "(grip x = column centre - dir * (columnWidth/2 + this)).")]
+        public float climbGripClearance = 0.42f;
+        public float mantleDuration = 0.24f;
+
         private Rigidbody rb;
         private CapsuleCollider capsule;
         private float originalHeight;
@@ -127,6 +148,17 @@ namespace BlockFall.Character
         private bool isPounding;
         private float poundHoverTimer;
         private float poundRecoverTimer;
+        // Stack-climb state.
+        private bool isClimbing;
+        private bool isMantling;
+        private int climbColumn = -1;
+        private int climbDir;           // direction from player into the stack
+        private bool climbIntent;       // Up + toward a climbable stack (push yields)
+        private float mantleTimer;
+        private Vector3 mantleFrom;
+        private float climbDustTimer;
+        private float climbHintTimer = 0.35f;
+        private bool hasClimbed;        // climb hint retires after first grip
 
         public bool IsGrounded { get { return isGrounded; } }
         public float HorizontalInput { get { return horizontalInput; } }
@@ -193,6 +225,32 @@ namespace BlockFall.Character
         public bool IsWallSliding { get { return isWallSliding; } }
         public int WallDirection { get { return wallDirection; } }
         public bool IsGroundPounding { get { return isPounding; } }
+        /// <summary>Gripping a stack side (including the mantle onto
+        /// its top). Gravity is off; Up/Down move along the face.</summary>
+        public bool IsClimbing { get { return isClimbing; } }
+        public bool IsMantling { get { return isMantling; } }
+        /// <summary>Column being climbed, -1 when not climbing. Catch
+        /// lifts this column's topmost landed block from the hang.</summary>
+        public int ClimbColumn { get { return isClimbing ? climbColumn : -1; } }
+        public int ClimbDirection { get { return isClimbing ? climbDir : 0; } }
+        /// <summary>Holding Up + toward a climbable stack: push must
+        /// yield so the grip, not a shove, answers the input.</summary>
+        public bool ClimbIntent { get { return climbIntent; } }
+
+        /// <summary>Pure climb geometry (EditMode-testable): centre
+        /// height of the top hang, where Catch reaches the topmost
+        /// block and holding toward mantles on.</summary>
+        public static float ClimbHangCenterY(float topSurfaceY)
+        {
+            return topSurfaceY + 0.55f;
+        }
+
+        /// <summary>Pure climb geometry: centre height standing on a
+        /// surface (stack top after a mantle, support at climb bottom).</summary>
+        public static float ClimbStandCenterY(float surfaceY, float halfHeight)
+        {
+            return surfaceY + halfHeight;
+        }
         public bool IsPoundRecovering { get { return poundRecoverTimer > 0f; } }
 
         private void Awake()
@@ -235,9 +293,26 @@ namespace BlockFall.Character
             horizontalInput = input.MoveX;
             isRunning = input.RunHeld;
             // While aiming a throw, S/Down steers the aim: no crouch.
-            isCrouching = input.CrouchHeld && !Aiming && !isPounding;
-            if (Mathf.Abs(horizontalInput) > 0.2f && wallJumpLockoutTimer <= 0f)
+            // While climbing, S/Down is climb-down: also no crouch.
+            isCrouching = input.CrouchHeld && !Aiming && !isPounding
+                && !isClimbing;
+            if (isClimbing) facing = climbDir;
+            else if (Mathf.Abs(horizontalInput) > 0.2f && wallJumpLockoutTimer <= 0f)
                 facing = Mathf.Sign(horizontalInput);
+
+            // Climb intent + hint: Up held while pressing toward a
+            // landed stack. Computed here so the jump buffer below can
+            // tell W/Up-the-climb-axis from Space/A-the-jump-button.
+            int hintColumn = -1, hintDir = 0;
+            bool climbCandidate = !isClimbing && CanClimbNow
+                && TryFindClimbCandidate(out hintColumn, out hintDir);
+            climbIntent = isClimbing
+                || (climbCandidate && input.MoveY > 0.35f);
+            UpdateClimbHint(climbCandidate, hintColumn, hintDir);
+
+            // A stun (e.g. gripping Heavy Iron midway) breaks the grip.
+            if (isClimbing && !isMantling && Stunned)
+                DetachClimb(0f, 0f);
 
             float dt = Time.deltaTime;
             dashCooldownTimer = Mathf.Max(0f, dashCooldownTimer - dt);
@@ -262,7 +337,12 @@ namespace BlockFall.Character
             // landing still jumps. Headbutt is the same physical verb (jump
             // into a box), so it buffers a jump too. Can't jump while
             // crouched, stunned, aiming, pounding, paused or game over.
-            if (!Blocked && (input.JumpPressed || input.HeadbuttPressed)
+            // Climb exception: W/Up is the climb axis, so while climbing
+            // (or gripping this frame) only Space/A or J/Y buffer — that
+            // press jumps OFF the stack instead of starting a climb.
+            bool jumpPress = input.HeadbuttPressed || input.JumpButtonPressed
+                || (input.JumpPressed && !climbIntent);
+            if (!Blocked && jumpPress
                 && !isCrouching && !Aiming && !isPounding && !Stunned)
                 jumpBufferTimer = jumpBufferTime;
             else
@@ -274,10 +354,11 @@ namespace BlockFall.Character
                 && poundRecoverTimer <= 0f)
                 StartDash();
 
-            // Ground-pound press: crouch/down tapped mid-air.
+            // Ground-pound press: crouch/down tapped mid-air. While
+            // climbing, Down is climb-down, never a pound.
             if (!Blocked && input.CrouchPressed && !isGrounded
                 && !Stunned && !Aiming && !isPounding && dashTimer <= 0f
-                && rb.linearVelocity.y < 3f)
+                && !isClimbing && rb.linearVelocity.y < 3f)
                 StartGroundPound();
 
             UpdateCrouchCollider();
@@ -285,8 +366,12 @@ namespace BlockFall.Character
 
         private void StartDash()
         {
-            dashDirection = Mathf.Abs(horizontalInput) > 0.2f
+            // Dashing off a climb always leaves away from the stack:
+            // dashing into the face would phase through the column.
+            dashDirection = isClimbing ? -climbDir
+                : Mathf.Abs(horizontalInput) > 0.2f
                 ? Mathf.Sign(horizontalInput) : facing;
+            if (isClimbing) EndClimb();
             facing = dashDirection;
             dashTimer = dashDuration;
             dashCooldownTimer = EffectiveDashCooldown;
@@ -310,6 +395,7 @@ namespace BlockFall.Character
 
         private void StartGroundPound()
         {
+            if (isClimbing) EndClimb();
             isPounding = true;
             poundHoverTimer = poundHoverTime;
             isWallSliding = false;
@@ -339,6 +425,300 @@ namespace BlockFall.Character
             capsule.height = targetHeight;
             // Shift center down so feet stay planted
             capsule.center = originalCenter + Vector3.down * (originalHeight - targetHeight) / 2f;
+        }
+
+
+        // ---------- stack climb ----------
+
+        private float CapsuleHalfHeight
+        {
+            get { return originalHeight > 0f ? originalHeight * 0.5f : 1f; }
+        }
+
+        private bool CanClimbNow
+        {
+            get
+            {
+                return !Blocked && !Stunned && !Aiming && dashTimer <= 0f
+                    && !isPounding && poundRecoverTimer <= 0f;
+            }
+        }
+
+        private static float TopSurfaceY(GridManager grid, int column)
+        {
+            return grid.groundY
+                + grid.GetLandedHeight(column) * grid.blockHeight;
+        }
+
+        /// <summary>Support surface under a world x: the landed stack
+        /// top of the column covering x, else the floor. The climb
+        /// grip x sits over the neighbouring column, so descending
+        /// beside a tall stack lands on a shorter neighbour, not
+        /// through it.</summary>
+        private float SupportSurfaceY(float worldX)
+        {
+            GridManager grid = GridManager.Instance;
+            if (grid == null) return 0.15f;
+            int col = grid.NearestColumn(worldX);
+            if (col >= 0
+                && Mathf.Abs(grid.GetColumnX(col) - worldX)
+                   <= grid.columnWidth * 0.5f)
+                return TopSurfaceY(grid, col);
+            return grid.groundY;
+        }
+
+        /// <summary>The landed stack the Sorter is pressing toward, if
+        /// its face is in grip reach and its top is above his feet.
+        /// Only landed rows count: a falling/held box above the stack
+        /// does not extend the face.</summary>
+        private bool TryFindClimbCandidate(out int column, out int dir)
+        {
+            column = -1;
+            dir = 0;
+            GridManager grid = GridManager.Instance;
+            if (grid == null || Mathf.Abs(horizontalInput) <= 0.35f)
+                return false;
+            dir = horizontalInput > 0f ? 1 : -1;
+            column = grid.NearestColumn(transform.position.x
+                                        + dir * grid.columnWidth * 0.8f);
+            if (column < 0) return false;
+            float columnX = grid.GetColumnX(column);
+            if ((columnX - transform.position.x) * dir <= 0.25f) return false;
+            if (grid.GetLandedHeight(column) < 1) return false;
+            // Face of the stack (block visual is columnWidth minus a gap).
+            float faceHalf = grid.columnWidth * 0.5f - 0.035f;
+            float faceDist = ((columnX - dir * faceHalf)
+                              - transform.position.x) * dir;
+            if (faceDist < -0.15f || faceDist > climbReach) return false;
+            float topSurface = TopSurfaceY(grid, column);
+            float feetY = transform.position.y - CapsuleHalfHeight;
+            if (feetY >= topSurface - 0.25f) return false; // already on top
+            if (transform.position.y > ClimbHangCenterY(topSurface) + 0.1f)
+                return false; // above the hang: mantle/jump territory
+            return true;
+        }
+
+        private void UpdateClimbHint(bool candidate, int column, int dir)
+        {
+            if (hasClimbed || Blocked) return;
+            GridManager grid = GridManager.Instance;
+            // Only teach it where jumping cannot clear the stack.
+            if (!candidate || grid == null
+                || grid.GetLandedHeight(column) < 3)
+            {
+                climbHintTimer = Mathf.Min(climbHintTimer, 0.35f);
+                return;
+            }
+            climbHintTimer -= Time.deltaTime;
+            if (climbHintTimer > 0f) return;
+            climbHintTimer = 4f;
+            BlockFallEffects.FloatingText(
+                new Vector3(grid.GetColumnX(column) - dir * 0.9f,
+                            transform.position.y + 1.5f, 0f),
+                "UP + TOWARD: CLIMB", new Color(1f, 0.9f, 0.45f), 0.7f);
+        }
+
+        private void StartClimb(int column, int dir)
+        {
+            isClimbing = true;
+            isMantling = false;
+            climbColumn = column;
+            climbDir = dir;
+            facing = dir;
+            hasClimbed = true;
+            isWallSliding = false;
+            jumpBufferTimer = 0f;
+            coyoteTimer = 0f;
+            climbDustTimer = 0f;
+            rb.useGravity = false;
+            Vector3 vel = rb.linearVelocity;
+            vel.x = 0f;
+            vel.y = Mathf.Max(vel.y, 0f); // grip kills the fall
+            rb.linearVelocity = vel;
+            AudioManager.SfxAt(SfxId.PushScrape, transform.position,
+                               0.45f, 1.25f);
+            BlockFallEffects.LandingDust(
+                transform.position + new Vector3(dir * 0.55f, -0.3f, 0f));
+            PlayerInputReader.RumbleNow(0.10f, 0.14f, 0.06f);
+        }
+
+        private void EndClimb()
+        {
+            isClimbing = false;
+            isMantling = false;
+            climbColumn = -1;
+            climbDir = 0;
+            if (rb != null) rb.useGravity = true;
+        }
+
+        /// <summary>Let go of the stack with a small push/fall.</summary>
+        private void DetachClimb(float velocityX, float velocityY)
+        {
+            EndClimb();
+            if (rb == null) return;
+            Vector3 vel = rb.linearVelocity;
+            vel.x = velocityX;
+            vel.y = velocityY;
+            rb.linearVelocity = vel;
+        }
+
+        private void StartMantle()
+        {
+            isMantling = true;
+            mantleTimer = 0f;
+            mantleFrom = rb.position;
+            rb.linearVelocity = Vector3.zero;
+            BlockFallEffects.LandingDust(
+                transform.position + new Vector3(climbDir * 0.4f, -0.5f, 0f));
+        }
+
+        /// <summary>One physics step gripping the stack side. Gravity
+        /// is off; Up/Down (MoveY) drive along the face, status
+        /// slow/disrupt scale the climb, and PlayerStatus's landed
+        /// elemental proximity ticks keep running the whole way up —
+        /// gripping past a Fire/Ice/Radiation/Magnetic (or Heavy Iron)
+        /// block midway telegraphs, then bites on its cooldown.</summary>
+        private void TickClimb()
+        {
+            GridManager grid = GridManager.Instance;
+            if (grid == null || climbColumn < 0
+                || grid.GetLandedHeight(climbColumn) < 1)
+            {
+                DetachClimb(0f, 0f); // stack gone from under the grip
+                return;
+            }
+            if (isMantling) { TickMantle(grid); return; }
+            facing = climbDir;
+
+            // Press away: let go with a push off the face.
+            if (horizontalInput * climbDir < -0.5f)
+            {
+                DetachClimb(-climbDir * 3.2f, 1.2f);
+                return;
+            }
+            // Space/A or J/Y buffered: jump off, like a wall-jump.
+            if (jumpBufferTimer > 0f && !Stunned)
+            {
+                int dir = climbDir;
+                EndClimb();
+                Vector3 jumpVel = rb.linearVelocity;
+                jumpVel.x = -dir * wallJumpAwaySpeed;
+                jumpVel.y = jumpForce * wallJumpForceScale;
+                rb.linearVelocity = jumpVel;
+                facing = -dir;
+                wallJumpKickDir = -dir;
+                wallJumpLockoutTimer = wallJumpLockout;
+                doubleJumpUsed = false;
+                jumpBufferTimer = 0f;
+                if (animator != null) animator.PlayDoubleJump();
+                AudioManager.SfxAt(SfxId.Jump, transform.position, 0.85f, 1.1f);
+                BlockFallEffects.LandingDust(
+                    transform.position + new Vector3(dir * 0.55f, -0.4f, 0f));
+                PlayerInputReader.RumbleNow(0.12f, 0.20f, 0.07f);
+                prevVelocityY = jumpVel.y;
+                ClampToPlayfield();
+                return;
+            }
+
+            float topSurface = TopSurfaceY(grid, climbColumn);
+            float hangY = ClimbHangCenterY(topSurface);
+            float gripX = grid.GetColumnX(climbColumn)
+                          - climbDir * (grid.columnWidth * 0.5f
+                                        + climbGripClearance);
+            bool pressingToward = horizontalInput * climbDir > 0.35f;
+
+            // At the top hang, holding toward mantles onto the top —
+            // whether he climbed into it or hung there and pressed in.
+            if (rb.position.y >= hangY - 0.05f && pressingToward
+                && input.MoveY > -0.35f)
+            {
+                StartMantle();
+                TickMantle(grid);
+                return;
+            }
+
+            float axis = Aiming ? 0f : Mathf.Clamp(input.MoveY, -1f, 1f);
+            if (Mathf.Abs(axis) <= 0.25f) axis = 0f;
+            float speedMult = status != null ? status.SpeedMultiplier : 1f;
+
+            Vector3 vel = rb.linearVelocity;
+            vel.x = Mathf.Clamp((gripX - rb.position.x) * 12f, -6f, 6f);
+            vel.y = axis * climbSpeed * speedMult;
+
+            if (rb.position.y >= hangY)
+            {
+                // Top hang: no climbing past it. If the top block was
+                // lifted/broken away, settle down to the new hang.
+                if (rb.position.y > hangY + 0.03f)
+                    vel.y = Mathf.Min(vel.y, -2f);
+                else
+                    vel.y = Mathf.Min(vel.y, 0f);
+            }
+            float bottomY = ClimbStandCenterY(
+                SupportSurfaceY(gripX), CapsuleHalfHeight);
+            if (axis < 0f && rb.position.y <= bottomY + 0.03f)
+            {
+                // Climbed down to the floor / neighbour stack: stand.
+                Vector3 pos = rb.position;
+                pos.y = bottomY;
+                rb.position = pos;
+                DetachClimb(0f, 0f);
+                prevVelocityY = 0f;
+                ClampToPlayfield();
+                return;
+            }
+            if (rb.position.y < bottomY)
+                vel.y = Mathf.Max(vel.y, 2f); // support rose under him
+
+            if (Mathf.Abs(axis) > 0f)
+            {
+                climbDustTimer -= Time.fixedDeltaTime;
+                if (climbDustTimer <= 0f)
+                {
+                    climbDustTimer = 0.28f;
+                    BlockFallEffects.LandingDust(transform.position
+                        + new Vector3(climbDir * 0.55f, -0.45f, 0f));
+                }
+            }
+
+            prevVelocityY = vel.y;
+            rb.linearVelocity = vel;
+            ClampToPlayfield();
+        }
+
+        private void TickMantle(GridManager grid)
+        {
+            if (grid.GetLandedHeight(climbColumn) < 1)
+            {
+                DetachClimb(0f, 0f);
+                return;
+            }
+            mantleTimer += Time.fixedDeltaTime;
+            float t = Mathf.Clamp01(
+                mantleTimer / Mathf.Max(0.05f, mantleDuration));
+            float e = t * t * (3f - 2f * t); // smoothstep
+            // Target recomputed each step: the top may drop a row if
+            // the topmost block is lifted/broken mid-mantle.
+            Vector3 target = new Vector3(
+                grid.GetColumnX(climbColumn),
+                ClimbStandCenterY(TopSurfaceY(grid, climbColumn),
+                                  CapsuleHalfHeight),
+                0f);
+            Vector3 pos = Vector3.Lerp(mantleFrom, target, e);
+            pos.y += Mathf.Sin(e * Mathf.PI) * 0.18f; // scramble arc
+            rb.MovePosition(pos);
+            rb.linearVelocity = Vector3.zero;
+            prevVelocityY = 0f;
+            if (t >= 1f)
+            {
+                EndClimb();
+                rb.linearVelocity = Vector3.zero;
+                doubleJumpUsed = false;
+                AudioManager.SfxAt(SfxId.Land, transform.position, 0.5f, 1.1f);
+                BlockFallEffects.LandingDust(
+                    transform.position + Vector3.down * 0.8f);
+            }
+            ClampToPlayfield();
         }
 
         /// <summary>Nearest wall/stack face on one side, or false.
@@ -394,7 +774,39 @@ namespace BlockFall.Character
                 transform.position,
                 Vector3.down,
                 groundCheckDistance
-            );
+            ) && !isClimbing; // gripping a face is never "grounded"
+
+            // Stack-top support: blocks are triggers, so physics
+            // alone would drop the Sorter through a stack he mantled
+            // or jumped onto. Feet within a step of a landed stack
+            // top (and not rising) count as grounded on it; the snap
+            // itself is applied after jump handling below so a jump
+            // press still leaves the top.
+            bool onStackTop = false;
+            float stackStandY = 0f;
+            GridManager grid = GridManager.Instance;
+            if (!isClimbing && grid != null
+                && rb.linearVelocity.y <= 0.5f)
+            {
+                int supportColumn = grid.NearestColumn(rb.position.x);
+                if (supportColumn >= 0
+                    && Mathf.Abs(grid.GetColumnX(supportColumn)
+                                 - rb.position.x)
+                       <= grid.columnWidth * 0.5f
+                    && grid.GetLandedHeight(supportColumn) > 0)
+                {
+                    float supportY = TopSurfaceY(grid, supportColumn);
+                    float feetY = rb.position.y - CapsuleHalfHeight;
+                    if (feetY >= supportY - 0.35f
+                        && feetY <= supportY + 0.45f)
+                    {
+                        onStackTop = true;
+                        stackStandY = ClimbStandCenterY(
+                            supportY, CapsuleHalfHeight);
+                        isGrounded = true;
+                    }
+                }
+            }
             if (isGrounded) doubleJumpUsed = false;
 
             // Ground-pound impact: slamming and the floor/stack top is
@@ -417,7 +829,7 @@ namespace BlockFall.Character
             // Landing feel: thud + (for hard falls) shake/rumble, scaled
             // by impact speed. prevVelocityY is last step's fall speed.
             if (isGrounded && !wasGrounded && prevVelocityY < -2.5f
-                && !isPounding)
+                && !isPounding && !isClimbing)
             {
                 float impact01 = Mathf.Clamp01((-prevVelocityY - 2.5f) / 7f);
                 AudioManager.SfxAt(SfxId.Land, transform.position,
@@ -463,6 +875,20 @@ namespace BlockFall.Character
                 prevVelocityY = vel.y;
                 rb.linearVelocity = vel;
                 ClampToPlayfield();
+                return;
+            }
+
+            // --- stack climb: grip entry, then the climb owns motion ---
+            if (!isClimbing && climbIntent && CanClimbNow)
+            {
+                int column, dir;
+                if (TryFindClimbCandidate(out column, out dir))
+                    StartClimb(column, dir);
+            }
+            if (isClimbing)
+            {
+                wasGrounded = false;
+                TickClimb();
                 return;
             }
 
@@ -561,6 +987,16 @@ namespace BlockFall.Character
                 }
             }
 
+            // Stack-top snap (see support check above): stand on the
+            // landed top instead of sinking through its trigger.
+            if (onStackTop && vel.y <= 0.5f)
+            {
+                vel.y = 0f;
+                Vector3 pos = rb.position;
+                pos.y = stackStandY;
+                rb.position = pos;
+            }
+
             prevVelocityY = vel.y;
             rb.linearVelocity = vel;
             ClampToPlayfield();
@@ -623,7 +1059,7 @@ namespace BlockFall.Character
 
         private void ClampToPlayfield()
         {
-            // Stay inside the playfield (base zones end at +/-7.4;
+            // Stay inside the playfield (base zones end at +/-7.825;
             // wider sectors widen this via PlayfieldWidthConfig).
             Vector3 pos = rb.position;
             float clampX = PlayfieldWidthConfig.PlayerClampX;
@@ -641,6 +1077,7 @@ namespace BlockFall.Character
             dashTimer = 0f;
             isPounding = false;
             isWallSliding = false;
+            EndClimb(); // restores gravity
         }
     }
 }

@@ -29,11 +29,11 @@ namespace BlockFall.Sectors
     /// override tuning; field defaults here mirror Sector 1.
     ///
     /// Geometry note: every shipped sector keeps the settled drop
-    /// zone, 8 columns x 1.2 = 9.6 units (playfieldColumns defaults
-    /// to 8 and the catalog sets 8 for all five). The field exists so
-    /// a later sector can go wider via catalog data alone, but wider
-    /// than 8 also needs the delivery zones/companions (fixed at
-    /// x = +/-6.3 / +/-6.55) moved outward first — see
+    /// zone, 11 columns x 0.95 = 10.45 units (playfieldColumns
+    /// defaults to 11 and the catalog sets 11 for all five). The field
+    /// exists so a later sector can go wider via catalog data alone,
+    /// but wider than 11 also needs the delivery zones/companions
+    /// (fixed at x = +/-6.6 / +/-6.85) moved outward first — see
     /// docs/EXPANSION.md.
     /// </summary>
     [CreateAssetMenu(fileName = "SectorDefinition",
@@ -52,9 +52,9 @@ namespace BlockFall.Sectors
         [Header("Goal")]
         public SectorGoalKind goalKind = SectorGoalKind.Score;
         [Tooltip("Score points, seconds, or deliveries, per goalKind.")]
-        public int goalValue = 300;
+        public int goalValue = 1050; // mirrors Sector 1 (was 300)
         [Tooltip("Finish at or under this time for a star (0 = ignore).")]
-        public float parSeconds = 150f;
+        public float parSeconds = 525f; // mirrors Sector 1 (was 150)
 
         [Header("Hazard")]
         public SectorHazardKind hazard = SectorHazardKind.None;
@@ -78,10 +78,10 @@ namespace BlockFall.Sectors
         public Color accent = new Color(1f, 0.62f, 0.16f);
 
         [Header("Layout")]
-        [Tooltip("Drop-zone columns for this sector (x 1.2 units each). " +
-                 "8 = the settled 9.6-wide base every shipped sector " +
+        [Tooltip("Drop-zone columns for this sector (x 0.95 units each). " +
+                 "11 = the settled 10.45-wide base every shipped sector " +
                  "uses. Applied by SectorSession before the scene loads.")]
-        public int playfieldColumns = 8;
+        public int playfieldColumns = 11;
 
         [Header("Reward")]
         [Tooltip("Meta Gears clear bonus on first clear, plus 5 per " +

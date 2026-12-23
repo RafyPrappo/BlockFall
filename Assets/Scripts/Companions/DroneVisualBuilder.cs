@@ -19,14 +19,17 @@ namespace BlockFall.Companions
     }
 
     /// <summary>
-    /// Builds the ceiling drop drone from primitives. The Optimizer's
+    /// Builds one delivery drone from primitives. The Optimizer's
     /// little courier: gunmetal hull with a red stripe, one big red eye
     /// echoing the warehouse Optimizer eye, amber warning dome on top,
     /// twin rotors with translucent blur discs, aviation side lights
-    /// (red left / green right), and a two-claw gripper under a magnet
-    /// disc. ~1.5 units wide including rotors; origin at hull centre,
-    /// face toward -Z. DroneController flies it; BlockSpawner still owns
-    /// all spawn logic — the drone is pure telegraph theatre.
+    /// (red left / green right), and a visible grip under the magnet
+    /// disc: two claw arms alongside the carried box, grip pads
+    /// pressed to its sides and front cables running down its front
+    /// corners. ~1.5 units wide including rotors; origin at hull
+    /// centre, face toward -Z. DroneController's fleet flies these in
+    /// from far off-screen gripping the real next box, drops it over
+    /// its column and flies away; BlockSpawner owns spawn logic.
     /// </summary>
     public class DroneVisualBuilder : MonoBehaviour
     {
@@ -122,11 +125,13 @@ namespace BlockFall.Companions
             Part(PrimitiveType.Sphere, "AntennaTip", antenna,
                  new Vector3(0f, 0.23f, 0f), Vector3.one * 0.07f, matRed);
 
-            // Underside magnet disc the box hangs from.
+            // Underside magnet disc the box hangs from, aligned over
+            // the carry anchor (local z = -0.30 cancels the drone
+            // root's z so the box sits in the play plane).
             Part(PrimitiveType.Cylinder, "MagnetDisc", body,
-                 new Vector3(0f, -0.23f, -0.05f), new Vector3(0.42f, 0.06f, 0.42f), matSilver);
+                 new Vector3(0f, -0.23f, -0.30f), new Vector3(0.42f, 0.06f, 0.42f), matSilver);
             Part(PrimitiveType.Cylinder, "MagnetRing", body,
-                 new Vector3(0f, -0.27f, -0.05f), new Vector3(0.30f, 0.04f, 0.30f), matRed);
+                 new Vector3(0f, -0.27f, -0.30f), new Vector3(0.30f, 0.04f, 0.30f), matRed);
         }
 
         void BuildRotors()
@@ -165,28 +170,62 @@ namespace BlockFall.Companions
         void BuildGripper()
         {
             // Two claw arms under the hull, pivoting to open/close.
+            // Closed, the arms run alongside the carried box (half
+            // width 0.44, centre 0.80 under the hull), grip pads press
+            // its sides and front cables strap its front corners, so
+            // the grip reads clearly while the drone flies in.
             Parts.ClawL = BuildOneClaw(-1f);
             Parts.ClawR = BuildOneClaw(1f);
-            // Carried box hangs here. Local z = -0.30 cancels the drone
-            // root's z = +0.30 so the box visual sits in the play plane.
+            // Carried box centre hangs here. Local z = -0.30 cancels
+            // the drone root's z so the box sits in the play plane.
             Parts.CarryAnchor = CompanionPrimitives.NewGroup("CarryAnchor", Parts.Body,
-                 new Vector3(0f, -0.72f, -0.30f));
+                 new Vector3(0f, -0.80f, -0.30f));
         }
 
         Transform BuildOneClaw(float side)
         {
             Transform claw = CompanionPrimitives.NewGroup(
                  side < 0f ? "ClawL" : "ClawR", Parts.Body,
-                 new Vector3(0.27f * side, -0.20f, -0.16f));
+                 new Vector3(0.52f * side, -0.18f, -0.30f));
+            // Arm alongside the box, from hull to below its centre.
             Part(PrimitiveType.Cube, "ClawArm", claw,
-                 new Vector3(0f, -0.16f, 0f), new Vector3(0.08f, 0.34f, 0.08f), matHullLight);
+                 new Vector3(0f, -0.50f, 0f), new Vector3(0.09f, 1.00f, 0.09f), matHullLight);
+            // Grip pad pressed to the box side.
+            Part(PrimitiveType.Cube, "GripPad", claw,
+                 new Vector3(-0.045f * side, -0.62f, 0f),
+                 new Vector3(0.10f, 0.36f, 0.34f), matDark);
+            // Finger curling in under the box's lower edge.
             Transform prong = Part(PrimitiveType.Cube, "ClawProng", claw,
-                 new Vector3(-0.07f * side, -0.40f, -0.06f),
-                 new Vector3(0.07f, 0.26f, 0.08f), matSilver);
-            prong.localRotation = Quaternion.Euler(0f, 0f, 24f * side);
+                 new Vector3(-0.14f * side, -1.08f, 0f),
+                 new Vector3(0.34f, 0.08f, 0.09f), matSilver);
+            prong.localRotation = Quaternion.Euler(0f, 0f, 14f * side);
             Part(PrimitiveType.Sphere, "ClawJoint", claw,
                  Vector3.zero, Vector3.one * 0.11f, matRed);
+            // Front cable: from the claw pivot down the box's front
+            // corner (in front of its front face), swinging out with
+            // the claw when the grip opens.
+            // Local z reaches in front of the box's front face
+            // (world z -0.44) from the claw plane, so the cables
+            // strap visibly over its front corners.
+            Cable(claw, "GripCable",
+                  new Vector3(0f, -0.02f, -0.05f),
+                  new Vector3(-0.12f * side, -1.12f, -0.90f), matDark);
+            Cable(claw, "GripCableBrace",
+                  new Vector3(0f, -0.55f, -0.05f),
+                  new Vector3(-0.12f * side, -1.12f, -0.90f), matSilver);
             return claw;
+        }
+
+        /// <summary>Thin cylinder stretched between two local points.</summary>
+        void Cable(Transform parent, string name,
+                   Vector3 from, Vector3 to, Material mat)
+        {
+            Vector3 delta = to - from;
+            Transform cable = Part(PrimitiveType.Cylinder, name, parent,
+                 (from + to) * 0.5f,
+                 new Vector3(0.035f, delta.magnitude * 0.5f, 0.035f), mat);
+            cable.localRotation = Quaternion.FromToRotation(
+                Vector3.up, delta.normalized);
         }
 
         Transform Part(PrimitiveType type, string name, Transform parent,

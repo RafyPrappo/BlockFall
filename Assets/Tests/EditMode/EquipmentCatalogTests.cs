@@ -6,7 +6,7 @@ namespace BlockFall.Tests
 {
     /// <summary>Equipment catalog invariants: unique stable ids, price
     /// bands from the balance target (~50 Gears/run), every slot stocked,
-    /// and the base playfield staying 8 columns x 1.2 = 9.6 wide.
+    /// and the base playfield staying 11 columns x 0.95 = 10.45 wide.
     /// Pure data only — no PlayerPrefs touched.</summary>
     public class EquipmentCatalogTests
     {
@@ -77,21 +77,21 @@ namespace BlockFall.Tests
         }
 
         [Test]
-        public void PlayfieldBaseStaysNinePointSix()
+        public void PlayfieldBaseStaysTenPointFourFive()
         {
             try
             {
                 PlayfieldWidthConfig.ResetToBase();
-                Assert.AreEqual(8, PlayfieldWidthConfig.Columns);
-                Assert.AreEqual(9.6f, PlayfieldWidthConfig.Width, 0.001f);
-                Assert.AreEqual(7.4f, PlayfieldWidthConfig.PlayerClampX, 0.001f);
-                Assert.AreEqual(16f, PlayfieldWidthConfig.DesignWidth, 0.001f);
-                Assert.AreEqual(-4.2f, PlayfieldWidthConfig.ColumnX(0), 0.001f);
-                Assert.AreEqual(4.2f, PlayfieldWidthConfig.ColumnX(7), 0.001f);
+                Assert.AreEqual(11, PlayfieldWidthConfig.Columns);
+                Assert.AreEqual(10.45f, PlayfieldWidthConfig.Width, 0.001f);
+                Assert.AreEqual(7.825f, PlayfieldWidthConfig.PlayerClampX, 0.001f);
+                Assert.AreEqual(20.8f, PlayfieldWidthConfig.DesignWidth, 0.001f);
+                Assert.AreEqual(-4.75f, PlayfieldWidthConfig.ColumnX(0), 0.001f);
+                Assert.AreEqual(4.75f, PlayfieldWidthConfig.ColumnX(10), 0.001f);
 
-                PlayfieldWidthConfig.SetWidth(10);
-                Assert.AreEqual(12f, PlayfieldWidthConfig.Width, 0.001f);
-                Assert.AreEqual(18.4f, PlayfieldWidthConfig.DesignWidth, 0.001f);
+                PlayfieldWidthConfig.SetWidth(13);
+                Assert.AreEqual(12.35f, PlayfieldWidthConfig.Width, 0.001f);
+                Assert.AreEqual(22.7f, PlayfieldWidthConfig.DesignWidth, 0.001f);
 
                 PlayfieldWidthConfig.SetWidth(99);
                 Assert.AreEqual(PlayfieldWidthConfig.MaxColumns,

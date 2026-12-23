@@ -22,7 +22,12 @@ namespace BlockFall.Gameplay
     /// several neighbouring boxes of a type can never stack ticks, and
     /// equipment immunities + dash i-frames are honoured in one place.
     /// Stepping out of range resets the telegraph, so a brief brush
-    /// past a stack is always safe.
+    /// past a stack is always safe. Climbing a stack face runs this
+    /// same scan the whole way up, so gripping past an elemental
+    /// block midway telegraphs then bites on the same cooldown;
+    /// Heavy Iron joins the scan only while it is the climbed
+    /// column being gripped (damage + grip-breaking stun), never
+    /// for merely standing next to it.
     /// </summary>
     public class PlayerStatus : MonoBehaviour
     {
@@ -37,19 +42,20 @@ namespace BlockFall.Gameplay
         PlayerController controller; // dash i-frames gate proximity ticks
 
         [Header("Landed elemental proximity")]
-        [Tooltip("Horizontal reach from box centre: adjacent column centre is 1.2.")]
-        public float proximityRangeX = 1.35f;
+        [Tooltip("Horizontal reach from box centre: adjacent column centre is 0.95.")]
+        public float proximityRangeX = 1.1f;
         [Tooltip("Vertical reach from box centre: covers standing on top of it (~1.57) and one row overhead.")]
         public float proximityRangeY = 1.75f;
         [Tooltip("Exposure needed after the warning before the first tick lands.")]
         public float proximityTelegraphTime = 0.65f;
 
         // Per-type proximity state, indexed by ProximityIndex (Fire, Ice,
-        // Radiation, Magnetic). Cooldown persists after leaving range so
-        // stepping in/out cannot farm or dodge ticks faster than staying.
-        readonly float[] proximityExposure = new float[4];
-        readonly float[] proximityCooldown = new float[4];
-        readonly bool[] proximityWarned = new bool[4];
+        // Radiation, Magnetic, Heavy Iron grip-only). Cooldown persists
+        // after leaving range so stepping in/out cannot farm or dodge
+        // ticks faster than staying.
+        readonly float[] proximityExposure = new float[5];
+        readonly float[] proximityCooldown = new float[5];
+        readonly bool[] proximityWarned = new bool[5];
         bool slowFromIce;   // slow source, so Ice Cleats clear only ice slow
 
         // Equipment immunities, set by EquipmentEffects from the equipped
@@ -121,6 +127,7 @@ namespace BlockFall.Gameplay
                 case BoxType.Ice: return 1;
                 case BoxType.Radiation: return 2;
                 case BoxType.Magnetic: return 3;
+                case BoxType.HeavyIron: return 4; // climb-grip only, see scan
                 default: return -1;
             }
         }
@@ -132,13 +139,14 @@ namespace BlockFall.Gameplay
                 case 0: return burnImmune;
                 case 1: return iceSlowImmune;
                 case 2: return radiationImmune;
-                default: return disruptImmune;
+                case 3: return disruptImmune;
+                default: return false; // Heavy Iron grip: no gear immunity
             }
         }
 
         void UpdateLandedProximity(float dt)
         {
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < 5; i++)
                 proximityCooldown[i] = Mathf.Max(0f, proximityCooldown[i] - dt);
 
             GridManager grid = GridManager.Instance;
@@ -150,7 +158,7 @@ namespace BlockFall.Gameplay
             if (!active)
             {
                 // Paused/dead/dashing: no accumulation, fresh telegraph after.
-                for (int i = 0; i < 4; i++)
+                for (int i = 0; i < 5; i++)
                 {
                     proximityExposure[i] = 0f;
                     proximityWarned[i] = false;
@@ -161,9 +169,12 @@ namespace BlockFall.Gameplay
             // Nearest landed source of each elemental type in range.
             // Any landed row counts (a Fire box at ankle height in a tall
             // stack still burns), not only stack-tops.
-            Vector3[] source = new Vector3[4];
+            Vector3[] source = new Vector3[5];
             float[] sourceDist = { float.MaxValue, float.MaxValue,
-                                   float.MaxValue, float.MaxValue };
+                                   float.MaxValue, float.MaxValue,
+                                   float.MaxValue };
+            bool gripping = controller != null && controller.IsClimbing
+                && !controller.IsMantling;
             for (int col = 0; col < grid.columns; col++)
             {
                 int height = grid.GetColumnHeight(col);
@@ -173,6 +184,10 @@ namespace BlockFall.Gameplay
                     if (block == null || !block.isLanded) continue;
                     int index = ProximityIndex(block.boxType);
                     if (index < 0 || ProximityImmune(index)) continue;
+                    // Heavy Iron only bites hands gripping its own
+                    // column midway up a climb, not bystanders.
+                    if (index == 4 && (!gripping
+                        || col != controller.ClimbColumn)) continue;
                     Vector3 delta = block.transform.position - transform.position;
                     if (Mathf.Abs(delta.x) > proximityRangeX
                         || Mathf.Abs(delta.y) > proximityRangeY) continue;
@@ -185,7 +200,7 @@ namespace BlockFall.Gameplay
                 }
             }
 
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < 5; i++)
             {
                 if (sourceDist[i] == float.MaxValue)
                 {
@@ -223,7 +238,8 @@ namespace BlockFall.Gameplay
                 case 0: label = "HEAT!"; color = new Color(1f, 0.5f, 0.2f); pitch = 0.9f; break;
                 case 1: label = "CHILL!"; color = new Color(0.55f, 0.9f, 1f); pitch = 1.25f; break;
                 case 2: label = "RADIATION!"; color = new Color(0.65f, 1f, 0.35f); pitch = 0.75f; break;
-                default: label = "MAGNETIC!"; color = new Color(0.8f, 0.55f, 1f); pitch = 1.05f; break;
+                case 3: label = "MAGNETIC!"; color = new Color(0.8f, 0.55f, 1f); pitch = 1.05f; break;
+                default: label = "HEAVY IRON!"; color = new Color(1f, 0.65f, 0.3f); pitch = 0.65f; break;
             }
             BlockFallEffects.FloatingText(sourcePos + Vector3.up * 0.95f,
                 label, color, 0.85f);
@@ -255,10 +271,17 @@ namespace BlockFall.Gameplay
                     BlockFallEffects.FloatingText(transform.position + Vector3.up * 1.4f,
                         "IRRADIATED!", new Color(0.65f, 1f, 0.35f), 0.8f);
                     break;
-                default: // Magnetic: disrupt
+                case 3: // Magnetic: disrupt
                     disruptTimer = Mathf.Max(disruptTimer, 1.4f);
                     BlockFallEffects.FloatingText(transform.position + Vector3.up * 1.4f,
                         "DISRUPTED!", new Color(0.8f, 0.55f, 1f), 0.8f);
+                    break;
+                default: // Heavy Iron grip: damage + stun breaks the climb
+                    stunTimer = Mathf.Max(stunTimer, 0.55f);
+                    if (animator != null) animator.PlayHurt();
+                    if (health != null) health.TakeDamage(1, false); // soft tick
+                    BlockFallEffects.FloatingText(transform.position + Vector3.up * 1.4f,
+                        "GRIP CRUSHED!", new Color(1f, 0.65f, 0.3f), 0.8f);
                     break;
             }
         }

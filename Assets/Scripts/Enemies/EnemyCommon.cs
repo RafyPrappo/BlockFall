@@ -22,16 +22,16 @@ namespace BlockFall.Enemies
     /// state from GameManager / GridManager / the player components.
     ///
     /// Playfield facts (single source = GridManager): drop zone is
-    /// 8 columns x 1.2 = 9.6 units (centres -4.2..+4.2), ground top
-    /// y = 0.15, delivery pads at x = +/-6.3, player clamped to +/-7.4,
-    /// boxes spawn at y = 8.2 inside the 9.6-tall camera rect.
+    /// 11 columns x 0.95 = 10.45 units (centres -4.75..+4.75), ground
+    /// top y = 0.15, delivery pads at x = +/-6.6, player clamped to
+    /// +/-7.825, boxes spawn at y = 8.2 in the 9.6-tall camera rect.
     /// </summary>
     public static class EnemyContext
     {
         public const float GroundY = 0.15f;
-        public const float PadX = 6.3f;
-        public const float FieldHalfWidth = 7.4f;   // player clamp
-        public const float DropZoneHalfWidth = 4.8f;
+        public const float PadX = 6.6f;
+        public const float FieldHalfWidth = 7.825f; // player clamp
+        public const float DropZoneHalfWidth = 5.225f;
         public const float CeilingY = 8.55f;        // enemy rail height
 
         static Transform player;
@@ -151,7 +151,7 @@ namespace BlockFall.Enemies
     /// step, so a plain velocity knockback would vanish next step. This
     /// component instead offsets the body position with a decaying
     /// velocity each FixedUpdate (the controller only clamps x to
-    /// +/-7.4 and zeroes z, so the offset persists). The hop still goes
+    /// +/-7.825 and zeroes z, so the offset persists). The hop still goes
     /// through linearVelocity.y, which the controller preserves.
     /// Attached to the player on first use; no scene setup.
     /// </summary>
@@ -220,7 +220,7 @@ namespace BlockFall.Enemies
 
         public static bool IsLaunched(Block block)
         {
-            if (block == null || block.isLanded) return false;
+            if (block == null || block.isLanded || block.IsHeld) return false;
             Collider col = block.GetComponent<Collider>();
             return col != null && !col.enabled;
         }
@@ -316,7 +316,7 @@ namespace BlockFall.Enemies
         {
             float height = Mathf.Max(0.1f, yTop - EnemyContext.GroundY);
             return Band(new Vector3(x, EnemyContext.GroundY + height * 0.5f, 0.25f),
-                        new Vector3(1.14f, height, 0.08f), color);
+                        new Vector3(0.95f, height, 0.08f), color);
         }
 
         public void SetUrgency(float urgency01)

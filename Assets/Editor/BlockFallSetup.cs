@@ -29,10 +29,13 @@ namespace BlockFall.Editor
     /// retunes the playfield sizing, and fixes Build Settings order
     /// (MainMenu first, GameScene second, SampleScene removed).
     ///
-    /// Sizing (Arrafy's correction — drop zone neither too small nor big):
-    /// 8 columns x 1.2 = 9.6 units wide, blockHeight 1.2, maxRows 7,
-    /// block visual 1.14, spawnY 8.2, camera design 16 x 9.6 focus y 4.8,
-    /// delivery zones centred x=+/-6.3 (~2.2 wide), ground resized to match.
+    /// Sizing (depth pass — boxes smaller vs the Sorter, more space;
+    /// spacious-framing pass — camera zoomed out, grid untouched):
+    /// 11 columns x 0.95 = 10.45 units wide, blockHeight 0.95,
+    /// maxRows 7, block visual/collider 0.88, spawnY 8.2, camera
+    /// design 20.8 x 11.7 focus y 5.35, Sorter visualScale 1.18,
+    /// delivery zones centred x=+/-6.6 (~2.2 wide), companions
+    /// x=+/-6.85, ground resized to span the wider rect.
     ///
     /// v2 (professional pass): also creates the ScriptableObject config
     /// assets under Assets/_Project/Config if missing (GameConfig +
@@ -81,7 +84,7 @@ namespace BlockFall.Editor
             FixBuildSettings();
             EditorSceneManager.OpenScene(MenuScene);
             Debug.Log("[BlockFall] Apply Everything done. Press Play from MainMenu. " +
-                      "Drop zone 8x1.2=9.6 wide, zones at x=+/-6.3, spawnY 8.2. " +
+                      "Drop zone 11x0.95=10.45 wide, zones at x=+/-6.6, spawnY 8.2. " +
                       "Expansion systems wired (sectors, boss, enemies, " +
                       "upgrades, equipment, co-op).");
             EditorUtility.DisplayDialog("BlockFall",
@@ -142,8 +145,8 @@ namespace BlockFall.Editor
             if (cam != null)
             {
                 cam.orthographic = true;
-                cam.orthographicSize = 4.8f;
-                cam.transform.position = new Vector3(0f, 4.8f, -10f);
+                cam.orthographicSize = 5.85f; // spacious framing, matches GameScene
+                cam.transform.position = new Vector3(0f, 5.35f, -10f);
                 cam.backgroundColor = new Color(0.10f, 0.13f, 0.19f);
                 SharpenCamera(cam);
             }
@@ -162,7 +165,7 @@ namespace BlockFall.Editor
             GameConfig config = EnsureConfigAssets();
 
             // Playfield sizing: GameConfig asset is the source of truth
-            // (defaults = the settled 8 x 1.2 = 9.6 drop zone).
+            // (defaults = the settled 11 x 0.95 = 10.45 drop zone).
             GridManager grid = Object.FindFirstObjectByType<GridManager>();
             if (grid != null)
             {
@@ -181,9 +184,9 @@ namespace BlockFall.Editor
             CameraFitter fitter = Object.FindFirstObjectByType<CameraFitter>();
             if (fitter != null)
             {
-                fitter.designWidth = 16f;
-                fitter.designHeight = 9.6f;
-                fitter.focusPoint = new Vector2(0f, 4.8f);
+                fitter.designWidth = 20.8f;
+                fitter.designHeight = 11.7f;
+                fitter.focusPoint = new Vector2(0f, 5.35f);
                 EditorUtility.SetDirty(fitter);
             }
             Camera cam = Camera.main;
@@ -194,17 +197,17 @@ namespace BlockFall.Editor
             }
             EnsureGlobalVolume();
 
-            // Ground: span the 16-wide design rect, top face at y=0.15.
+            // Ground: span the 20.8-wide design rect, top face y=0.15.
             GameObject ground = GameObject.Find("Ground");
             if (ground != null)
             {
                 ground.transform.position = new Vector3(0f, 0f, 0f);
-                ground.transform.localScale = new Vector3(16.4f, 0.3f, 1f);
+                ground.transform.localScale = new Vector3(21.6f, 0.3f, 1f);
             }
 
-            // Delivery zones: centred +/-6.3, ~2.2 wide, visuals resized.
-            PlaceZone("LeftZone", -6.3f);
-            PlaceZone("RightZone", 6.3f);
+            // Delivery zones: centred +/-6.6, ~2.2 wide, visuals resized.
+            PlaceZone("LeftZone", -6.6f);
+            PlaceZone("RightZone", 6.6f);
 
             // Player: Sorter visual + animator + status + interactor.
             GameObject player = GameObject.FindGameObjectWithTag("Player");
@@ -212,10 +215,10 @@ namespace BlockFall.Editor
             {
                 SorterVisualBuilder visual = Ensure<SorterVisualBuilder>(player);
                 visual.hideExistingRenderers = true;
-                // Hero-size visual (feet stay planted, collider unchanged).
+                // Smaller-vs-stage visual (feet stay planted, collider unchanged).
                 // Set explicitly: an already-serialized component would
                 // otherwise keep the old scale on re-run.
-                visual.visualScale = 1.35f;
+                visual.visualScale = 1.18f;
                 EditorUtility.SetDirty(visual);
                 Ensure<SorterAnimator>(player);
                 Ensure<PlayerStatus>(player);
@@ -225,11 +228,11 @@ namespace BlockFall.Editor
                 PlayerController controller = player.GetComponent<PlayerController>();
                 if (controller != null)
                 {
-                    controller.jumpForce = 7.6f; // clears 2 blocks (2.4u)
+                    controller.jumpForce = 7.6f; // clears 3 blocks (2.85u)
                     controller.groundCheckDistance = 0.9f; // scene value 0.75 is too short: jump/catch/push never register grounded
                     EditorUtility.SetDirty(controller);
                 }
-                // Keep the player inside the 16-wide field.
+                // Keep the player inside the playfield (clamp x +/-7.825).
                 Rigidbody rb = player.GetComponent<Rigidbody>();
                 if (rb != null) rb.constraints = RigidbodyConstraints.FreezePositionZ
                                                | RigidbodyConstraints.FreezeRotation;
@@ -259,33 +262,33 @@ namespace BlockFall.Editor
             GameObject bg = new GameObject("BF_Background");
             WarehouseBackground warehouse = bg.AddComponent<WarehouseBackground>();
             warehouse.showZonePads = true;
-            warehouse.zoneCenterX = 6.3f;
+            warehouse.zoneCenterX = 6.6f;
             warehouse.zoneWidth = 2.2f;
-            warehouse.dropZoneHalfWidth = 4.8f;
+            warehouse.dropZoneHalfWidth = 5.225f;
 
             // Companions + drop drone. BF_ prefixed, so CleanBFObjects above
             // removes the previous run's copies: re-running stays idempotent.
             // Companions stand just behind/outside their zone pads (z = 0.55)
             // so the player delivers in front of them, angled toward centre.
             GameObject rusty = new GameObject("BF_Rusty");
-            rusty.transform.position = new Vector3(-6.55f, 0.15f, 0.55f);
+            rusty.transform.position = new Vector3(-6.85f, 0.15f, 0.55f);
             rusty.transform.rotation = Quaternion.Euler(0f, -16f, 0f);
             rusty.AddComponent<RustyVisualBuilder>();
             rusty.AddComponent<CompanionAnimator>();
             rusty.AddComponent<RustyCompanion>();
 
             GameObject bolts = new GameObject("BF_Bolts");
-            bolts.transform.position = new Vector3(6.55f, 0.15f, 0.55f);
+            bolts.transform.position = new Vector3(6.85f, 0.15f, 0.55f);
             bolts.transform.rotation = Quaternion.Euler(0f, 16f, 0f);
             bolts.AddComponent<BoltsVisualBuilder>();
             bolts.AddComponent<CompanionAnimator>();
             bolts.AddComponent<BoltsCompanion>();
 
-            // Drone hovers at y = 9.0 (inside the 9.6 camera rect), z = 0.3
-            // behind the play plane; its carried-box anchor cancels the z.
+            // Delivery-drone fleet: no visual of its own. Each box gets
+            // a pooled courier that flies in from far off-screen
+            // gripping it, drops it over its column and flies away.
             GameObject drone = new GameObject("BF_Drone");
             drone.transform.position = new Vector3(0f, 9.0f, 0.3f);
-            drone.AddComponent<DroneVisualBuilder>();
             drone.AddComponent<DroneController>();
 
             // Expansion systems. All BF_ roots, so CleanBFObjects
@@ -324,6 +327,22 @@ namespace BlockFall.Editor
             {
                 config = ScriptableObject.CreateInstance<GameConfig>();
                 AssetDatabase.CreateAsset(config, GameConfigPath);
+            }
+            else if (config.columns == 8
+                     && Mathf.Approximately(config.columnWidth, 1.2f)
+                     && Mathf.Approximately(config.blockHeight, 1.2f))
+            {
+                // Depth-pass migration: an asset still holding the OLD
+                // settled geometry (8 x 1.2) exactly was never tuned by
+                // hand, so move it to the new settled geometry
+                // (11 x 0.95); any other values are designer tuning
+                // and stay untouched.
+                config.columns = 11;
+                config.columnWidth = 0.95f;
+                config.blockHeight = 0.95f;
+                EditorUtility.SetDirty(config);
+                Debug.Log("[BlockFall] GameConfig playfield migrated " +
+                          "8x1.2 -> 11x0.95 (depth pass).");
             }
 
             foreach (BoxType type in System.Enum.GetValues(typeof(BoxType)))

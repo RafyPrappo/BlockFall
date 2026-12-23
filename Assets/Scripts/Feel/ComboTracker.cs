@@ -9,8 +9,9 @@ namespace BlockFall.Feel
     ///
     /// Rules: a scoring action (catch, correct delivery, headbutt,
     /// block break, near-miss) adds 1 to the streak and refreshes a
-    /// 4-second window. Multiplier = 1 + (streak-1)/4, capped at x4
-    /// (streak 1-4 x1, 5-8 x2, 9-12 x3, 13+ x4) and multiplies Score
+    /// 4-second window. Multiplier = 1 + (streak-1)/12, capped at x4
+    /// (streak 1-12 x1, 13-24 x2, 25-36 x3, 37+ x4; was /4, so the
+    /// multiplier now ramps 3x slower) and multiplies Score
     /// awards (Gears are economy and are never multiplied). Taking a
     /// real hit or letting the window lapse resets the streak to 0;
     /// wrong-zone deliveries neither build nor break it. Stage-up
@@ -28,7 +29,7 @@ namespace BlockFall.Feel
 
         [Header("Combo rules")]
         public float windowSeconds = 4f;
-        public int actionsPerMultiplierStep = 4;
+        public int actionsPerMultiplierStep = 12; // was 4: 3x slower ramp
         public int maxMultiplier = 4;
 
         public int Streak { get; private set; }

@@ -11,7 +11,9 @@ namespace BlockFall.UI
     /// <summary>
     /// Minimal in-game HUD, built at runtime. One translucent pill per
     /// cluster, 32px safe margins, tops aligned:
-    /// top-left HP (slim rectangular segments) with a thin dash bar in
+    /// top-left HP (modern rounded health bar: gradient fill, trailing
+    /// damage ghost, gloss, faint per-HP ticks, numeric readout) with a
+    /// thin dash bar in
     /// the same pill, top-centre stage pill (label + thin progress),
     /// top-right Score/Gears pill (stacked label/value columns, divider
     /// between) with the pause button separate beside it. Combo is a
@@ -30,13 +32,23 @@ namespace BlockFall.UI
         // Translucent pill backing shared by every HUD cluster.
         static readonly Color Pill = new Color(0.08f, 0.10f, 0.14f, 0.78f);
         static readonly Color Track = new Color(1f, 1f, 1f, 0.14f);
-        static readonly Color HpOn = new Color(0.35f, 0.95f, 0.45f, 0.95f);
-        static readonly Color HpLow = new Color(1f, 0.42f, 0.32f, 0.95f);
-        static readonly Color HpOff = new Color(1f, 1f, 1f, 0.13f);
+        // Health-bar gradient stops (fill colour follows the fraction:
+        // red when critical, amber mid, green healthy) + bar layers.
+        static readonly Color HpFull = new Color(0.30f, 0.95f, 0.45f, 0.96f);
+        static readonly Color HpMid = new Color(1f, 0.72f, 0.25f, 0.96f);
+        static readonly Color HpCritical = new Color(1f, 0.32f, 0.28f, 0.96f);
+        static readonly Color HpTrack = new Color(0.04f, 0.06f, 0.09f, 0.88f);
+        static readonly Color HpGhost = new Color(1f, 0.72f, 0.60f, 0.85f);
+        static readonly Color HpTick = new Color(0.04f, 0.06f, 0.09f, 0.20f);
         static readonly Color DashReady = new Color(0.45f, 0.90f, 1f);
         static readonly Color DashCharging = new Color(0.35f, 0.55f, 0.72f);
 
-        Image[] hpSegments;
+        Image hpFill, hpGhost, hpFlash, hpGlow;
+        Image[] hpTicks;
+        Text hpNumber;
+        float hpDisplayed = 1f, hpGhostFrac = 1f;
+        float hpGhostDelay, hpFlashAlpha;
+        bool hpBarApplied; // settled frame already painted
         Text scoreText, gearsText, stageText, carriedText, comboText;
         Image stageFill;
         GameObject pausePanel, gameOverPanel;
@@ -58,6 +70,7 @@ namespace BlockFall.UI
         // Update-on-change caches (sentinels force first paint).
         int lastScore = int.MinValue, lastGears = int.MinValue;
         int lastStage = int.MinValue, lastHp = int.MinValue;
+        int lastMaxHp = int.MinValue;
         float lastStageProgress = -1f;
         BoxType? lastCarried;
         bool carriedShown;
@@ -103,13 +116,7 @@ namespace BlockFall.UI
                     stageFill.rectTransform.anchorMax = new Vector2(progress, 1f);
                 }
             }
-            if (hpSegments != null && health != null && health.currentHP != lastHp)
-            {
-                lastHp = health.currentHP;
-                Color on = lastHp <= 3 ? HpLow : HpOn;
-                for (int i = 0; i < hpSegments.Length; i++)
-                    hpSegments[i].color = i < lastHp ? on : HpOff;
-            }
+            UpdateHealthBar();
             if (comboText != null)
             {
                 ComboTracker combo = ComboTracker.Instance;
@@ -216,6 +223,98 @@ namespace BlockFall.UI
             }
         }
 
+        // Modern health bar: the fill eases to the new fraction, a pale
+        // "damage ghost" lingers where HP was then drains after it, a
+        // white flash marks the hit, and the fill pulses when critical.
+        // Only touches UI while something is actually animating (or the
+        // low-HP pulse is running) — idle frames cost one comparison.
+        void UpdateHealthBar()
+        {
+            if (hpFill == null || health == null) return;
+            int hp = health.currentHP;
+            int maxHp = Mathf.Max(1, health.maxHP);
+            float target = Mathf.Clamp01(hp / (float)maxHp);
+            if (hp != lastHp || maxHp != lastMaxHp)
+            {
+                bool hurt = lastHp != int.MinValue && hp < lastHp;
+                hpBarApplied = false;
+                lastHp = hp;
+                lastMaxHp = maxHp;
+                if (hurt)
+                {
+                    hpFlashAlpha = 0.55f;
+                    hpGhostDelay = 0.35f; // ghost holds, then drains
+                }
+                else
+                {
+                    // Heal / max-HP gain: ghost never trails below fill.
+                    hpGhostFrac = Mathf.Max(hpGhostFrac, target);
+                }
+                if (hpNumber != null)
+                {
+                    hpNumber.text = hp + "/" + maxHp;
+                    hpNumber.color = target <= 0.3f
+                        ? HpCritical : BlockFallUI.Cream;
+                }
+                RefreshHpTicks(maxHp);
+            }
+            float dt = Time.unscaledDeltaTime;
+            hpDisplayed = Mathf.Lerp(hpDisplayed, target,
+                                     1f - Mathf.Exp(-10f * dt));
+            if (Mathf.Abs(hpDisplayed - target) < 0.001f)
+                hpDisplayed = target;
+            if (hpGhostDelay > 0f) hpGhostDelay -= dt;
+            else hpGhostFrac = Mathf.MoveTowards(hpGhostFrac, target,
+                                                 dt * 0.35f);
+            if (hpFlashAlpha > 0f)
+                hpFlashAlpha = Mathf.Max(0f, hpFlashAlpha - dt * 2.2f);
+            bool critical = hp > 0 && target <= 0.3f;
+            bool settled = !critical && hpDisplayed == target
+                && hpGhostFrac == target && hpFlashAlpha <= 0f;
+            if (settled && hpBarApplied)
+                return; // settled and painted: nothing to repaint
+            hpBarApplied = settled;
+            float pulse = critical
+                ? 0.78f + 0.22f * Mathf.Sin(Time.unscaledTime * 6f)
+                : 1f;
+            Color fill = HpColor(hpDisplayed);
+            fill.a *= pulse;
+            hpFill.color = fill;
+            hpFill.rectTransform.anchorMax =
+                new Vector2(Mathf.Max(0f, hpDisplayed), 1f);
+            hpGhost.rectTransform.anchorMax =
+                new Vector2(Mathf.Max(0f, hpGhostFrac), 1f);
+            Color glow = HpColor(target);
+            glow.a = 0.16f * pulse;
+            hpGlow.color = glow;
+            hpFlash.color = new Color(1f, 1f, 1f, hpFlashAlpha);
+        }
+
+        static Color HpColor(float frac)
+        {
+            return frac >= 0.5f
+                ? Color.Lerp(HpMid, HpFull, (frac - 0.5f) * 2f)
+                : Color.Lerp(HpCritical, HpMid, frac * 2f);
+        }
+
+        // Faint divider per HP point (pool of 24 covers max-HP upgrades;
+        // repositioned whenever max HP changes).
+        void RefreshHpTicks(int maxHp)
+        {
+            if (hpTicks == null) return;
+            for (int i = 0; i < hpTicks.Length; i++)
+            {
+                bool show = i < maxHp - 1;
+                hpTicks[i].gameObject.SetActive(show);
+                if (!show) continue;
+                RectTransform rt = hpTicks[i].rectTransform;
+                float x = (i + 1) / (float)maxHp;
+                rt.anchorMin = new Vector2(x, 0.5f);
+                rt.anchorMax = new Vector2(x, 0.5f);
+                rt.anchoredPosition = Vector2.zero;
+            }
+        }
+
         public void RefreshPanels()
         {
             GameManager gm = GameManager.Instance;
@@ -274,6 +373,18 @@ namespace BlockFall.UI
             return fill;
         }
 
+        // Full-bleed layer inside the health-bar track; width is driven
+        // by anchorMax.x (0..1), the track Mask rounds the corners.
+        static Image MakeBarLayer(Transform parent, string name, Color color)
+        {
+            RectTransform rt = BlockFallUI.Rect(parent, name,
+                Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            Image img = rt.gameObject.AddComponent<Image>();
+            img.color = color;
+            img.raycastTarget = false;
+            return img;
+        }
+
         static Text MakeLabel(Transform parent, string name, string text,
             int fontSize, Color color, Vector2 anchor, Vector2 pos, Vector2 size,
             TextAnchor align = TextAnchor.MiddleCenter)
@@ -304,15 +415,41 @@ namespace BlockFall.UI
             MakeLabel(hpPill.transform, "HpLabel", "HP", 22,
                 new Color(1f, 0.45f, 0.45f), centre,
                 new Vector2(-138f, 15f), new Vector2(48f, 32f));
-            hpSegments = new Image[10];
-            for (int i = 0; i < hpSegments.Length; i++)
-            {
-                // Slim rectangles 22x15, 4px gaps, right edge aligned
-                // with the dash bar below.
-                hpSegments[i] = MakeRect(hpPill.transform, "HpSegment" + i,
-                    HpOn, centre, new Vector2(-87f + i * 26f, 15f),
-                    new Vector2(22f, 15f));
-            }
+            // Rounded health bar, same footprint the old segments had
+            // (260x18, right edge aligned with the dash bar below):
+            // soft glow -> dark track (Mask clips every layer to the
+            // rounded shape) -> damage ghost -> gradient fill with a
+            // gloss strip -> hit flash -> per-HP ticks -> numeric.
+            hpGlow = BlockFallUI.PanelImage(hpPill.transform, "HpBarGlow",
+                new Color(0.30f, 0.95f, 0.45f, 0.16f), centre,
+                new Vector2(28f, 15f), new Vector2(268f, 26f));
+            hpGlow.raycastTarget = false;
+            Image hpTrack = BlockFallUI.PanelImage(hpPill.transform,
+                "HpBarTrack", HpTrack, centre,
+                new Vector2(28f, 15f), new Vector2(260f, 18f));
+            hpTrack.raycastTarget = false;
+            Mask hpMask = hpTrack.gameObject.AddComponent<Mask>();
+            hpMask.showMaskGraphic = true;
+            hpGhost = MakeBarLayer(hpTrack.transform, "HpGhost", HpGhost);
+            hpFill = MakeBarLayer(hpTrack.transform, "HpFill", HpFull);
+            // Gloss: top-half sheen riding on the fill, so it shrinks
+            // with the fill instead of floating over the empty track.
+            RectTransform glossRt = BlockFallUI.Rect(hpFill.transform,
+                "HpGloss", new Vector2(0f, 0.52f), Vector2.one,
+                Vector2.zero, Vector2.zero);
+            Image gloss = glossRt.gameObject.AddComponent<Image>();
+            gloss.color = new Color(1f, 1f, 1f, 0.16f);
+            gloss.raycastTarget = false;
+            hpFlash = MakeBarLayer(hpTrack.transform, "HpFlash",
+                new Color(1f, 1f, 1f, 0f));
+            hpTicks = new Image[24];
+            for (int i = 0; i < hpTicks.Length; i++)
+                hpTicks[i] = MakeRect(hpTrack.transform, "HpTick" + i,
+                    HpTick, centre, Vector2.zero, new Vector2(2f, 18f));
+            hpNumber = MakeLabel(hpTrack.transform, "HpNumber", "10/10",
+                15, BlockFallUI.Cream, new Vector2(1f, 0.5f),
+                new Vector2(-7f, 0f), new Vector2(64f, 20f),
+                TextAnchor.MiddleRight);
             dashText = MakeLabel(hpPill.transform, "DashLabel", "DASH", 17,
                 DashReady, centre, new Vector2(-132f, -19f),
                 new Vector2(60f, 28f));

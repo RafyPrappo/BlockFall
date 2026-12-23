@@ -14,7 +14,10 @@ namespace BlockFall.Character
         public int maxHP = 10;
         public int currentHP;
 
-        [Header("HUD")]
+        [Header("HUD (legacy scene boxes, hidden at runtime)")]
+        [Tooltip("Old segmented HP boxes baked into GameScene. GameHUD's " +
+                 "rounded health bar replaced them; Start hides these so " +
+                 "only the new bar shows. Field kept for scene compat.")]
         public Image[] hpBoxes;
         public Color fullColor  = new Color(0.3f, 1f, 0.4f);
         public Color emptyColor = new Color(0.15f, 0.15f, 0.15f, 0.5f);
@@ -24,6 +27,10 @@ namespace BlockFall.Character
         private void Start()
         {
             currentHP = maxHP;
+            if (hpBoxes != null)
+                for (int i = 0; i < hpBoxes.Length; i++)
+                    if (hpBoxes[i] != null)
+                        hpBoxes[i].gameObject.SetActive(false);
             UpdateHUD();
         }
 
@@ -68,11 +75,8 @@ namespace BlockFall.Character
 
         private void UpdateHUD()
         {
-            if (hpBoxes == null) return;
-            for (int i = 0; i < hpBoxes.Length; i++)
-            {
-                hpBoxes[i].color = (i < currentHP) ? fullColor : emptyColor;
-            }
+            // No-op: GameHUD polls currentHP/maxHP and paints the modern
+            // health bar. Legacy hpBoxes are hidden in Start (above).
         }
 
         private void Die()

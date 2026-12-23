@@ -3,6 +3,7 @@ using BlockFall.Audio;
 using BlockFall.Boxes;
 using BlockFall.Companions;
 using BlockFall.Effects;
+using BlockFall.Equipment;
 using BlockFall.Feel;
 using BlockFall.Input;
 #if ENABLE_INPUT_SYSTEM
@@ -99,7 +100,7 @@ namespace BlockFall.Gameplay
         bool aiming;
         float aimAngle = 45f;
         float aimFacing = 1f;
-        LineRenderer trajectory;
+        TrajectoryPreview trajectory;
         float catchScanTimer;
         float dropHoldTimer;
         float findTimer;
@@ -297,7 +298,7 @@ namespace BlockFall.Gameplay
             p2Pad = null;
 #endif
             aiming = false;
-            if (trajectory != null) trajectory.enabled = false;
+            if (trajectory != null) trajectory.Hide();
             ClearP1Restrictions();
             hudTimer = 0f;
         }
@@ -335,7 +336,7 @@ namespace BlockFall.Gameplay
             if (other == null || other == controlled) return;
             ReleaseControl(controlled);
             TakeControl(other);
-            if (trajectory != null) trajectory.enabled = false;
+            if (trajectory != null) trajectory.Hide();
             BlockFallEffects.FloatingText(
                 other.transform.position + Vector3.up * 2.6f,
                 "P2 - " + other.DisplayName + "!",
@@ -373,7 +374,8 @@ namespace BlockFall.Gameplay
             // Move along the floor on the play plane (z -> 0 so catches
             // line up with the falling boxes).
             Vector3 pos = controlled.transform.position;
-            pos.x = Mathf.Clamp(pos.x + moveX * moveSpeed * dt, -7.4f, 7.4f);
+            float clampX = PlayfieldWidthConfig.PlayerClampX;
+            pos.x = Mathf.Clamp(pos.x + moveX * moveSpeed * dt, -clampX, clampX);
             pos.z = Mathf.MoveTowards(pos.z, 0f, dt * 3f);
             bobPhase += dt * (4f + Mathf.Abs(moveX) * 7f);
             float bob = Mathf.Abs(Mathf.Sin(bobPhase))
@@ -390,7 +392,7 @@ namespace BlockFall.Gameplay
             if (!online)
             {
                 aiming = false;
-                if (trajectory != null) trajectory.enabled = false;
+                if (trajectory != null) trajectory.Hide();
                 return;
             }
 
@@ -462,7 +464,7 @@ namespace BlockFall.Gameplay
                     aimFacing = facing;
                     aimAngle = 45f;
                     if (trajectory == null)
-                        trajectory = ThrownBox.MakeTrajectoryLine(
+                        trajectory = ThrownBox.MakeTrajectory(
                             "BF_P2ThrowTrajectory",
                             new Color(0.55f, 0.95f, 1f, 0.9f));
                 }
@@ -483,7 +485,7 @@ namespace BlockFall.Gameplay
             {
                 BoxType type = carried[controlled.Side].type.Value;
                 aiming = false;
-                if (trajectory != null) trajectory.enabled = false;
+                if (trajectory != null) trajectory.Hide();
                 SetCarried(controlled, null);
                 // Origin-side exclusion: the other companion (or this
                 // one, after a second) receives it as a delivery.
@@ -540,7 +542,7 @@ namespace BlockFall.Gameplay
             if (type.HasValue)
             {
                 state.visual = BoxVisualBuilder.Build(
-                    type.Value, companion.transform, 0.9f);
+                    type.Value, companion.transform, 0.74f);
                 state.visual.name = "BF_P2CarriedBox";
                 state.visual.transform.localPosition =
                     new Vector3(0f, 2.0f, 0f);

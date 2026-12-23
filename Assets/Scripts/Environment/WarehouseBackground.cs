@@ -8,11 +8,23 @@ namespace BlockFall.Environment
     /// Layered side-view warehouse built from primitives at runtime.
     ///
     /// The camera is orthographic, so depth is faked in the picture plane
-    /// (2.5D): the back wall is NARROWER than the screen (x +/-5.6 of a
-    /// +/-8 design rect), pallet racking recedes along both side walls
+    /// (2.5D): the back wall is NARROWER than the screen (x +/-6.9 of a
+    /// +/-10.4 design rect), pallet racking recedes along both side walls
     /// with shrinking uprights and converging orange beams, and the floor
     /// is a perspective band whose lane lines converge from the front lip
     /// (y=0.15, the real ground line) to the back wall base (y=1.22).
+    /// Spacious-framing pass (20.8 x 11.7 design rect, view y -0.5..11.2):
+    /// the extra width/height is filled with depth, not bigger gameplay —
+    /// a far skyline + clerestory windows behind/above the back wall seen
+    /// through a skylight gap in the ceiling soffits, a fifth nearer
+    /// racking upright at each edge, swaying hanging bay signs over the
+    /// aprons, painted floor guide lines/joints/plates, and foreground
+    /// crate/barrel silhouettes cropped at the bottom corners. Nothing
+    /// new enters x +/-8.7 in the play band, so zones (edge +/-7.7) and
+    /// the player clamp (+/-7.825) stay unoccluded even at max parallax.
+    /// Depth pass: sharp-edged wall-base/ceiling AO bands, a contact-
+    /// shadow strip under the drop zone and shaded racking-crate sides
+    /// join the same top-left key rig as the boxes and Sorter.
     /// Gameplay (z=0) always sits in front of the floor band/pads
     /// (z=1.6), racking (z=4) and back wall (z=6); a dark foreground
     /// silhouette layer (z=-2.2) frames it. No vignette strips, light
@@ -23,7 +35,7 @@ namespace BlockFall.Environment
     /// Also: gradient-banded back wall with panel seams, high windows
     /// with mullions + floor light pools, hanging lamps, ceiling
     /// conveyor rail with rollers, trapezoid delivery pads (left warm
-    /// orange/Rusty, right blue/Bolts at x=+/-6.3), drifting dust motes,
+    /// orange/Rusty, right blue/Bolts at x=+/-6.6), drifting dust motes,
     /// and a big back-wall screen where The Optimizer's red eye tracks
     /// the player and blinks. Subtle parallax by player X (floor/pads
     /// stay locked to the gameplay grid). Toggle with `enabled` /
@@ -35,8 +47,8 @@ namespace BlockFall.Environment
     public class WarehouseBackground : MonoBehaviour
     {
         [Header("Layout (match GridManager)")]
-        public float dropZoneHalfWidth = 4.8f;   // 8 cols x 1.2 / 2
-        public float zoneCenterX = 6.3f;
+        public float dropZoneHalfWidth = 5.225f; // 11 cols x 0.95 / 2
+        public float zoneCenterX = 6.6f;
         public float zoneWidth = 2.2f;
         public bool showZonePads = true;
         public bool showOptimizerEye = true;
@@ -44,8 +56,8 @@ namespace BlockFall.Environment
         // Picture-plane perspective anchors.
         const float FrontLipY = 0.15f;   // real ground top / front floor edge
         const float BackFloorY = 1.22f;  // where floor meets back wall
-        const float BackWallHalf = 5.6f; // back wall half-width (< screen 8)
-        const float BackCeilY = 8.7f;    // where side walls meet ceiling
+        const float BackWallHalf = 6.9f; // back wall half-width (< screen 10.4)
+        const float BackCeilY = 9.9f;    // where side walls meet ceiling
 
         Transform farLayer, midLayer, nearLayer, floorLayer, foreLayer;
         Transform pupil, lidTop, lidBottom;
@@ -53,6 +65,7 @@ namespace BlockFall.Environment
         float eyeBaseX, eyeBaseY;
         float blinkTimer = 2.6f;
         float blinkPhase = -1f; // <0 idle, 0..1 closing/opening
+        Transform signL, signR; // hanging bay signs (sway pivots)
         Transform[] dust;
         Vector3[] dustBase;
         float[] dustPhase;
@@ -91,9 +104,13 @@ namespace BlockFall.Environment
             // Gentle parallax: far layers drift least, foreground most.
             // Floor/pads (floorLayer) and conveyor/lamps (nearLayer) are
             // locked to gameplay, so they do not move.
-            if (farLayer != null) farLayer.localPosition = new Vector3(-px * 0.015f, 0f, 6f);
-            if (midLayer != null) midLayer.localPosition = new Vector3(-px * 0.03f, 0f, 4f);
-            if (foreLayer != null) foreLayer.localPosition = new Vector3(-px * 0.08f, 0f, -2.2f);
+            if (farLayer != null) farLayer.localPosition = new Vector3(-px * 0.02f, 0f, 6f);
+            if (midLayer != null) midLayer.localPosition = new Vector3(-px * 0.045f, 0f, 4f);
+            if (foreLayer != null) foreLayer.localPosition = new Vector3(-px * 0.10f, 0f, -2.2f);
+            // Hanging signs sway gently on their chains (opposite phase).
+            float sway = Mathf.Sin(Time.time * 0.9f) * 1.6f;
+            if (signL != null) signL.localRotation = Quaternion.Euler(0f, 0f, sway);
+            if (signR != null) signR.localRotation = Quaternion.Euler(0f, 0f, -sway);
 
             // The Optimizer watches you.
             if (pupil != null)
@@ -150,11 +167,13 @@ namespace BlockFall.Environment
             floorLayer = Group("BF_BG_Floor", 1.6f);
             foreLayer = Group("BF_BG_Foreground", -2.2f);
 
+            BuildSkyline();
             BuildBackWall();
             BuildSideWallsAndRacking();
             if (showOptimizerEye) BuildOptimizerScreen();
             BuildWindowsAndShafts();
             BuildCeilingAndConveyor();
+            BuildHangingSigns();
             BuildLamps();
             BuildFloor();
             if (showZonePads)
@@ -166,6 +185,68 @@ namespace BlockFall.Environment
             BuildForeground();
         }
 
+
+        // ---------- far skyline (through the skylight) ----------
+
+        void BuildSkyline()
+        {
+            // Pale sky panel + hazy distant rooftops behind/above the
+            // back wall, visible through the skylight gap in the ceiling
+            // soffits and in the top corners. Farthest thing in frame:
+            // flat, desaturated, small lit windows — pure depth cue.
+            for (int i = 0; i < 3; i++)
+            {
+                Color c = Color.Lerp(new Color(0.30f, 0.40f, 0.52f),
+                                     new Color(0.16f, 0.24f, 0.36f), i / 2f);
+                Box(farLayer, "SkyBand", new Vector3(0f, 10.35f + i * 0.85f, 0.55f),
+                    new Vector3(25f, 0.87f, 0.1f), c);
+            }
+            Material roofMat = BlockFallMaterials.Make(new Color(0.13f, 0.19f, 0.28f), 0.25f);
+            Material roofFarMat = BlockFallMaterials.Make(new Color(0.20f, 0.28f, 0.39f), 0.25f);
+            Material litMat = BlockFallMaterials.MakeEmissive(
+                new Color(0.85f, 0.72f, 0.45f), new Color(0.85f, 0.68f, 0.38f), 0.8f);
+            System.Random rng = new System.Random(1234);
+            // Two rooftop rows: far row taller/hazier, near row darker.
+            for (int row = 0; row < 2; row++)
+            {
+                float x = -12.5f;
+                float z = row == 0 ? 0.42f : 0.30f;
+                while (x < 12.5f)
+                {
+                    float w = 1.4f + (float)rng.NextDouble() * 1.8f;
+                    float h = (row == 0 ? 1.5f : 0.9f) + (float)rng.NextDouble() * 1.1f;
+                    Box(farLayer, "SkylineBlock",
+                        new Vector3(x + w * 0.5f, 9.95f + h * 0.5f, z),
+                        new Vector3(w, h, 0.08f), row == 0 ? roofFarMat : roofMat);
+                    // Sparse lit windows on the near row only.
+                    if (row == 1)
+                        for (int wy = 0; wy < 3; wy++)
+                            for (int wx = 0; wx < 4; wx++)
+                                if (10.25f + wy * 0.38f < 9.8f + h
+                                    && rng.NextDouble() < 0.30)
+                                    Box(farLayer, "SkylineWindow",
+                                        new Vector3(x + 0.3f + wx * (w - 0.5f) / 3f,
+                                                    10.25f + wy * 0.38f, z - 0.06f),
+                                        new Vector3(0.13f, 0.17f, 0.03f), litMat);
+                    x += w + 0.12f + (float)rng.NextDouble() * 0.5f;
+                }
+            }
+            // Water tower (left) + dock crane (right) silhouettes.
+            Cylinder(farLayer, "WaterTowerTank", new Vector3(-8.9f, 11.1f, 0.34f),
+                new Vector3(0.95f, 0.55f, 0.3f), roofMat);
+            foreach (float lx in new[] { -9.25f, -8.55f })
+                Beam(farLayer, "WaterTowerLeg", new Vector2(lx, 10.0f),
+                    new Vector2(-8.9f + (lx + 8.9f) * 0.55f, 10.62f), 0.09f, 0.34f, roofMat);
+            Box(farLayer, "CraneMast", new Vector3(9.3f, 10.45f, 0.34f),
+                new Vector3(0.16f, 1.5f, 0.08f), roofMat);
+            Beam(farLayer, "CraneJib", new Vector2(9.3f, 11.12f),
+                new Vector2(7.6f, 10.85f), 0.11f, 0.34f, roofMat);
+            Beam(farLayer, "CraneTie", new Vector2(9.3f, 11.18f),
+                new Vector2(8.1f, 10.94f), 0.04f, 0.34f, roofMat);
+            Box(farLayer, "CraneCable", new Vector3(7.85f, 10.62f, 0.34f),
+                new Vector3(0.035f, 0.55f, 0.03f), roofMat);
+        }
+
         // ---------- back wall ----------
 
         void BuildBackWall()
@@ -174,7 +255,7 @@ namespace BlockFall.Environment
             // (window light), darker toward the floor. Wider than the
             // visible back rect so parallax never shows an edge.
             int bands = 8;
-            float y0 = 0.7f, y1 = 9.9f;
+            float y0 = 0.7f, y1 = 10.15f;
             for (int i = 0; i < bands; i++)
             {
                 float f = i / (float)(bands - 1);
@@ -185,46 +266,46 @@ namespace BlockFall.Environment
             }
             // Vertical panel seams + horizontal girders with rivet dots.
             for (int i = -4; i <= 4; i++)
-                Box(farLayer, "WallSeam", new Vector3(i * 1.4f, 5.1f, -0.13f),
-                    new Vector3(0.05f, 8.6f, 0.04f), Seam);
-            foreach (float gy in new[] { 2.35f, 5.05f, BackCeilY })
+                Box(farLayer, "WallSeam", new Vector3(i * 1.55f, 5.45f, -0.13f),
+                    new Vector3(0.05f, 9.3f, 0.04f), Seam);
+            foreach (float gy in new[] { 2.35f, 5.05f, 8.05f, BackCeilY })
             {
                 Box(farLayer, "Girder", new Vector3(0f, gy, -0.16f),
                     new Vector3(BackWallHalf * 2f + 0.8f, 0.16f, 0.08f), Girder);
                 Box(farLayer, "GirderLip", new Vector3(0f, gy - 0.11f, -0.18f),
                     new Vector3(BackWallHalf * 2f + 0.8f, 0.05f, 0.06f), Seam);
-                for (int i = -7; i <= 7; i++)
-                    Sphere(farLayer, "Rivet", new Vector3(i * 0.78f, gy, -0.22f),
+                for (int i = -8; i <= 8; i++)
+                    Sphere(farLayer, "Rivet", new Vector3(i * 0.8f, gy, -0.22f),
                         new Vector3(0.055f, 0.055f, 0.03f), DarkMetal);
             }
             // Corner columns where back wall meets side walls (depth cue).
             foreach (float s in new[] { -1f, 1f })
             {
-                Box(farLayer, "CornerColumn", new Vector3(s * BackWallHalf, 4.95f, -0.2f),
-                    new Vector3(0.34f, 7.6f, 0.3f), new Color(0.14f, 0.18f, 0.25f));
-                Box(farLayer, "CornerStripe", new Vector3(s * (BackWallHalf - 0.22f), 4.95f, -0.28f),
-                    new Vector3(0.07f, 7.6f, 0.05f), Stripe);
+                Box(farLayer, "CornerColumn", new Vector3(s * BackWallHalf, 5.55f, -0.2f),
+                    new Vector3(0.34f, 8.9f, 0.3f), new Color(0.14f, 0.18f, 0.25f));
+                Box(farLayer, "CornerStripe", new Vector3(s * (BackWallHalf - 0.22f), 5.55f, -0.28f),
+                    new Vector3(0.07f, 8.9f, 0.05f), Stripe);
             }
             // Low wall vents + conduit pipes + warning plates, both sides.
             foreach (float s in new[] { -1f, 1f })
             {
                 for (int i = 0; i < 5; i++)
-                    Box(farLayer, "VentSlat", new Vector3(s * 4.55f, 1.75f + i * 0.14f, -0.16f),
+                    Box(farLayer, "VentSlat", new Vector3(s * 5.55f, 1.75f + i * 0.14f, -0.16f),
                         new Vector3(1.15f, 0.07f, 0.05f), Seam);
-                Box(farLayer, "VentFrame", new Vector3(s * 4.55f, 2.03f, -0.12f),
+                Box(farLayer, "VentFrame", new Vector3(s * 5.55f, 2.03f, -0.12f),
                     new Vector3(1.3f, 0.85f, 0.04f), Girder);
                 // Re-draw slats in front of frame centre (frame is a plate).
                 for (int i = 0; i < 5; i++)
-                    Box(farLayer, "VentSlatF", new Vector3(s * 4.55f, 1.75f + i * 0.14f, -0.18f),
+                    Box(farLayer, "VentSlatF", new Vector3(s * 5.55f, 1.75f + i * 0.14f, -0.18f),
                         new Vector3(1.15f, 0.07f, 0.05f), Seam);
-                Cylinder(farLayer, "PipeH", new Vector3(s * 4.3f, 3.35f, -0.22f),
+                Cylinder(farLayer, "PipeH", new Vector3(s * 5.3f, 3.35f, -0.22f),
                     new Vector3(0.13f, 1.35f, 0.13f), DarkMetal, 90f);
-                Cylinder(farLayer, "PipeV", new Vector3(s * 5.15f, 2.6f, -0.22f),
+                Cylinder(farLayer, "PipeV", new Vector3(s * 6.25f, 2.6f, -0.22f),
                     new Vector3(0.13f, 0.8f, 0.13f), DarkMetal, 0f);
                 // Warning plate: yellow square, black diagonal.
-                Box(farLayer, "WarnPlate", new Vector3(s * 3.55f, 3.3f, -0.18f),
+                Box(farLayer, "WarnPlate", new Vector3(s * 4.45f, 3.3f, -0.18f),
                     new Vector3(0.52f, 0.52f, 0.04f), Stripe);
-                Transform diag = Box(farLayer, "WarnDiag", new Vector3(s * 3.55f, 3.3f, -0.22f),
+                Transform diag = Box(farLayer, "WarnDiag", new Vector3(s * 4.45f, 3.3f, -0.22f),
                     new Vector3(0.62f, 0.13f, 0.03f), Seam);
                 diag.localRotation = Quaternion.Euler(0f, 0f, s * 45f);
             }
@@ -233,27 +314,27 @@ namespace BlockFall.Environment
             // wall between screen and floor is not empty.
             foreach (float s in new[] { -1f, 1f })
             {
-                Box(farLayer, "Banner", new Vector3(s * 2.92f, 6.35f, -0.20f),
+                Box(farLayer, "Banner", new Vector3(s * 3.3f, 6.35f, -0.20f),
                     new Vector3(0.58f, 3.1f, 0.05f), new Color(0.10f, 0.28f, 0.32f));
-                Box(farLayer, "BannerStripe", new Vector3(s * 2.92f, 7.72f, -0.24f),
+                Box(farLayer, "BannerStripe", new Vector3(s * 3.3f, 7.72f, -0.24f),
                     new Vector3(0.58f, 0.16f, 0.04f), Stripe);
-                Box(farLayer, "BannerStripeB", new Vector3(s * 2.92f, 4.98f, -0.24f),
+                Box(farLayer, "BannerStripeB", new Vector3(s * 3.3f, 4.98f, -0.24f),
                     new Vector3(0.58f, 0.16f, 0.04f), BeamNear);
                 for (int i = 0; i < 3; i++)
                 {
                     float cy = 7.05f - i * 0.62f;
-                    Beam(farLayer, "BannerChev", new Vector2(s * 2.92f - 0.17f, cy + 0.14f),
-                        new Vector2(s * 2.92f, cy - 0.10f), 0.09f, -0.25f,
+                    Beam(farLayer, "BannerChev", new Vector2(s * 3.3f - 0.17f, cy + 0.14f),
+                        new Vector2(s * 3.3f, cy - 0.10f), 0.09f, -0.25f,
                         BlockFallMaterials.Make(new Color(0.78f, 0.72f, 0.58f), 0.3f));
-                    Beam(farLayer, "BannerChev", new Vector2(s * 2.92f, cy - 0.10f),
-                        new Vector2(s * 2.92f + 0.17f, cy + 0.14f), 0.09f, -0.25f,
+                    Beam(farLayer, "BannerChev", new Vector2(s * 3.3f, cy - 0.10f),
+                        new Vector2(s * 3.3f + 0.17f, cy + 0.14f), 0.09f, -0.25f,
                         BlockFallMaterials.Make(new Color(0.78f, 0.72f, 0.58f), 0.3f));
                 }
                 // Panel inset frame, mid-wall.
-                Box(farLayer, "PanelInset", new Vector3(s * 4.35f, 4.35f, -0.10f),
+                Box(farLayer, "PanelInset", new Vector3(s * 5.15f, 4.35f, -0.10f),
                     new Vector3(1.7f, 1.5f, 0.04f),
                     BlockFallMaterials.Shade(WallHigh, 0.82f));
-                Box(farLayer, "PanelInsetInner", new Vector3(s * 4.35f, 4.35f, -0.14f),
+                Box(farLayer, "PanelInsetInner", new Vector3(s * 5.15f, 4.35f, -0.14f),
                     new Vector3(1.45f, 1.25f, 0.04f),
                     BlockFallMaterials.Shade(WallLow, 1.25f));
                 // Back-base crates (floor band occludes their feet).
@@ -262,7 +343,7 @@ namespace BlockFall.Environment
                 {
                     float cw = 0.75f + (float)brng.NextDouble() * 0.35f;
                     float ch = 0.65f + (float)brng.NextDouble() * 0.55f;
-                    float cx = s * (3.55f + i * 0.85f);
+                    float cx = s * (4.35f + i * 0.9f);
                     Color cc = Color.Lerp(new Color(0.30f, 0.26f, 0.20f),
                         new Color(0.24f, 0.30f, 0.38f), (float)brng.NextDouble());
                     Box(farLayer, "BackCrate", new Vector3(cx, BackFloorY + ch * 0.5f, -0.15f),
@@ -272,6 +353,16 @@ namespace BlockFall.Environment
                         new Vector3(cw, 0.08f, 0.04f), BlockFallMaterials.Shade(cc, 1.3f));
                 }
             }
+            // AO: dark band where wall meets floor and under the ceiling
+            // girder, so the wall sits in the room instead of floating.
+            Box(farLayer, "WallBaseAO", new Vector3(0f, BackFloorY + 0.22f, -0.24f),
+                new Vector3(BackWallHalf * 2f + 0.8f, 0.45f, 0.04f),
+                BlockFallMaterials.MakeTransparent(new Color(0.01f, 0.02f, 0.04f, 0.32f)));
+            Box(farLayer, "WallCeilAO", new Vector3(0f, BackCeilY - 0.28f, -0.24f),
+                new Vector3(BackWallHalf * 2f + 0.8f, 0.55f, 0.04f),
+                BlockFallMaterials.MakeTransparent(new Color(0.01f, 0.02f, 0.04f, 0.26f)));
+            // (No key/rim washes: low-alpha overlays read as blur —
+            // sharpening pass. AO bands above are sharp-edged.)
         }
 
         // ---------- side walls + receding pallet racking ----------
@@ -282,12 +373,12 @@ namespace BlockFall.Environment
             {
                 // Side wall panel: big quad behind the racking, its top and
                 // bottom edges are the converging ceiling/floor lines.
-                Box(midLayer, "SideWall", new Vector3(s * 7.0f, 4.95f, 0.55f),
-                    new Vector3(3.4f, 9.2f, 0.15f), SideWall);
+                Box(midLayer, "SideWall", new Vector3(s * 8.9f, 5.2f, 0.55f),
+                    new Vector3(4.6f, 11.5f, 0.15f), SideWall);
                 Beam(midLayer, "CeilEdge", new Vector2(s * BackWallHalf, BackCeilY),
-                    new Vector2(s * 8.8f, 9.85f), 0.14f, 0.35f, Girder);
+                    new Vector2(s * 11.4f, 11.0f), 0.14f, 0.35f, Girder);
                 Beam(midLayer, "FloorEdge", new Vector2(s * BackWallHalf, BackFloorY),
-                    new Vector2(s * 8.8f, FrontLipY - 0.05f), 0.12f, 0.35f, Girder);
+                    new Vector2(s * 11.4f, FrontLipY - 0.05f), 0.12f, 0.35f, Girder);
 
                 BuildRacking(s);
             }
@@ -295,12 +386,14 @@ namespace BlockFall.Environment
 
         void BuildRacking(float s)
         {
-            // Four upright frames receding toward the back wall: each one
+            // Five upright frames receding toward the back wall: each one
             // shorter, higher-based, thinner and hazier than the last.
-            float[] ux = { 8.25f, 7.15f, 6.25f, 5.55f };
-            float[] top = { 7.7f, 7.0f, 6.45f, 6.05f };
-            float[] baseY = { FrontLipY, 0.52f, 0.84f, 1.08f };
-            float[] thick = { 0.22f, 0.18f, 0.15f, 0.13f };
+            // The nearest (x +/-10.05) is cropped by the screen edge —
+            // it sells the stage width without entering the play band.
+            float[] ux = { 10.05f, 8.95f, 7.95f, 7.05f, 6.35f };
+            float[] top = { 8.6f, 7.95f, 7.35f, 6.85f, 6.4f };
+            float[] baseY = { FrontLipY, 0.42f, 0.66f, 0.88f, 1.06f };
+            float[] thick = { 0.26f, 0.22f, 0.18f, 0.15f, 0.13f };
             float[] levels = { 0.30f, 0.55f, 0.80f, 1.0f }; // beam heights (fraction)
             System.Random rng = new System.Random(s < 0 ? 37 : 41);
             Color[] crateColors =
@@ -362,6 +455,10 @@ namespace BlockFall.Environment
                             new Vector3(onBeam.x, onBeam.y + 0.08f + ch - 0.045f, -0.18f),
                             new Vector3(cw, 0.09f, 0.04f),
                             BlockFallMaterials.Shade(cc, 1.3f));
+                        Box(midLayer, "RackCrateSide",
+                            new Vector3(onBeam.x + cw * 0.44f, onBeam.y + 0.08f + ch * 0.5f, -0.18f),
+                            new Vector3(cw * 0.12f, ch, 0.04f),
+                            BlockFallMaterials.RimTint(cc, 0.62f));
                         Box(midLayer, "RackCrateLabel",
                             new Vector3(onBeam.x - cw * 0.22f, onBeam.y + 0.08f + ch * 0.55f, -0.19f),
                             new Vector3(cw * 0.3f, ch * 0.28f, 0.03f),
@@ -393,37 +490,50 @@ namespace BlockFall.Environment
             Material poolMat = BlockFallMaterials.MakeTransparent(
                 new Color(0.72f, 0.83f, 0.95f, 0.06f));
 
-            foreach (float wx in new[] { -4.25f, -2.15f, 2.15f, 4.25f })
+            foreach (float wx in new[] { -5.55f, -3.4f, 3.4f, 5.55f })
             {
                 // Frame, glass, mullions (no halo disc — it only softened
                 // the window edge; the bright glass carries the light).
-                Box(farLayer, "WindowFrame", new Vector3(wx, 8.35f, -0.16f),
+                Box(farLayer, "WindowFrame", new Vector3(wx, 9.15f, -0.16f),
                     new Vector3(1.85f, 1.1f, 0.08f), frameMat);
-                Box(farLayer, "WindowGlass", new Vector3(wx, 8.35f, -0.22f),
+                Box(farLayer, "WindowGlass", new Vector3(wx, 9.15f, -0.22f),
                     new Vector3(1.65f, 0.9f, 0.05f), windowMat);
-                Box(farLayer, "WindowBarV", new Vector3(wx, 8.35f, -0.26f),
+                Box(farLayer, "WindowBarV", new Vector3(wx, 9.15f, -0.26f),
                     new Vector3(0.07f, 0.9f, 0.04f), frameMat);
-                Box(farLayer, "WindowBarH", new Vector3(wx, 8.35f, -0.26f),
+                Box(farLayer, "WindowBarH", new Vector3(wx, 9.15f, -0.26f),
                     new Vector3(1.65f, 0.07f, 0.04f), frameMat);
                 // Faint floor pool only — no diagonal shaft overlay
                 // washing over the racking/screen behind gameplay.
-                Sphere(floorLayer, "LightPool", new Vector3(wx + 1.65f, 0.62f, -0.25f),
+                Sphere(floorLayer, "LightPool", new Vector3(wx + 1.9f, 0.62f, -0.25f),
                     new Vector3(1.9f, 0.5f, 0.08f), poolMat);
             }
         }
 
         void BuildCeilingAndConveyor()
         {
-            // Dark ceiling band across the front top + truss diagonals.
-            Box(nearLayer, "CeilingBand", new Vector3(0f, 9.72f, 0.3f),
-                new Vector3(17.6f, 0.55f, 0.3f), new Color(0.07f, 0.09f, 0.13f));
+            // Ceiling soffits left/right with a central skylight gap:
+            // the far skyline/clerestory shows through above the conveyor,
+            // which is where the extra headroom pays off. Skylight frame
+            // beams cross the gap; truss diagonals run under the soffits.
+            Color soffit = new Color(0.07f, 0.09f, 0.13f);
             foreach (float s in new[] { -1f, 1f })
-                for (int i = 0; i < 3; i++)
+            {
+                Box(nearLayer, "CeilingSoffit", new Vector3(s * 7.6f, 10.62f, 0.3f),
+                    new Vector3(7.0f, 0.55f, 0.3f), soffit);
+                Box(nearLayer, "SoffitEdge", new Vector3(s * 4.15f, 10.42f, 0.22f),
+                    new Vector3(0.16f, 0.95f, 0.24f), Girder);
+                for (int i = 0; i < 4; i++)
                 {
-                    float x0 = s * (5.8f + i * 0.95f);
-                    Beam(nearLayer, "Truss", new Vector2(x0, 9.45f),
-                        new Vector2(x0 + s * 0.95f, 8.95f), 0.07f, 0.25f, DarkMetal);
+                    float x0 = s * (4.6f + i * 1.55f);
+                    Beam(nearLayer, "Truss", new Vector2(x0, 10.35f),
+                        new Vector2(x0 + s * 1.55f, 9.8f), 0.07f, 0.25f, DarkMetal);
                 }
+            }
+            foreach (float bx in new[] { -2.75f, -1.4f, 0f, 1.4f, 2.75f })
+                Box(nearLayer, "SkylightBar", new Vector3(bx, 10.5f, 0.28f),
+                    new Vector3(0.12f, 0.3f, 0.2f), DarkMetal);
+            Box(nearLayer, "SkylightRail", new Vector3(0f, 10.38f, 0.24f),
+                new Vector3(8.5f, 0.1f, 0.16f), Girder);
 
             // Conveyor rail across the drop zone: body, stripe, rollers,
             // hangers, end drums.
@@ -435,12 +545,12 @@ namespace BlockFall.Environment
                 new Vector3(railW, 0.09f, 0.4f), new Color(0.10f, 0.11f, 0.14f));
             Box(nearLayer, "ConveyorStripe", new Vector3(0f, 9.08f, -0.30f),
                 new Vector3(railW, 0.08f, 0.04f), Stripe);
-            for (int i = -4; i <= 4; i++)
+            for (int i = -5; i <= 5; i++)
             {
-                Cylinder(nearLayer, "Roller", new Vector3(i * 1.2f, 8.93f, -0.32f),
+                Cylinder(nearLayer, "Roller", new Vector3(i * 0.95f, 8.93f, -0.32f),
                     new Vector3(0.17f, 0.05f, 0.17f), DarkMetal, 0f, 90f);
-                Box(nearLayer, "RailHanger", new Vector3(i * 1.2f, 9.42f, 0f),
-                    new Vector3(0.07f, 0.5f, 0.07f), railMat);
+                Box(nearLayer, "RailHanger", new Vector3(i * 0.95f, 9.75f, 0f),
+                    new Vector3(0.07f, 1.25f, 0.07f), railMat);
             }
             foreach (float s in new[] { -1f, 1f })
                 Cylinder(nearLayer, "EndDrum", new Vector3(s * railW * 0.5f, 9.0f, -0.1f),
@@ -454,10 +564,10 @@ namespace BlockFall.Environment
             Material shadeMat = BlockFallMaterials.Make(new Color(0.18f, 0.24f, 0.30f), 0.55f);
             Material poolMat = BlockFallMaterials.MakeTransparent(new Color(0.95f, 0.86f, 0.60f, 0.05f));
 
-            foreach (float lx in new[] { -6.3f, 0f, 6.3f })
+            foreach (float lx in new[] { -6.6f, 0f, 6.6f })
             {
-                Box(nearLayer, "LampCord", new Vector3(lx, 9.15f, 0.35f),
-                    new Vector3(0.045f, 0.85f, 0.045f), DarkMetal);
+                Box(nearLayer, "LampCord", new Vector3(lx, 9.6f, 0.35f),
+                    new Vector3(0.045f, 1.75f, 0.045f), DarkMetal);
                 // Shade: wide disc + dome; bulb peeking below.
                 Cylinder(nearLayer, "LampShade", new Vector3(lx, 8.72f, 0.35f),
                     new Vector3(0.78f, 0.10f, 0.78f), shadeMat);
@@ -471,6 +581,54 @@ namespace BlockFall.Environment
                 Sphere(floorLayer, "LampPool", new Vector3(lx, 0.55f, -0.3f),
                     new Vector3(2.6f, 0.62f, 0.08f), poolMat);
             }
+        }
+
+
+        // ---------- hanging bay signs ----------
+
+        void BuildHangingSigns()
+        {
+            // Swaying signs over the aprons (x +/-8.3: clear of the drop
+            // columns and above the delivery zones). Pivot groups sit at
+            // the soffit so Update's sway swings board + chains together.
+            signL = BuildSign(-8.3f, new Color(0.90f, 0.48f, 0.16f), -1f);
+            signR = BuildSign(8.3f, new Color(0.24f, 0.55f, 0.90f), 1f);
+        }
+
+        Transform BuildSign(float cx, Color accent, float s)
+        {
+            Transform pivot = Group(s < 0 ? "BF_SignL" : "BF_SignR", 0f);
+            pivot.SetParent(nearLayer, false);
+            pivot.localPosition = new Vector3(cx, 10.35f, 0.1f);
+            foreach (float dx in new[] { -0.62f, 0.62f })
+                for (int i = 0; i < 7; i++)
+                    Sphere(pivot, "SignChain",
+                        new Vector3(dx, -0.14f - i * 0.16f, 0f),
+                        new Vector3(0.07f, 0.11f, 0.04f), DarkMetal);
+            // Board: dark plate, accent border + stripe, arrow chevrons
+            // pointing toward the delivery zone below, bay pips.
+            Box(pivot, "SignBoard", new Vector3(0f, -1.62f, 0f),
+                new Vector3(1.6f, 0.78f, 0.07f), new Color(0.09f, 0.11f, 0.16f));
+            Box(pivot, "SignBorderT", new Vector3(0f, -1.27f, -0.05f),
+                new Vector3(1.6f, 0.08f, 0.04f), accent);
+            Box(pivot, "SignBorderB", new Vector3(0f, -1.97f, -0.05f),
+                new Vector3(1.6f, 0.08f, 0.04f), accent);
+            Material chev = BlockFallMaterials.Make(
+                new Color(0.82f, 0.80f, 0.70f), 0.3f);
+            for (int i = 0; i < 2; i++)
+            {
+                float x0 = -s * 0.42f + s * i * 0.34f;
+                Beam(pivot, "SignChevron", new Vector2(x0, -1.44f),
+                    new Vector2(x0 + s * 0.24f, -1.62f), 0.09f, -0.06f, chev);
+                Beam(pivot, "SignChevron", new Vector2(x0 + s * 0.24f, -1.62f),
+                    new Vector2(x0, -1.80f), 0.09f, -0.06f, chev);
+            }
+            for (int i = 0; i < 3; i++)
+                Sphere(pivot, "SignPip",
+                    new Vector3(-s * 0.62f, -1.44f - i * 0.18f, -0.06f),
+                    new Vector3(0.09f, 0.09f, 0.04f),
+                    BlockFallMaterials.MakeEmissive(accent, accent, 0.9f));
+            return pivot;
         }
 
         // ---------- Optimizer screen ----------
@@ -588,26 +746,35 @@ namespace BlockFall.Environment
                 Color c = Color.Lerp(FloorFront, FloorBack, f);
                 Box(floorLayer, "FloorStrip",
                     new Vector3(0f, FrontLipY + h * (i + 0.5f), 0.15f),
-                    new Vector3(17.8f, h + 0.02f, 0.1f), c);
+                    new Vector3(23.5f, h + 0.02f, 0.1f), c);
             }
             // Back edge line where floor meets wall.
             Box(floorLayer, "FloorBackEdge", new Vector3(0f, BackFloorY + 0.03f, 0.05f),
                 new Vector3(BackWallHalf * 2f + 0.6f, 0.07f, 0.05f),
                 BlockFallMaterials.Shade(FloorBack, 1.45f));
-            // Converging lane lines at every column boundary + centre
-            // dashes, so the 8 drop columns read as floor lanes.
+            // Contact-shadow strip under the whole drop zone (stacks
+            // ground here) + converging lane lines at every column
+            // boundary and centre dashes, so the 11 drop columns read
+            // as floor lanes. Column pitch derived from the half-width
+            // so setup retunes stay in sync.
             Material laneMat = BlockFallMaterials.MakeTransparent(Lane);
             Material dashMat = BlockFallMaterials.MakeTransparent(
                 new Color(0.60f, 0.72f, 0.82f, 0.50f));
-            for (int c = 0; c <= 8; c++)
+            Sphere(floorLayer, "DropZoneContactShadow",
+                new Vector3(0.12f, FrontLipY + 0.05f, -0.02f),
+                new Vector3(dropZoneHalfWidth * 2f + 0.7f, 0.34f, 0.05f),
+                BlockFallMaterials.MakeTransparent(new Color(0.01f, 0.02f, 0.04f, 0.20f)));
+            int laneCols = Mathf.Max(1, Mathf.RoundToInt(dropZoneHalfWidth * 2f / 0.95f));
+            float laneW = dropZoneHalfWidth * 2f / laneCols;
+            for (int c = 0; c <= laneCols; c++)
             {
-                float xf = -dropZoneHalfWidth + c * 1.2f;
+                float xf = -dropZoneHalfWidth + c * laneW;
                 Beam(floorLayer, "LaneLine", new Vector2(xf, FrontLipY + 0.02f),
                     new Vector2(xf * 0.70f, BackFloorY), 0.045f, -0.05f, laneMat);
             }
-            for (int c = 0; c < 8; c++)
+            for (int c = 0; c < laneCols; c++)
             {
-                float xf = -dropZoneHalfWidth + 0.6f + c * 1.2f;
+                float xf = -dropZoneHalfWidth + laneW * 0.5f + c * laneW;
                 Beam(floorLayer, "LaneDash", new Vector2(xf, FrontLipY + 0.10f),
                     new Vector2(xf * 0.86f, 0.62f), 0.07f, -0.05f, dashMat);
                 Beam(floorLayer, "LaneDash", new Vector2(xf * 0.80f, 0.78f),
@@ -615,16 +782,45 @@ namespace BlockFall.Environment
             }
             // Side floor edges converging to the back corners.
             foreach (float s in new[] { -1f, 1f })
-                Beam(floorLayer, "FloorSideEdge", new Vector2(s * 8.8f, FrontLipY),
+                Beam(floorLayer, "FloorSideEdge", new Vector2(s * 11.4f, FrontLipY),
                     new Vector2(s * BackWallHalf, BackFloorY), 0.09f, -0.02f,
                     BlockFallMaterials.Make(BlockFallMaterials.Shade(FloorBack, 1.3f), 0.3f));
+
+            // Painted floor detail for the wider aprons: expansion joints
+            // across the band, yellow walkway guide lines converging
+            // past the pads, and worn steel plates (deterministic spots,
+            // kept off the pads themselves).
+            Material jointMat = BlockFallMaterials.MakeTransparent(
+                new Color(0.03f, 0.04f, 0.06f, 0.45f));
+            foreach (float jy in new[] { 0.42f, 0.72f, 0.98f })
+                Box(floorLayer, "FloorJoint", new Vector3(0f, jy, -0.04f),
+                    new Vector3(23.5f, 0.035f, 0.03f), jointMat);
+            Material guideMat = BlockFallMaterials.MakeTransparent(
+                new Color(0.88f, 0.66f, 0.12f, 0.55f));
+            foreach (float s in new[] { -1f, 1f })
+            {
+                Beam(floorLayer, "WalkwayLine", new Vector2(s * 9.7f, FrontLipY + 0.03f),
+                    new Vector2(s * 7.45f, BackFloorY), 0.07f, -0.05f, guideMat);
+                Beam(floorLayer, "WalkwayLine", new Vector2(s * 8.55f, FrontLipY + 0.03f),
+                    new Vector2(s * 6.85f, BackFloorY), 0.05f, -0.05f, guideMat);
+            }
+            Material plateMat = BlockFallMaterials.MakeTransparent(
+                new Color(0.42f, 0.48f, 0.56f, 0.35f));
+            foreach (Vector2 pp in new[]
+            {
+                new Vector2(-9.3f, 0.34f), new Vector2(-8.1f, 0.58f),
+                new Vector2(8.2f, 0.40f), new Vector2(9.5f, 0.62f),
+                new Vector2(-3.1f, 0.30f), new Vector2(2.6f, 0.34f),
+            })
+                Box(floorLayer, "FloorPlate", new Vector3(pp.x, pp.y, -0.045f),
+                    new Vector3(0.85f, 0.16f, 0.03f), plateMat);
 
             // Front lip: dark band + diagonal hazard stripes (front-facing,
             // so the rotation is around Z where the camera can see it).
             Box(floorLayer, "FloorLip", new Vector3(0f, FrontLipY - 0.14f, -0.05f),
-                new Vector3(17.8f, 0.30f, 0.12f), new Color(0.08f, 0.09f, 0.12f));
+                new Vector3(23.5f, 0.30f, 0.12f), new Color(0.08f, 0.09f, 0.12f));
             Material stripeMat = BlockFallMaterials.Make(Stripe, 0.3f);
-            for (int i = -14; i <= 14; i++)
+            for (int i = -19; i <= 19; i++)
             {
                 Transform st = Box(floorLayer, "HazardStripe",
                     new Vector3(i * 0.62f, FrontLipY - 0.14f, -0.14f),
@@ -632,7 +828,7 @@ namespace BlockFall.Environment
                 st.localRotation = Quaternion.Euler(0f, 0f, 38f);
             }
             Box(floorLayer, "FloorLipTop", new Vector3(0f, FrontLipY + 0.015f, -0.12f),
-                new Vector3(17.8f, 0.045f, 0.05f),
+                new Vector3(23.5f, 0.045f, 0.05f),
                 BlockFallMaterials.Shade(FloorFront, 1.8f));
         }
 
@@ -707,15 +903,15 @@ namespace BlockFall.Environment
             Material dustMat = BlockFallMaterials.MakeTransparent(
                 new Color(0.85f, 0.90f, 0.97f, 0.08f));
             System.Random rng = new System.Random(99);
-            int n = 22;
+            int n = 30;
             dust = new Transform[n];
             dustBase = new Vector3[n];
             dustPhase = new float[n];
             for (int i = 0; i < n; i++)
             {
                 Vector3 pos = new Vector3(
-                    -6.5f + (float)rng.NextDouble() * 13f,
-                    1.6f + (float)rng.NextDouble() * 6.4f,
+                    -8.8f + (float)rng.NextDouble() * 17.6f,
+                    1.6f + (float)rng.NextDouble() * 7.8f,
                     -1.2f + (float)rng.NextDouble() * 0.8f);
                 float sz = 0.025f + (float)rng.NextDouble() * 0.035f;
                 dust[i] = Sphere(midLayer, "DustMote", pos,
@@ -728,24 +924,36 @@ namespace BlockFall.Environment
         void BuildForeground()
         {
             // Near-camera silhouettes cropped by the screen edges: rack
-            // uprights + a hanging hook/chain. They parallax most, which
-            // is what sells the depth. Kept outside x +/-7.5 at rest so
-            // they never cover the delivery zones.
+            // uprights, hanging hook/chain, stacked crates + a barrel in
+            // the bottom corners. They parallax most, which is what sells
+            // the depth. Innermost point (barrel, x +/-9.35) stays clear
+            // of the player clamp (+/-7.825) even at max parallax shift.
             foreach (float s in new[] { -1f, 1f })
             {
-                Box(foreLayer, "ForeUpright", new Vector3(s * 8.55f, 4.6f, 0f),
-                    new Vector3(0.85f, 9.6f, 0.4f), Silhouette);
-                Box(foreLayer, "ForeUprightEdge", new Vector3(s * 8.10f, 4.6f, -0.1f),
-                    new Vector3(0.07f, 9.6f, 0.1f), new Color(0.10f, 0.13f, 0.19f));
-                foreach (float by in new[] { 2.4f, 5.0f, 7.6f })
-                    Box(foreLayer, "ForeBeamStub", new Vector3(s * 8.35f, by, 0f),
-                        new Vector3(1.25f, 0.30f, 0.35f), Silhouette);
+                Box(foreLayer, "ForeUpright", new Vector3(s * 10.3f, 5.3f, 0f),
+                    new Vector3(0.95f, 12.4f, 0.4f), Silhouette);
+                Box(foreLayer, "ForeUprightEdge", new Vector3(s * 9.82f, 5.3f, -0.1f),
+                    new Vector3(0.07f, 12.4f, 0.1f), new Color(0.10f, 0.13f, 0.19f));
+                foreach (float by in new[] { 2.2f, 5.2f, 8.2f })
+                    Box(foreLayer, "ForeBeamStub", new Vector3(s * 10.05f, by, 0f),
+                        new Vector3(1.5f, 0.32f, 0.35f), Silhouette);
+                // Bottom-corner crate stack + barrel, cropped by the frame.
+                Box(foreLayer, "ForeCrate", new Vector3(s * 10.05f, 0.05f, 0f),
+                    new Vector3(1.7f, 1.05f, 0.5f), Silhouette);
+                Box(foreLayer, "ForeCrateTop", new Vector3(s * 10.2f, 0.98f, 0f),
+                    new Vector3(1.35f, 0.85f, 0.5f), Silhouette);
+                Box(foreLayer, "ForeCrateEdge", new Vector3(s * 9.22f, 0.05f, -0.12f),
+                    new Vector3(0.06f, 1.05f, 0.1f), new Color(0.10f, 0.13f, 0.19f));
+                Cylinder(foreLayer, "ForeBarrel", new Vector3(s * 9.35f, 0.0f, 0.1f),
+                    new Vector3(0.78f, 0.55f, 0.78f), Silhouette);
+                Cylinder(foreLayer, "ForeBarrelRim", new Vector3(s * 9.35f, 0.42f, 0.1f),
+                    new Vector3(0.82f, 0.05f, 0.82f), new Color(0.09f, 0.12f, 0.18f));
                 // Hanging chain + hook near the top corner.
                 for (int i = 0; i < 6; i++)
                     Sphere(foreLayer, "ChainLink",
-                        new Vector3(s * 7.75f, 9.45f - i * 0.17f, 0f),
+                        new Vector3(s * 9.5f, 11.05f - i * 0.17f, 0f),
                         new Vector3(0.09f, 0.13f, 0.05f), Silhouette);
-                Transform hook = Box(foreLayer, "Hook", new Vector3(s * 7.75f, 8.32f, 0f),
+                Transform hook = Box(foreLayer, "Hook", new Vector3(s * 9.5f, 9.92f, 0f),
                     new Vector3(0.09f, 0.34f, 0.07f), Silhouette);
                 hook.localRotation = Quaternion.Euler(0f, 0f, s * 28f);
             }

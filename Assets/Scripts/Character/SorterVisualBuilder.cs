@@ -13,10 +13,18 @@ namespace BlockFall.Character
     ///
     /// Attach this to the Player GameObject (next to PlayerController).
     /// It only ADDS a child visual ("SorterVisual"); it does not touch physics.
-    /// The visual is scaled 1.35x over the 2-unit capsule (visual only:
+    /// The visual is scaled 1.18x over the 2-unit capsule (visual only:
     /// collider, jump and headbutt reach are unchanged) and lifted so the
-    /// feet stay planted at capsule y = -1. Hat top lands at y ~= +1.9.
+    /// feet stay planted at capsule y = -1. Hat top lands at y ~= +1.53.
+    /// Spacious-framing pass: 1.35 -> 1.18 so the Sorter reads smaller
+    /// against the wider 20.8 x 11.7 stage (~22% of screen height,
+    /// was ~30%); collider/jump/headbutt reach are untouched.
     /// Face looks toward -Z (toward the orthographic camera).
+    /// Depth pass: same fake light rig as the boxes (BlockFallMaterials
+    /// key top-left warm / rim right cool) — key highlights on the hat
+    /// dome, shoulder and boot toes, cool rim strips down the right
+    /// silhouette (hat, cheek, arm, leg), AO under the brim/chin/belt,
+    /// and a two-layer contact shadow offset down-right.
     /// Also owns a ground blob shadow (raycast down, shrinks/fades with
     /// height) kept OUTSIDE VisualRoot so squash/flips/flashes skip it.
     /// SorterAnimator drives the part references exposed here.
@@ -26,8 +34,8 @@ namespace BlockFall.Character
         [Tooltip("If true, hides MeshRenderers that were already on this object (e.g. the placeholder capsule). Default off so nothing changes until you ask.")]
         public bool hideExistingRenderers = false;
 
-        [Tooltip("Overall visual scale. 1 = fills the 2-unit capsule; 1.35 = readable hero size, feet stay planted.")]
-        public float visualScale = 1.35f;
+        [Tooltip("Overall visual scale. 1 = fills the 2-unit capsule; 1.18 = smaller against the spacious stage, feet stay planted.")]
+        public float visualScale = 1.18f;
 
         // Part references (filled in Awake, used by SorterAnimator).
         public Transform VisualRoot { get; private set; }
@@ -59,7 +67,9 @@ namespace BlockFall.Character
 
         Material matSkin, matHat, matShirt, matVest, matSilver, matPants, matBoot, matGlove, matDark, matWhite, matOutline;
         Transform shadowBlob;
+        Transform shadowSoft;
         Material shadowMat;
+        Material shadowSoftMat;
 
         void Awake()
         {
@@ -138,20 +148,32 @@ namespace BlockFall.Character
             // Contact blob on the ground/stack below. Child of the Player
             // (not VisualRoot): no squash, flip or flash. Unique material
             // because alpha animates with height.
+            // Two layers, offset down-right away from the key light:
+            // soft wide halo under a tight dark core.
+            shadowSoftMat = BlockFallMaterials.MakeTransparentUnique(
+                new Color(0.02f, 0.03f, 0.05f, 0.15f));
+            shadowSoft = MakeShadowBlob("SorterShadowSoft", shadowSoftMat,
+                new Vector3(0.10f, -0.99f, 0.20f), new Vector3(1.55f, 0.13f, 0.34f));
             shadowMat = BlockFallMaterials.MakeTransparentUnique(
-                new Color(0.02f, 0.03f, 0.05f, 0.32f));
+                new Color(0.02f, 0.03f, 0.05f, 0.34f));
+            shadowBlob = MakeShadowBlob("SorterShadow", shadowMat,
+                new Vector3(0.06f, -0.98f, 0.18f), new Vector3(1.02f, 0.12f, 0.30f));
+        }
+
+        Transform MakeShadowBlob(string name, Material mat, Vector3 pos, Vector3 scale)
+        {
             GameObject go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            go.name = "SorterShadow";
+            go.name = name;
             go.transform.SetParent(transform, false);
-            go.transform.localPosition = new Vector3(0f, -0.98f, 0.18f);
-            go.transform.localScale = new Vector3(1.02f, 0.12f, 0.30f);
+            go.transform.localPosition = pos;
+            go.transform.localScale = scale;
             Collider col = go.GetComponent<Collider>();
             if (col != null) { col.enabled = false; Destroy(col); }
             Renderer r = go.GetComponent<Renderer>();
-            r.sharedMaterial = shadowMat;
+            r.sharedMaterial = mat;
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             r.receiveShadows = false;
-            shadowBlob = go.transform;
+            return go.transform;
         }
 
         void LateUpdate()
@@ -166,6 +188,7 @@ namespace BlockFall.Character
             bool found = Physics.Raycast(origin, Vector3.down, out hit, 7f,
                 Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
             shadowBlob.gameObject.SetActive(found);
+            if (shadowSoft != null) shadowSoft.gameObject.SetActive(found);
             if (!found) return;
             float height = Mathf.Max(0f, transform.position.y - 1f - hit.point.y);
             float f = Mathf.Clamp01(height / 3.2f);
@@ -173,10 +196,23 @@ namespace BlockFall.Character
                 hit.point.y + 0.04f, transform.position.z + 0.18f);
             float w = Mathf.Lerp(1.05f, 0.55f, f);
             shadowBlob.localScale = new Vector3(w, 0.12f * (1f - f * 0.4f), 0.30f);
+            shadowBlob.position += Vector3.right * 0.06f; // away from key
             Color c = shadowMat.color;
-            c.a = Mathf.Lerp(0.34f, 0.12f, f);
+            c.a = Mathf.Lerp(0.36f, 0.13f, f);
             shadowMat.color = c;
             if (shadowMat.HasProperty("_BaseColor")) shadowMat.SetColor("_BaseColor", c);
+            if (shadowSoft != null)
+            {
+                shadowSoft.position = new Vector3(transform.position.x + 0.11f,
+                    hit.point.y + 0.03f, transform.position.z + 0.20f);
+                shadowSoft.localScale = new Vector3(w * 1.55f,
+                    0.13f * (1f - f * 0.4f), 0.34f);
+                Color sc = shadowSoftMat.color;
+                sc.a = Mathf.Lerp(0.16f, 0.06f, f);
+                shadowSoftMat.color = sc;
+                if (shadowSoftMat.HasProperty("_BaseColor"))
+                    shadowSoftMat.SetColor("_BaseColor", sc);
+            }
         }
 
         void BuildLegs()
@@ -205,6 +241,14 @@ namespace BlockFall.Character
             Part(PrimitiveType.Cube, "BootToe", hip,
                  new Vector3(0f, -0.565f, -0.24f), new Vector3(0.33f, 0.13f, 0.08f),
                  BlockFallMaterials.Make(BlockFallMaterials.Shade(BootBrown, 1.45f)));
+            // Cool rim down the right edge of the leg + warm key tick on
+            // the boot top (same rig as the boxes).
+            Part(PrimitiveType.Cube, "PantRim", hip,
+                 new Vector3(0.155f, -0.28f, -0.10f), new Vector3(0.045f, 0.44f, 0.05f),
+                 BlockFallMaterials.Make(BlockFallMaterials.RimTint(PantsNavy, 1.9f)));
+            Part(PrimitiveType.Cube, "BootKey", hip,
+                 new Vector3(-0.08f, -0.465f, -0.16f), new Vector3(0.16f, 0.035f, 0.20f),
+                 BlockFallMaterials.Make(BlockFallMaterials.KeyTint(BootBrown, 1.5f)));
             // Boot sole stripe.
             Part(PrimitiveType.Cube, "BootSole", hip,
                  new Vector3(0f, -0.62f, -0.03f), new Vector3(0.35f, 0.05f, 0.48f), matDark);
@@ -246,6 +290,17 @@ namespace BlockFall.Character
             Part(PrimitiveType.Cube, "Pocket", Body,
                  new Vector3(-0.21f, 0.90f, -0.27f), new Vector3(0.16f, 0.13f, 0.03f),
                  BlockFallMaterials.Make(BlockFallMaterials.Shade(VestOrange, 0.78f)));
+            // Key highlight on the left shoulder, cool rim down the
+            // right silhouette, AO strip under the belt line.
+            Part(PrimitiveType.Sphere, "ShoulderKey", Body,
+                 new Vector3(-0.30f, 1.20f, -0.14f), new Vector3(0.30f, 0.13f, 0.20f),
+                 BlockFallMaterials.Make(BlockFallMaterials.KeyTint(ShirtTeal, 1.55f)));
+            Part(PrimitiveType.Cube, "TorsoRim", Body,
+                 new Vector3(0.375f, 0.94f, -0.12f), new Vector3(0.045f, 0.58f, 0.10f),
+                 BlockFallMaterials.Make(BlockFallMaterials.RimTint(VestOrange, 1.25f)));
+            Part(PrimitiveType.Cube, "BeltAO", Body,
+                 new Vector3(0f, 0.545f, -0.20f), new Vector3(0.70f, 0.05f, 0.06f),
+                 BlockFallMaterials.Make(BlockFallMaterials.Shade(PantsNavy, 0.55f)));
             // Belt + buckle.
             Part(PrimitiveType.Cube, "Belt", Body,
                  new Vector3(0f, 0.62f, 0f), new Vector3(0.76f, 0.11f, 0.50f), matDark);
@@ -276,6 +331,12 @@ namespace BlockFall.Character
             // Work glove (chunky sphere) + thumb nub.
             Part(PrimitiveType.Sphere, "Glove", shoulder,
                  new Vector3(0f, -0.64f, 0f), new Vector3(0.31f, 0.33f, 0.31f), matGlove);
+            Part(PrimitiveType.Cube, "ArmRim", shoulder,
+                 new Vector3(0.135f, -0.34f, -0.08f), new Vector3(0.04f, 0.52f, 0.05f),
+                 BlockFallMaterials.Make(BlockFallMaterials.RimTint(ShirtTeal, 1.8f)));
+            Part(PrimitiveType.Sphere, "GloveKey", shoulder,
+                 new Vector3(-0.08f, -0.55f, -0.12f), new Vector3(0.15f, 0.13f, 0.10f),
+                 BlockFallMaterials.Make(BlockFallMaterials.KeyTint(Glove, 1.45f)));
             Part(PrimitiveType.Sphere, "GloveThumb", shoulder,
                  new Vector3(0.13f, -0.60f, -0.08f), new Vector3(0.13f, 0.16f, 0.13f), matGlove);
         }
@@ -291,6 +352,17 @@ namespace BlockFall.Character
             Part(PrimitiveType.Sphere, "CheekShade", HeadGroup,
                  new Vector3(0.20f, 0.16f, -0.20f), new Vector3(0.30f, 0.36f, 0.22f),
                  BlockFallMaterials.Make(BlockFallMaterials.Shade(Skin, 0.82f)));
+            // Forehead key wash, cool rim on the right cheek, AO band
+            // where the brim shadows the face.
+            Part(PrimitiveType.Sphere, "ForeheadKey", HeadGroup,
+                 new Vector3(-0.13f, 0.42f, -0.22f), new Vector3(0.34f, 0.20f, 0.16f),
+                 BlockFallMaterials.Make(BlockFallMaterials.KeyTint(Skin, 1.18f), 0.15f));
+            Part(PrimitiveType.Sphere, "CheekRim", HeadGroup,
+                 new Vector3(0.295f, 0.24f, -0.14f), new Vector3(0.07f, 0.34f, 0.16f),
+                 BlockFallMaterials.Make(BlockFallMaterials.RimTint(Skin, 1.12f), 0.15f));
+            Part(PrimitiveType.Cube, "BrimAO", HeadGroup,
+                 new Vector3(0f, 0.405f, -0.24f), new Vector3(0.56f, 0.055f, 0.08f),
+                 BlockFallMaterials.Make(BlockFallMaterials.Shade(Skin, 0.62f), 0.15f));
             // Jaw/chin block for a determined, square jaw.
             Part(PrimitiveType.Cube, "Jaw", HeadGroup,
                  new Vector3(0f, 0.05f, -0.10f), new Vector3(0.44f, 0.22f, 0.38f), matSkin);
@@ -353,6 +425,15 @@ namespace BlockFall.Character
                  new Vector3(0.22f, 0.08f, -0.14f), new Vector3(0.44f, 0.44f, 0.5f),
                  BlockFallMaterials.Make(BlockFallMaterials.Shade(HatYellow, 0.78f)));
 
+            // Key crescent top-left of the dome + cool rim crescent on
+            // the right edge: the hat is the headbutt read, it gets the
+            // strongest lighting on the character.
+            Part(PrimitiveType.Sphere, "HatKey", Hat,
+                 new Vector3(-0.20f, 0.26f, -0.20f), new Vector3(0.42f, 0.26f, 0.30f),
+                 BlockFallMaterials.Make(BlockFallMaterials.KeyTint(HatYellow, 1.22f), 0.55f));
+            Part(PrimitiveType.Sphere, "HatRim", Hat,
+                 new Vector3(0.385f, 0.10f, -0.10f), new Vector3(0.08f, 0.42f, 0.34f),
+                 BlockFallMaterials.Make(BlockFallMaterials.RimTint(HatYellow, 1.10f), 0.55f));
             // Wide brim (flattened cylinder) + dark underside line.
             Part(PrimitiveType.Cylinder, "HatBrim", Hat,
                  new Vector3(0f, -0.02f, 0f), new Vector3(1.0f, 0.045f, 0.94f), matHat);

@@ -10,12 +10,18 @@ namespace BlockFall.Boxes
     ///   GameObject visual = BoxVisualBuilder.Build(BoxType.Fire, blockTransform);
     /// The visual is a child named "BoxVisual_*" so BoxFallAnimator can wobble/squash
     /// it without touching the block's physics/position. Front face looks toward
-    /// -Z (the camera). Default size 1.14 matches the 1.2 grid cell.
+    /// -Z (the camera). Default size 0.88 in the 0.95 grid cell, so a box
+    /// is ~0.30x the Sorter's ~2.9-unit visual height (depth pass: boxes
+    /// shrank, columns went 8 -> 11, drop zone 9.6 -> 10.45 wide).
     ///
-    /// Every type shares a readable shell (see Shell): dark outline backing,
-    /// body, lighter top band, darker bottom band, shaded right edge and a
-    /// corner highlight — fake bevel lighting from the top-left, so boxes
-    /// read as solid objects in the ortho view instead of flat squares.
+    /// Every type shares a readable shell (see Shell): extruded top and
+    /// side faces (fake-isometric quads offset up-right, the depth
+    /// direction), dark outline backing, gradient-shaded front with an
+    /// inset panel, warm key band on top, cool rim strip on the right
+    /// edge, bevelled corners and a two-layer contact shadow offset
+    /// down-right — one consistent top-left key light (see
+    /// BlockFallMaterials), so boxes read as solid 3D objects in the
+    /// ortho view instead of flat squares.
     /// On top of the shell each type gets a BIG symbol on a contrasting
     /// plate/disc (check, chevrons, flame, snowflake, trefoil, magnet,
     /// riveted bands) plus a tight contact shadow under the box.
@@ -25,7 +31,7 @@ namespace BlockFall.Boxes
     /// </summary>
     public static class BoxVisualBuilder
     {
-        public const float DefaultSize = 1.14f; // columnWidth 1.2 minus small gap
+        public const float DefaultSize = 0.88f; // columnWidth 0.95 minus small gap
 
         public static GameObject Build(BoxType type, Transform parent, float size = DefaultSize)
         {
@@ -60,34 +66,142 @@ namespace BlockFall.Boxes
             if (bodyMat == null) bodyMat = BlockFallMaterials.Make(bodyColor, 0.3f);
             Material outline = BlockFallMaterials.Make(
                 BlockFallMaterials.Shade(bodyColor, 0.28f), 0.2f);
-            Material top = BlockFallMaterials.Make(
-                BlockFallMaterials.Shade(bodyColor, 1.38f), 0.3f);
+            Material topFace = BlockFallMaterials.MakeFace(
+                BlockFallMaterials.KeyTint(bodyColor, 1.34f), 0.3f);
+            Material sideFace = BlockFallMaterials.MakeFace(
+                BlockFallMaterials.RimTint(bodyColor, 0.58f), 0.3f);
             Material bottom = BlockFallMaterials.Make(
                 BlockFallMaterials.Shade(bodyColor, 0.50f), 0.3f);
-            Material side = BlockFallMaterials.Make(
-                BlockFallMaterials.Shade(bodyColor, 0.66f), 0.3f);
+            Material rim = BlockFallMaterials.Make(
+                BlockFallMaterials.RimTint(bodyColor, 1.22f), 0.35f);
+            Material keyEdge = BlockFallMaterials.Make(
+                BlockFallMaterials.KeyTint(bodyColor, 1.42f), 0.35f);
 
-            // Tight contact shadow first (small/flat/faint — a wide soft
-            // blob reads as blur under a falling box).
-            Sphere(root, "BlobShadow", new Vector3(0f, -s * 0.52f, front + s * 0.10f),
-                   new Vector3(s * 0.82f, s * 0.10f, 0.04f),
-                   BlockFallMaterials.MakeTransparent(new Color(0.02f, 0.03f, 0.05f, 0.20f)));
-            // Dark outline backing, clearly larger than the body.
-            Cube(root, "Outline", new Vector3(0f, 0f, s * 0.06f),
-                 new Vector3(s * 1.075f, s * 1.075f, s * 0.9f), outline);
-            Cube(root, "Body", Vector3.zero, new Vector3(s, s, s), bodyMat);
-            // Bevel: light top band, dark bottom band, shaded right edge,
-            // bright top-left corner tick.
+            // Two-layer contact shadow, offset down-right away from the
+            // top-left key: tight dark core + wider soft halo. Still
+            // small/flat — a big soft blob reads as blur under a fall.
+            Sphere(root, "BlobShadowSoft", new Vector3(s * 0.07f, -s * 0.545f, front + s * 0.12f),
+                   new Vector3(s * 1.02f, s * 0.13f, 0.04f),
+                   BlockFallMaterials.MakeTransparent(new Color(0.02f, 0.03f, 0.05f, 0.13f)));
+            Sphere(root, "BlobShadow", new Vector3(s * 0.05f, -s * 0.53f, front + s * 0.10f),
+                   new Vector3(s * 0.80f, s * 0.10f, 0.04f),
+                   BlockFallMaterials.MakeTransparent(new Color(0.02f, 0.03f, 0.05f, 0.27f)));
+            // Extruded depth: top + side face quads stepping up-right
+            // (0.13s) behind the front face. In a stack/row the neighbour
+            // in front occludes them, which is exactly how real boxes in
+            // a row hide each other's sides.
+            Face(root, "TopFace", TopFaceMesh, s, topFace);
+            Face(root, "SideFace", SideFaceMesh, s, sideFace);
+            // Dark outline backing, offset with the extrusion so the
+            // silhouette bevels instead of framing flat.
+            Cube(root, "Outline", new Vector3(s * 0.035f, s * 0.035f, s * 0.07f),
+                 new Vector3(s * 1.06f, s * 1.06f, s * 0.9f), outline);
+            Cube(root, "Body", new Vector3(0f, 0f, -s * 0.03f),
+                 new Vector3(s, s, s * 0.94f), bodyMat);
+            // Inset front panel: one step lighter, so the symbol plate
+            // sits in a recessed field instead of on a flat square.
+            Cube(root, "FrontPanel", new Vector3(0f, 0f, front + 0.006f),
+                 new Vector3(s * 0.84f, s * 0.84f, 0.015f),
+                 BlockFallMaterials.Make(BlockFallMaterials.Shade(bodyColor, 1.07f), 0.3f));
+            // Painted vertical gradient over the front: warm key wash on
+            // the top third, AO shade on the bottom third. Transparent
+            // strips behind the opaque symbol plate (depth-tested out
+            // where the plate is), so the symbol stays crisp.
+            Cube(root, "KeyWash", new Vector3(0f, s * 0.30f, front + 0.002f),
+                 new Vector3(s * 0.96f, s * 0.38f, 0.01f),
+                 BlockFallMaterials.MakeTransparent(new Color(0.94f, 0.85f, 0.62f, 0.09f)));
+            Cube(root, "FrontAO", new Vector3(0f, -s * 0.31f, front + 0.002f),
+                 new Vector3(s * 0.96f, s * 0.36f, 0.01f),
+                 BlockFallMaterials.MakeTransparent(new Color(0.02f, 0.03f, 0.06f, 0.16f)));
+            // Bevel bands: warm key band on top, dark AO band at the
+            // bottom, cool rim strip down the right edge, key strip on
+            // the left edge.
             Cube(root, "TopBand", new Vector3(0f, s * 0.44f, front),
-                 new Vector3(s, s * 0.12f, 0.02f), top);
+                 new Vector3(s, s * 0.12f, 0.02f), keyEdge);
             Cube(root, "BottomBand", new Vector3(0f, -s * 0.44f, front),
                  new Vector3(s, s * 0.12f, 0.02f), bottom);
-            Cube(root, "SideShade", new Vector3(s * 0.44f, 0f, front),
-                 new Vector3(s * 0.12f, s, 0.02f), side);
-            Cube(root, "CornerTick", new Vector3(-s * 0.44f, s * 0.44f, front - 0.006f),
-                 new Vector3(s * 0.13f, s * 0.13f, 0.02f),
-                 BlockFallMaterials.Make(BlockFallMaterials.Shade(bodyColor, 1.45f), 0.3f));
+            Cube(root, "RimStrip", new Vector3(s * 0.465f, 0f, front),
+                 new Vector3(s * 0.07f, s, 0.02f), rim);
+            Cube(root, "KeyStrip", new Vector3(-s * 0.465f, 0f, front),
+                 new Vector3(s * 0.07f, s, 0.02f),
+                 BlockFallMaterials.Make(BlockFallMaterials.KeyTint(bodyColor, 1.18f), 0.3f));
+            // Bevelled corners: 45-degree chamfer ticks, brightest at the
+            // key corner (top-left), darkest opposite (bottom-right).
+            CornerBevel(root, s, front, -1f, 1f, keyEdge);
+            CornerBevel(root, s, front, 1f, 1f, rim);
+            CornerBevel(root, s, front, -1f, -1f,
+                        BlockFallMaterials.Make(BlockFallMaterials.Shade(bodyColor, 0.72f), 0.3f));
+            CornerBevel(root, s, front, 1f, -1f, bottom);
             EdgeFrame(root, s, front - 0.004f, outline);
+        }
+
+        static void CornerBevel(Transform root, float s, float front,
+                                float sx, float sy, Material mat)
+        {
+            Transform tick = Cube(root, "CornerBevel",
+                new Vector3(sx * s * 0.455f, sy * s * 0.455f, front - 0.005f),
+                new Vector3(s * 0.17f, s * 0.055f, 0.02f), mat);
+            tick.localRotation = Quaternion.Euler(0f, 0f, sx * sy * 45f);
+        }
+
+        // Unit top/side face quads (scaled by box size at build). Cached
+        // statically and shared by every box: runtime meshes are not
+        // freed with their GameObject, so per-box meshes would leak.
+        static Mesh topFaceMesh, sideFaceMesh;
+        static Mesh TopFaceMesh
+        {
+            get
+            {
+                if (topFaceMesh == null)
+                    topFaceMesh = QuadMesh(new[]
+                    {
+                        new Vector3(-0.50f, 0.50f, 0.02f),
+                        new Vector3( 0.50f, 0.50f, 0.02f),
+                        new Vector3( 0.63f, 0.63f, 0.10f),
+                        new Vector3(-0.37f, 0.63f, 0.10f),
+                    });
+                return topFaceMesh;
+            }
+        }
+        static Mesh SideFaceMesh
+        {
+            get
+            {
+                if (sideFaceMesh == null)
+                    sideFaceMesh = QuadMesh(new[]
+                    {
+                        new Vector3(0.50f, -0.50f, 0.02f),
+                        new Vector3(0.50f,  0.50f, 0.02f),
+                        new Vector3(0.63f,  0.63f, 0.10f),
+                        new Vector3(0.63f, -0.37f, 0.10f),
+                    });
+                return sideFaceMesh;
+            }
+        }
+
+        static Mesh QuadMesh(Vector3[] verts)
+        {
+            Mesh mesh = new Mesh();
+            mesh.name = "BF_BoxFaceQuad";
+            mesh.vertices = verts;
+            mesh.uv = new[] { Vector2.zero, Vector2.up, Vector2.one, Vector2.right };
+            mesh.triangles = new[] { 0, 1, 2, 0, 2, 3 };
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        static void Face(Transform root, string name, Mesh mesh, float s, Material mat)
+        {
+            GameObject go = new GameObject(name);
+            go.transform.SetParent(root, false);
+            go.transform.localScale = Vector3.one * s;
+            MeshFilter filter = go.AddComponent<MeshFilter>();
+            filter.sharedMesh = mesh;
+            MeshRenderer r = go.AddComponent<MeshRenderer>();
+            r.sharedMaterial = mat;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            r.receiveShadows = false;
         }
 
         /// <summary>Contrasting rounded plate behind the symbol.</summary>

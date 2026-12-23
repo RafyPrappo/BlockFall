@@ -67,10 +67,11 @@ Shift / pad X+B, Catch = E / RB, Dash = L / LB in the movement stream):
    and restores `Time.timeScale` itself.
 5. **Playfield width**: add `playfieldColumns` to `SectorDefinition`
    and call `PlayfieldWidthConfig.SetWidth(columns)` before loading
-   the game scene (`SetWidth(8)` for base sectors; base stays
-   8 x 1.2 = 9.6). `GridManager.Awake` and the player clamp already
-   read it, and camera framing re-applies on scene load. Wider than 8
-   also needs delivery zones/companions (base x +/-6.3 / +/-6.55)
+   the game scene (`SetWidth(11)` for base sectors; base stays
+   11 x 0.95 = 10.45). `GridManager.Awake` and the player clamp
+   already read it, and camera framing re-applies on scene load.
+   Wider than 11 also needs delivery zones/companions (base
+   x +/-6.6 / +/-6.85)
    moved outward.
 6. **Gear pickup attraction** (if sectors add pickups): read
    `bf_gear_magnet_bonus` / `EquipmentState.GearMagnetBonus`.

@@ -7,15 +7,18 @@ namespace BlockFall.Companions
     /// <summary>Which delivery zone / companion a thing belongs to.</summary>
     public enum CompanionSide
     {
-        Left,   // Rusty, x = -6.3, useful boxes -> Score
-        Right,  // Bolts, x = +6.3, hazard boxes -> Gears
+        Left,   // Rusty, x = -6.6, useful boxes -> Score
+        Right,  // Bolts, x = +6.6, hazard boxes -> Gears
     }
 
     /// <summary>
     /// Static event hub so gameplay systems never hard-reference each other.
     /// PlayerInteractor raises OnDelivered; companions subscribe and react.
-    /// BlockSpawner raises OnBoxSpawnWarning / OnBoxReleased; the drone
-    /// subscribes and flies the telegraph. Companions raise hurt/offline/
+    /// BlockSpawner raises OnBoxSpawnWarning / OnBoxReleased when a
+    /// delivery drone departs gripping the next box / drops it over
+    /// its column (the fleet itself is called directly by the
+    /// spawner; sector telegraphs subscribe here). Companions raise
+    /// hurt/offline/
     /// rebooted for HUD/audio to consume later.
     ///
     /// The hub also carries the online registry: companions report their
@@ -40,11 +43,12 @@ namespace BlockFall.Companions
         public static event Action<CompanionSide> OnCompanionRebooted;
 
         /// <summary>The spawner picked the next box: column, world X, type,
-        /// seconds until release. The drone flies there carrying the box.</summary>
+        /// seconds until release. A delivery drone flies in from far
+        /// off-screen gripping the box bound for that column.</summary>
         public static event Action<int, float, BoxType, float> OnBoxSpawnWarning;
 
         /// <summary>The spawner released the box: column, world X, type.
-        /// The drone drops its carried visual and returns to patrol.</summary>
+        /// The drone opened its grip over the column and flies away.</summary>
         public static event Action<int, float, BoxType> OnBoxReleased;
 
         // ---- raisers (call these, never invoke the events directly) ----

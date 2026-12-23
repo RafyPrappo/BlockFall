@@ -47,15 +47,16 @@ namespace BlockFall.Tests
             GameConfig config = ScriptableObject.CreateInstance<GameConfig>();
             try
             {
-                Assert.AreEqual(8, config.columns);
-                Assert.AreEqual(1.2f, config.columnWidth, 0.001f);
-                Assert.AreEqual(9.6f, config.columns * config.columnWidth, 0.001f,
-                    "drop zone must stay 8 x 1.2 = 9.6");
+                Assert.AreEqual(11, config.columns);
+                Assert.AreEqual(0.95f, config.columnWidth, 0.001f);
+                Assert.AreEqual(0.95f, config.blockHeight, 0.001f);
+                Assert.AreEqual(10.45f, config.columns * config.columnWidth, 0.001f,
+                    "drop zone must stay 11 x 0.95 = 10.45");
                 Assert.AreEqual(7, config.maxRows);
                 Assert.AreEqual(8.2f, config.spawnY, 0.001f);
                 Assert.AreEqual(2.0f, config.startSpawnInterval, 0.001f);
                 Assert.AreEqual(0.85f, config.minSpawnInterval, 0.001f);
-                Assert.AreEqual(100, config.scorePerStage);
+                Assert.AreEqual(350, config.scorePerStage);
             }
             finally
             {

@@ -35,7 +35,9 @@ namespace BlockFall.Gameplay
         public float hazardWeightEnd = 0.38f;
 
         [Header("Stage")]
-        public int scorePerStage = 100;
+        // 350 (was 100): stage-ups — and the run-upgrade choice each
+        // one grants — come ~3.5x slower, so a stage is earned.
+        public int scorePerStage = 350;
 
         public int Score { get; private set; }
         public int Gears { get; private set; }

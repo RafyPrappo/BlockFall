@@ -23,7 +23,7 @@ namespace BlockFall.Sectors
     /// because GridManager sizes its arrays from PlayfieldWidthConfig
     /// in Awake: sector runs use SectorDefinition.playfieldColumns
     /// (8 for every shipped sector), Endless/Daily reset to the
-    /// 8-column / 9.6-unit base.
+    /// 11-column / 10.45-unit base.
     /// </summary>
     public static class SectorSession
     {

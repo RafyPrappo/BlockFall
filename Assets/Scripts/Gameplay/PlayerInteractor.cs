@@ -15,8 +15,10 @@ namespace BlockFall.Gameplay
     /// Block.cs decides headbutt vs catch vs damage on contact and calls
     /// TryCatch here. A landed box can also be lifted: press Catch
     /// (E/K, right shoulder/trigger) while grounded near a landed
-    /// stack-top (adjacent column, same column, or the top stood on)
-    /// and it becomes the carried box, delivered/thrown as usual.
+    /// stack-top (adjacent column, same column, or the top stood on),
+    /// or hanging from a stack climb near its top (PlayerController),
+    /// and the topmost landed block becomes the carried box,
+    /// delivered/thrown as usual.
     /// Only stack-tops lift, so a buried box must be uncovered first;
     /// Heavy Iron lifts too but stuns via its catch effect, unlike a
     /// falling Heavy Iron which cannot be caught at all.
@@ -26,7 +28,7 @@ namespace BlockFall.Gameplay
     /// Push: walk into a landed top block to shove it one column sideways.
     /// Carry-throw: while carrying, HOLD Throw (F / right stick press)
     /// or hold Catch (E/K/RB/RT) to aim — move input flips the aim side,
-    /// W/S (Up/Down, stick Y) raises/lowers the arc, a trajectory line
+    /// W/S (Up/Down, stick Y) raises/lowers the arc, a dotted trajectory arc
     /// previews it — and RELEASE to throw the carried box as a friendly
     /// projectile (ThrownBox). Landing it on a companion delivers it
     /// with the same rewards as walking it in (AwardDelivery).
@@ -36,14 +38,14 @@ namespace BlockFall.Gameplay
         [Header("Zones (auto-found by name if empty)")]
         public Transform leftZone;
         public Transform rightZone;
-        public float zoneHalfWidth = 1.15f;  // zones ~2.2 wide at x=+/-6.3   // deliver when this close to zone centre
+        public float zoneHalfWidth = 1.15f;  // zones ~2.2 wide at x=+/-6.6   // deliver when this close to zone centre
 
         [Header("Push")]
         public float pushCooldown = 0.35f;
 
         [Header("Landed pickup (Catch press)")]
-        [Tooltip("Horizontal reach from box centre: adjacent column centre is 1.2.")]
-        public float pickupRangeX = 1.5f;
+        [Tooltip("Horizontal reach from box centre: adjacent column centre is 0.95.")]
+        public float pickupRangeX = 1.3f;
         [Tooltip("Vertical reach from box centre: covers the top stood on (~1.57 below) and a top one row overhead.")]
         public float pickupRangeY = 1.75f;
 
@@ -85,7 +87,7 @@ namespace BlockFall.Gameplay
         bool aimViaCatch;        // aim started with Catch (vs Throw key)
         float aimAngle = 45f;
         float aimFacing = 1f;
-        LineRenderer trajectory;
+        TrajectoryPreview trajectory;
 
         void Awake()
         {
@@ -120,7 +122,7 @@ namespace BlockFall.Gameplay
         {
             if (IsCarrying) return false;
             carriedType = type;
-            carriedVisual = BoxVisualBuilder.Build(type, transform, 1.0f);
+            carriedVisual = BoxVisualBuilder.Build(type, transform, 0.80f);
             carriedVisual.name = "BF_CarriedBox";
             carriedVisual.transform.localPosition = new Vector3(0f, 1.75f, 0f);
             if (animator != null) animator.SetCarrying(true);
@@ -257,15 +259,22 @@ namespace BlockFall.Gameplay
         // ---------- landed pickup ----------
 
         /// <summary>
-        /// Catch press while grounded and hands-free lifts the nearest
-        /// landed stack-top in reach into carry (then deliver/throw as
-        /// existing). Grounded-only so a Catch press meant to snatch a
+        /// Catch press while grounded (or hanging from a stack climb)
+        /// and hands-free lifts the nearest landed stack-top in reach
+        /// into carry (then deliver/throw as existing). From a climb
+        /// hang it is always the climbed column's topmost landed
+        /// block, and only once he has climbed within reach of it —
+        /// midway up, the top is out of reach and Catch does nothing.
+        /// Otherwise grounded-only so a Catch press meant to snatch a
         /// falling box mid-hop never grabs the stack instead; stunned
         /// hands cannot lift. Facing breaks ties between two stacks.
         /// </summary>
         void CheckLandedPickup()
         {
-            if (IsCarrying || controller == null || !controller.IsGrounded
+            bool climbHang = controller != null && controller.IsClimbing
+                && !controller.IsMantling;
+            if (IsCarrying || controller == null
+                || (!controller.IsGrounded && !climbHang)
                 || (status != null && status.IsStunned))
                 return;
             Block candidate = FindLandedPickupCandidate();
@@ -302,6 +311,17 @@ namespace BlockFall.Gameplay
         {
             GridManager grid = GridManager.Instance;
             if (grid == null) return null;
+            // Climb hang: the climbed column's topmost landed block,
+            // if the climb has brought it within the usual reach.
+            if (controller != null && controller.IsClimbing
+                && !controller.IsMantling)
+            {
+                Block top = grid.GetTopLandedBlock(controller.ClimbColumn);
+                if (top == null) return null;
+                Vector3 delta = top.transform.position - transform.position;
+                return Mathf.Abs(delta.x) <= pickupRangeX
+                    && Mathf.Abs(delta.y) <= pickupRangeY ? top : null;
+            }
             Block best = null;
             float bestScore = float.MaxValue;
             for (int col = 0; col < grid.columns; col++)
@@ -375,7 +395,7 @@ namespace BlockFall.Gameplay
             aimFacing = controller != null ? controller.Facing : 1f;
             aimAngle = 45f;
             if (trajectory == null)
-                trajectory = ThrownBox.MakeTrajectoryLine(
+                trajectory = ThrownBox.MakeTrajectory(
                     "BF_ThrowTrajectory", new Color(1f, 0.85f, 0.3f, 0.9f));
             if (animator != null) animator.SetAiming(true);
         }
@@ -383,7 +403,7 @@ namespace BlockFall.Gameplay
         void StopAiming()
         {
             aiming = false;
-            if (trajectory != null) trajectory.enabled = false;
+            if (trajectory != null) trajectory.Hide();
             if (carriedVisual != null)
                 carriedVisual.transform.localPosition =
                     new Vector3(0f, 1.75f, 0f);
@@ -420,7 +440,7 @@ namespace BlockFall.Gameplay
         void OnDisable()
         {
             if (aiming) StopAiming();
-            if (trajectory != null) trajectory.enabled = false;
+            if (trajectory != null) trajectory.Hide();
         }
 
         // ---------- push ----------
@@ -429,6 +449,8 @@ namespace BlockFall.Gameplay
         {
             if (pushTimer > 0f || GridManager.Instance == null || controller == null) return;
             if (!controller.IsGrounded) return;
+            // Up + toward is a climb grip, not a shove.
+            if (controller.IsClimbing || controller.ClimbIntent) return;
             float input = controller.HorizontalInput;
             if (Mathf.Abs(input) < 0.5f) return;
             int dir = input > 0f ? 1 : -1;

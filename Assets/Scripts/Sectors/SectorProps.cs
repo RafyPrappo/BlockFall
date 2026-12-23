@@ -21,7 +21,7 @@ namespace BlockFall.Sectors
     /// U-magnets for the Magnetic Bay, emergency lights, darkness
     /// overlay and sweeping spotlight cones for Blackout Depot.
     ///
-    /// Drop zone stays 8 x 1.2 = 9.6 in every sector; props dress the
+    /// Drop zone stays 11 x 0.95 = 10.45 in every sector; props dress
     /// edges and ceiling, never the columns. All colliders removed.
     /// </summary>
     public class SectorProps : MonoBehaviour
@@ -200,21 +200,21 @@ namespace BlockFall.Sectors
                 new Color(0.75f, 0.92f, 1f), new Color(0.5f, 0.8f, 1f), 0.7f);
             Material frost = BlockFallMaterials.MakeTransparent(
                 new Color(0.70f, 0.90f, 1f, 0.30f));
-            // Frost sheet over the whole 9.6-wide drop zone floor.
+            // Frost sheet over the whole 10.45-wide drop zone floor.
             Prim(PrimitiveType.Cube, root, "FrostFloor",
-                new Vector3(0f, 0.19f, -0.15f), new Vector3(9.6f, 0.06f, 1.7f),
+                new Vector3(0f, 0.19f, -0.15f), new Vector3(10.45f, 0.06f, 1.7f),
                 frost);
             Prim(PrimitiveType.Cube, root, "FrostFloorWide",
-                new Vector3(0f, 0.18f, 0.9f), new Vector3(16f, 0.05f, 0.8f),
+                new Vector3(0f, 0.18f, 0.9f), new Vector3(20.8f, 0.05f, 0.8f),
                 frost);
             // Icicles along the ceiling rail (rotated thin diamonds).
             var rng = new System.Random(42);
             for (int i = 0; i < 16; i++)
             {
-                float x = -7.5f + i * 1.0f + (float)rng.NextDouble() * 0.4f;
+                float x = -8.5f + i * 1.13f + (float)rng.NextDouble() * 0.4f;
                 float len = 0.5f + (float)rng.NextDouble() * 0.9f;
                 Transform icicle = Prim(PrimitiveType.Cube, root, "Icicle",
-                    new Vector3(x, 9.5f - len * 0.5f, 1.1f),
+                    new Vector3(x, 10.3f - len * 0.5f, 1.1f), // hang from the raised soffit/skylight frame
                     new Vector3(0.16f, len, 0.16f), ice);
                 icicle.rotation = Quaternion.Euler(0f, 0f, 45f);
             }
@@ -392,7 +392,7 @@ namespace BlockFall.Sectors
                 BlockFallMaterials.MakeTransparent(
                     new Color(1f, 0.80f, 0.30f, 0.20f)));
             Prim(PrimitiveType.Cube, telegraph, "TelegraphPad",
-                new Vector3(0f, 0.24f, -0.45f), new Vector3(1.25f, 0.10f, 1.2f),
+                new Vector3(0f, 0.24f, -0.45f), new Vector3(1.0f, 0.10f, 1.0f),
                 BlockFallMaterials.MakeEmissive(
                     new Color(1f, 0.80f, 0.30f), new Color(1f, 0.65f, 0.15f),
                     1.8f));

@@ -113,7 +113,7 @@ namespace BlockFall.UI
                 FontStyle.Bold);
 
             BlockFallUI.WrappedLabel(mainPanel.transform, "ControlsHint",
-                "Move A/D · Run Shift · Jump Space · Headbutt J · Catch E · EMP Q · Repair G · Pause Esc  |  Pad: Stick · X · A · Y · RB · Start",
+                "Move A/D · Run Shift · Jump Space · Climb Up+Toward · Headbutt J · Catch E · EMP Q · Repair G · Pause Esc  |  Pad: Stick · X · A · Y · RB · Start",
                 23, BlockFallUI.Dim, centre, new Vector2(0f, -403f),
                 new Vector2(1760f, 36f), TextAnchor.MiddleCenter,
                 FontStyle.Normal);

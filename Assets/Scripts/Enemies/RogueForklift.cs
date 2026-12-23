@@ -75,7 +75,7 @@ namespace BlockFall.Enemies
             hornTimer = 0f;
             lane = EnemyTelegraph.FloorLane(fromSide * WallX, -fromSide * WallX,
                 new Color(1f, 0.72f, 0.15f, 0.30f), 0.55f);
-            EnemyAnim.Label(new Vector3(fromSide * 6.3f, 3.1f, 0f),
+            EnemyAnim.Label(new Vector3(fromSide * 6.6f, 3.1f, 0f),
                 "FORKLIFT!", new Color(1f, 0.62f, 0.25f), 1.1f);
         }
 

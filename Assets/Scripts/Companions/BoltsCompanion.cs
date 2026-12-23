@@ -3,7 +3,7 @@ using UnityEngine;
 namespace BlockFall.Companions
 {
     /// <summary>
-    /// Bolts — right companion (x = +6.55, behind the RightZone pad).
+    /// Bolts — right companion (x = +6.85, behind the RightZone pad).
     /// Recycles hazard boxes for Gears. Boxy, teal, tougher than Rusty
     /// because hazards are his whole job.
     /// Needs BoltsVisualBuilder + CompanionAnimator on the same object

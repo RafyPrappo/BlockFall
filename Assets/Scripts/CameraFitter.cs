@@ -7,11 +7,11 @@ namespace BlockFall.Environment
     public class CameraFitter : MonoBehaviour
     {
         [Header("Design Rect (world units)")]
-        public float designWidth = 16f;
-        public float designHeight = 9f;
+        public float designWidth = 20.8f; // spacious framing (was 16.85)
+        public float designHeight = 11.7f; // 20.8 x 11.7 = exact 16:9
 
         [Header("Camera Focus Point")]
-        public Vector2 focusPoint = new Vector2(0f, 4.5f);
+        public Vector2 focusPoint = new Vector2(0f, 5.35f); // view y -0.5..11.2: floor lip + skylight headroom
 
         private Camera cam;
         private int lastW, lastH;

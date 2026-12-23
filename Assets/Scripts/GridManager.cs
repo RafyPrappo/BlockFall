@@ -9,11 +9,11 @@ namespace BlockFall.Gameplay
         public static GridManager Instance;
 
         [Header("Grid Settings")]
-        public int columns = 8;          // drop zone: 8 x 1.2 = 9.6 units wide
-        public int maxRows = 7;          // stack top ~8.4, under spawnY 8.2 centre
-        public float columnWidth = 1.2f;
+        public int columns = 11;         // drop zone: 11 x 0.95 = 10.45 units wide
+        public int maxRows = 7;          // stack top 6.8, clear under spawnY 8.2
+        public float columnWidth = 0.95f;
         public float groundY = 0.15f;    // top face of the ground slab
-        public float blockHeight = 1.2f; // block visual 1.14, small gap
+        public float blockHeight = 0.95f; // block visual 0.88, small gap
 
         private int[] columnHeights;
         private Block[,] grid;
@@ -21,7 +21,7 @@ namespace BlockFall.Gameplay
         private void Awake()
         {
             Instance = this;
-            // Sector playfield width (default 8 = 9.6 units). Set via
+            // Sector playfield width (default 11 = 10.45 units). Set via
             // PlayfieldWidthConfig.SetWidth before the scene loads.
             columns = PlayfieldWidthConfig.Columns;
             columnHeights = new int[columns];
@@ -39,7 +39,7 @@ namespace BlockFall.Gameplay
         }
 
         /// <summary>Pure column-centre math (EditMode-testable, no scene).
-        /// Drop zone is 8 columns x 1.2 = 9.6 units: centres at -4.2..+4.2.</summary>
+        /// Drop zone is 11 columns x 0.95 = 10.45 units: centres -4.75..+4.75.</summary>
         public static float ColumnX(int column, int columns, float columnWidth)
         {
             float totalWidth = (columns - 1) * columnWidth;
@@ -86,6 +86,30 @@ namespace BlockFall.Gameplay
         {
             if (column < 0 || column >= columns || row < 0 || row >= maxRows) return null;
             return grid[column, row];
+        }
+
+        /// <summary>Rows of actually-landed stack in a column (the
+        /// reserved falling/held row on top does not count). Climbing
+        /// grips this, so a box still inbound on the drone or falling
+        /// above the stack never extends the climbable face.</summary>
+        public int GetLandedHeight(int column)
+        {
+            if (column < 0 || column >= columns) return 0;
+            int height = 0;
+            for (int row = 0; row < maxRows; row++)
+            {
+                Block block = grid[column, row];
+                if (block != null && block.isLanded) height = row + 1;
+            }
+            return height;
+        }
+
+        /// <summary>Topmost landed block in a column, or null. This is
+        /// the block Catch lifts from a climb hang / stack top.</summary>
+        public Block GetTopLandedBlock(int column)
+        {
+            int height = GetLandedHeight(column);
+            return height > 0 ? grid[column, height - 1] : null;
         }
 
         public int NearestColumn(float worldX)

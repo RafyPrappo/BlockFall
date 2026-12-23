@@ -76,8 +76,8 @@ namespace BlockFall.Sectors
                         "No tricks. Useful boxes to Rusty (left), " +
                         "hazards to Bolts (right).";
                     def.goalKind = SectorGoalKind.Score;
-                    def.goalValue = 300;
-                    def.parSeconds = 150f;
+                    def.goalValue = 1050;   // was 300 (3.5x)
+                    def.parSeconds = 525f;  // was 150 (scaled with goal)
                     def.hazard = SectorHazardKind.None;
                     def.featuredConversion = 0f;
                     def.spawnIntervalScale = 1f;
@@ -94,8 +94,8 @@ namespace BlockFall.Sectors
                         "Ice floor: you slide when you stop and drift " +
                         "when you start. Ice boxes fall far more often.";
                     def.goalKind = SectorGoalKind.Deliveries;
-                    def.goalValue = 14;
-                    def.parSeconds = 180f;
+                    def.goalValue = 42;     // was 14 (3x)
+                    def.parSeconds = 540f;  // was 180 (scaled with goal)
                     def.hazard = SectorHazardKind.IceFloor;
                     def.featuredType = BoxType.Ice;
                     def.featuredConversion = 0.45f;
@@ -114,7 +114,7 @@ namespace BlockFall.Sectors
                         "toward the delivery zones. Floor vents glow, " +
                         "then blast flame: do not stand on one.";
                     def.goalKind = SectorGoalKind.Survive;
-                    def.goalValue = 120;
+                    def.goalValue = 360;    // was 120s survive (3x)
                     def.parSeconds = 0f; // survival IS the clock here
                     def.hazard = SectorHazardKind.Furnace;
                     def.featuredType = BoxType.Fire;
@@ -134,8 +134,8 @@ namespace BlockFall.Sectors
                         "they drop. Watch the curve, not the column. " +
                         "Magnetic boxes fall far more often.";
                     def.goalKind = SectorGoalKind.Score;
-                    def.goalValue = 500;
-                    def.parSeconds = 210f;
+                    def.goalValue = 1750;   // was 500 (3.5x)
+                    def.parSeconds = 735f;  // was 210 (scaled with goal)
                     def.hazard = SectorHazardKind.Magnetic;
                     def.featuredType = BoxType.Magnetic;
                     def.featuredConversion = 0.45f;
@@ -154,8 +154,8 @@ namespace BlockFall.Sectors
                         "floor and drop telegraphs burn extra bright. " +
                         "Trust the glow.";
                     def.goalKind = SectorGoalKind.Deliveries;
-                    def.goalValue = 16;
-                    def.parSeconds = 210f;
+                    def.goalValue = 48;     // was 16 (3x)
+                    def.parSeconds = 630f;  // was 210 (scaled with goal)
                     def.hazard = SectorHazardKind.Blackout;
                     def.featuredType = BoxType.Radiation;
                     def.featuredConversion = 0.25f;

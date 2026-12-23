@@ -19,7 +19,7 @@ namespace BlockFall.Companions
     /// Launched-box damage: Block.Launch disables the block's collider, so
     /// physics triggers can never see it. Instead this polls for blocks
     /// near the companion — falling/sliding blocks never leave the drop
-    /// grid (|x| &lt;= 4.2) while companions stand at x = +/-6.55, so any
+    /// grid (|x| &lt;= 4.75) while companions stand at x = +/-6.85, so any
     /// non-landed block this close must have been launched here. The block
     /// is Destroyed directly, NOT via Block.BreakBlock: Launch already
     /// removed it from the grid, and BreakBlock would remove it a second

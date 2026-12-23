@@ -267,8 +267,8 @@ namespace BlockFall.Effects
             discMat = BlockFallMaterials.MakeTransparentUnique(new Color(1f, 0.85f, 0.2f, 0.35f));
             ringMat = BlockFallMaterials.MakeTransparentUnique(new Color(1f, 0.85f, 0.2f, 0.9f));
 
-            disc = MakeDisc("Disc", discMat, 0.62f, 0.02f);
-            ring = MakeDisc("Ring", ringMat, 0.72f, 0.0f);
+            disc = MakeDisc("Disc", discMat, 0.50f, 0.02f);
+            ring = MakeDisc("Ring", ringMat, 0.60f, 0.0f);
             SetProgress(0f);
         }
 
@@ -301,12 +301,12 @@ namespace BlockFall.Effects
             if (ringMat != null) { ringMat.color = rc; if (ringMat.HasProperty("_BaseColor")) ringMat.SetColor("_BaseColor", rc); }
             if (disc != null)
             {
-                float d = Mathf.Lerp(0.30f, 0.62f, p);
+                float d = Mathf.Lerp(0.24f, 0.50f, p);
                 disc.localScale = new Vector3(d, 0.015f, d);
             }
             if (ring != null)
             {
-                float d = Mathf.Lerp(1.05f, 0.72f, p); // ring closes in on the disc
+                float d = Mathf.Lerp(0.88f, 0.60f, p); // ring closes in on the disc
                 ring.localScale = new Vector3(d, 0.015f, d);
             }
         }

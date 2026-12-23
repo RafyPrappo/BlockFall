@@ -7,11 +7,20 @@ namespace BlockFall.Gameplay
 {
 
     /// <summary>
-    /// Spawns weighted-random box types into open columns, with the
-    /// BoxVisualBuilder look + BoxFallAnimator telegraph attached.
-    /// Spawn pace + hazard share ramp via GameManager (difficulty).
-    /// Sizing: spawnY 8.2 sits inside the 9.6-tall camera design rect
-    /// (focus y 4.8), so falling boxes are visible from release.
+    /// Spawns weighted-random box types into open columns, delivered
+    /// by drone: as soon as the previous box is released (or the run
+    /// starts) the next column/type are picked, its row is reserved,
+    /// and a delivery drone flies in from far off-screen gripping the
+    /// real box (Block Held state) to hover over the target column.
+    /// When the spawn timer expires the drone lets go and the box
+    /// falls from spawnY exactly as before; the drone flies away and
+    /// the next one is already inbound. Spawn pace + hazard share
+    /// ramp via GameManager (difficulty); the anti-flood cap and the
+    /// arena-pressure easing below are unchanged, so delivery theatre
+    /// never changes how often boxes drop — if anti-flood holds the
+    /// timer, the drone simply hovers gripping its box until release.
+    /// Sizing: spawnY 8.2 sits inside the 11.7-tall camera design rect
+    /// (focus y 5.35, view to y 11.2), so boxes are visible from release.
     /// </summary>
     public class BlockSpawner : MonoBehaviour
     {
@@ -19,9 +28,10 @@ namespace BlockFall.Gameplay
         public float spawnInterval = 2f;   // fallback if no GameManager
         public float spawnY = 8.2f;
 
-        [Header("Drone telegraph")]
-        [Tooltip("Seconds before release that the next column/type are picked " +
-                 "and announced via CompanionEvents so the drone can fly there.")]
+        [Header("Drone delivery")]
+        [Tooltip("Legacy telegraph lead, kept for Inspector compatibility. " +
+                 "The delivery drone now departs as soon as the next box " +
+                 "is prepared, so this no longer gates anything.")]
         public float warningLeadTime = 0.85f;
 
         [Header("Config (optional)")]
@@ -35,13 +45,14 @@ namespace BlockFall.Gameplay
         }
 
         float timer;
-        int pendingColumn = -1;            // pre-picked for the drone warning
-        BoxType pendingType;
-        bool warned;
+        Block heldBlock;                   // next box, gripped by its drone
+        int heldColumn = -1;
+        BoxType heldType;
 
         void Start()
         {
             GameManager.Ensure();
+            DroneController.EnsureFleet();
             timer = 0.8f; // first box comes quickly
         }
 
@@ -50,77 +61,92 @@ namespace BlockFall.Gameplay
             GameManager gm = GameManager.Instance;
             if (gm != null && (gm.IsPaused || gm.IsGameOver)) return;
             // Anti-flood: cap concurrent falls; ease off as arena fills.
-            int falling=0; foreach(Block b in FindObjectsByType<Block>(FindObjectsSortMode.None)) if(!b.isLanded) falling++;
+            // A drone-held box is not falling yet and does not count.
+            int falling=0; foreach(Block b in FindObjectsByType<Block>(FindObjectsSortMode.None)) if(!b.isLanded && !b.IsHeld) falling++;
             if (falling >= 3) { timer = Mathf.Max(timer, 0.35f); return; }
             float pressure = GridManager.Instance!=null ? GridManager.Instance.TotalBlocks : 0;
             timer -= Time.deltaTime / (pressure>=36?2.2f:pressure>=28?1.7f:pressure>=20?1.3f:1f);
-            if (!warned && timer <= warningLeadTime) PrepareNext();
+            if (heldBlock == null) PrepareNext();
             if (timer <= 0f)
             {
-                SpawnBlock();
+                ReleaseHeldBlock();
                 timer = gm != null ? gm.CurrentSpawnInterval : spawnInterval;
-                warned = false;
-                pendingColumn = -1;
             }
         }
 
-        /// <summary>Pick the next box early and announce it so the drone can
-        /// carry the visual to the column before release. Visual only: the
-        /// row is still reserved at spawn time in SpawnBlock.</summary>
+        /// <summary>Pick the next box, reserve its row, build it Held
+        /// and send its delivery drone in from far off-screen. The
+        /// lead handed to the drone is the time left on the spawn
+        /// timer, so it arrives and settles over the column just
+        /// before release (and hovers if anti-flood delays release).
+        /// Reserving the row now means the column the drone flies to
+        /// is always the column the box drops in.</summary>
         void PrepareNext()
         {
             if (GridManager.Instance == null || blockPrefab == null) return;
             int column = PickRandomOpenColumn();
-            if (column < 0) return; // grid full: retry next frame / at spawn
-            pendingColumn = column;
-            pendingType = PickType();
-            warned = true;
-            CompanionEvents.RaiseBoxSpawnWarning(pendingColumn,
-                GridManager.Instance.GetColumnX(pendingColumn), pendingType,
-                Mathf.Max(0.05f, timer));
-        }
-
-        void SpawnBlock()
-        {
-            if (GridManager.Instance == null || blockPrefab == null) return;
-            // Use the pre-picked column/type the drone telegraphed, unless the
-            // column filled up during the lead time (then re-pick silently).
-            int column = pendingColumn >= 0
-                         && !GridManager.Instance.IsColumnFull(pendingColumn)
-                ? pendingColumn
-                : PickRandomOpenColumn();
-            if (column < 0)
-            {
-                // Grid completely full: still tell the drone to drop its visual.
-                if (pendingColumn >= 0)
-                    CompanionEvents.RaiseBoxReleased(pendingColumn,
-                        GridManager.Instance.GetColumnX(pendingColumn), pendingType);
-                return;
-            }
-
+            if (column < 0) return; // grid full: retry next frame
+            heldColumn = column;
+            heldType = PickType();
             int row = GridManager.Instance.ReserveNextRow(column);
-            float targetY = GridManager.Instance.GetStackY(row);
-            BoxType type = pendingColumn >= 0 ? pendingType : PickType();
 
-            Vector3 spawnPos = new Vector3(
-                GridManager.Instance.GetColumnX(column), spawnY, 0f);
-            GameObject newBlock = Instantiate(blockPrefab, spawnPos, Quaternion.identity);
-            newBlock.name = "Block_" + type;
+            // Built at the drone's entry grip point so it never pops
+            // in over the column; the drone moves it from here.
+            float lead = Mathf.Max(0.35f, timer);
+            Vector3 entryPos = new Vector3(
+                DroneController.EntryXForTarget(
+                    GridManager.Instance.GetColumnX(column), false),
+                spawnY, 0f);
+            GameObject newBlock = Instantiate(blockPrefab, entryPos,
+                                              Quaternion.identity);
+            newBlock.name = "Block_" + heldType;
             newBlock.transform.localScale = Vector3.one; // prefab was 0.7-scaled
 
             // Hide the placeholder cube, build the real look.
             MeshRenderer placeholder = newBlock.GetComponent<MeshRenderer>();
             if (placeholder != null) placeholder.enabled = false;
             BoxCollider col = newBlock.GetComponent<BoxCollider>();
-            if (col != null) col.size = new Vector3(1.14f, 1.14f, 1.14f);
-            BoxVisualBuilder.Build(type, newBlock.transform);
-            newBlock.AddComponent<BoxFallAnimator>();
+            if (col != null) col.size = Vector3.one * BoxVisualBuilder.DefaultSize;
+            BoxVisualBuilder.Build(heldType, newBlock.transform);
 
-            Block blockScript = newBlock.GetComponent<Block>();
-            blockScript.Initialize(column, row, targetY, type);
+            heldBlock = newBlock.GetComponent<Block>();
+            heldBlock.InitializeHeld(column, row, heldType);
 
-            // Drone drops its carried visual; the real block is now falling.
-            CompanionEvents.RaiseBoxReleased(column, spawnPos.x, type);
+            CompanionEvents.RaiseBoxSpawnWarning(column,
+                GridManager.Instance.GetColumnX(column), heldType, lead);
+            DroneController.EnsureFleet().BeginDelivery(heldBlock,
+                GridManager.Instance.GetColumnX(column), spawnY, lead);
+        }
+
+        /// <summary>Timer expired: the drone lets go over its column
+        /// and the held box becomes an ordinary falling box.</summary>
+        void ReleaseHeldBlock()
+        {
+            if (heldBlock == null)
+            {
+                // Grid was full all interval (or the held box was
+                // destroyed): no drop this cycle, as before.
+                heldColumn = -1;
+                return;
+            }
+            Block block = heldBlock;
+            int column = heldColumn;
+            BoxType type = heldType;
+            heldBlock = null;
+            heldColumn = -1;
+
+            // Exact release point, whatever sway the grip had left.
+            block.transform.position = new Vector3(
+                GridManager.Instance.GetColumnX(column), spawnY, 0f);
+            block.transform.rotation = Quaternion.identity;
+            block.gameObject.AddComponent<BoxFallAnimator>();
+            block.ReleaseHeld();
+
+            // Drone opens its grip and flies away; sector telegraphs
+            // and featured-type conversion listen to the same event.
+            DroneController.EnsureFleet().NotifyReleased(block);
+            CompanionEvents.RaiseBoxReleased(column,
+                GridManager.Instance.GetColumnX(column), type);
         }
 
         BoxType PickType()

@@ -9,9 +9,10 @@ is code-built and self-bootstrapping — **BlockFall → Apply Everything
 (Menu+Game)** also places the systems in the scenes for visibility,
 but each one creates itself at runtime if setup was never re-run.
 
-Base geometry is unchanged everywhere: drop zone **8 columns × 1.2 =
-9.6 units**, delivery zones at x = ±6.3, companions at x = ±6.55,
-spawn height 8.2, camera design 16 × 9.6.
+Base geometry is unchanged everywhere: drop zone **11 columns ×
+0.95 = 10.45 units** (boxes 0.88, depth pass), delivery zones at
+x = ±6.6, companions at x = ±6.85, spawn height 8.2, camera design
+20.8 × 11.7 (spacious framing; grid unchanged).
 
 ## Systems overview
 
@@ -115,23 +116,23 @@ Menu **SECTORS** opens the campaign map (plus Daily and Records).
 
 | # | Sector | Goal | Par | Hazard | Featured boxes | Clear bonus (first) | Width |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | Warehouse | Score 300, then boss | 150 s | None | — | 20 + 5/star | 8 cols |
-| 2 | Cold Storage | Deliver 14 | 180 s | Ice floor: slide/drift | Ice (45% of hazards) | 30 + 5/star | 8 cols |
-| 3 | Furnace Line | Survive 120 s | — | Conveyor drag + flame vents | Fire (40%) | 40 + 5/star | 8 cols |
-| 4 | Magnetic Bay | Score 500 | 210 s | Magnets curve falling boxes | Magnetic (45%) | 50 + 5/star | 8 cols |
-| 5 | Blackout Depot | Deliver 16 | 210 s | Darkness, spotlights, bright telegraphs | Radiation (25%) | 75 + 5/star | 8 cols |
+| 1 | Warehouse | Score 300, then boss | 150 s | None | — | 20 + 5/star | 11 cols |
+| 2 | Cold Storage | Deliver 14 | 180 s | Ice floor: slide/drift | Ice (45% of hazards) | 30 + 5/star | 11 cols |
+| 3 | Furnace Line | Survive 120 s | — | Conveyor drag + flame vents | Fire (40%) | 40 + 5/star | 11 cols |
+| 4 | Magnetic Bay | Score 500 | 210 s | Magnets curve falling boxes | Magnetic (45%) | 50 + 5/star | 11 cols |
+| 5 | Blackout Depot | Deliver 16 | 210 s | Darkness, spotlights, bright telegraphs | Radiation (25%) | 75 + 5/star | 11 cols |
 
 Spawn pace and hazard share also tighten per sector
 (`spawnIntervalScale` 1.0 → 0.85, `hazardWeightDelta` 0 → +0.12).
 
-`SectorDefinition.playfieldColumns` (default 8) is applied by
-`SectorSession` before GameScene loads; Endless/Daily reset to 8.
-All five shipped sectors are 8 for the first try. **Widening a sector
+`SectorDefinition.playfieldColumns` (default 11) is applied by
+`SectorSession` before GameScene loads; Endless/Daily reset to 11.
+All five shipped sectors are 11. **Widening a sector
 later is catalog data plus one more step:** delivery zones
-(x = ±6.3), companions (x = ±6.55), background pads and sector props
+(x = ±6.6), companions (x = ±6.85), background pads and sector props
 are fixed-x and must move outward, or outer columns overlap them.
 `PlayfieldWidthConfig` already re-frames the camera and player clamp
-for 6–12 columns.
+for 8–13 columns.
 
 ### Equipment counters in sector hazards
 

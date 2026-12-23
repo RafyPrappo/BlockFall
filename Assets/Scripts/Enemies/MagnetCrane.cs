@@ -262,7 +262,7 @@ namespace BlockFall.Enemies
             {
                 stolenType = stolen;
                 stolenVisual = BoxVisualBuilder.Build(stolenType,
-                                                      parts.CarryAnchor, 1.0f);
+                                                      parts.CarryAnchor, 0.80f);
                 stolenVisual.name = "BF_StolenBox";
                 stolenVisual.transform.localPosition = Vector3.zero;
                 EnemyAudio.Play(SfxId.CatchPop, player + Vector3.up * 1.8f,

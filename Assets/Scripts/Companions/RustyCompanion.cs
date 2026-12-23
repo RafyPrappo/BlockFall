@@ -3,7 +3,7 @@ using UnityEngine;
 namespace BlockFall.Companions
 {
     /// <summary>
-    /// Rusty — left companion (x = -6.55, behind the LeftZone pad).
+    /// Rusty — left companion (x = -6.85, behind the LeftZone pad).
     /// Takes useful boxes for Score. Round, rusty-orange, friendly;
     /// hazards hurt him, so protect him from launched boxes.
     /// Needs RustyVisualBuilder + CompanionAnimator on the same object

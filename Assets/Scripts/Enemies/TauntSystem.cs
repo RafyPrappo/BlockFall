@@ -290,7 +290,7 @@ namespace BlockFall.Enemies
         void HandleComboChanged(int streak, int multiplier)
         {
             // Only crow when the multiplier actually steps up to x3+.
-            if (multiplier >= 3 && streak % 4 == 1)
+            if (multiplier >= 3 && streak % 12 == 1) // step-up streaks: 25, 37
                 Queue(TauntEvent.Combo);
         }
 

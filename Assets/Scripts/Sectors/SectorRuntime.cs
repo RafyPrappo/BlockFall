@@ -370,7 +370,7 @@ namespace BlockFall.Sectors
                      && !EquipmentState.ConveyorResist)
             {
                 float x = playerRb.position.x;
-                if (Mathf.Abs(x) >= 1.6f && Mathf.Abs(x) <= 4.8f)
+                if (Mathf.Abs(x) >= 1.6f && Mathf.Abs(x) <= 5.225f)
                 {
                     vel.x += Mathf.Sign(x) * 1.7f; // belt drag outward
                     playerRb.linearVelocity = vel;
@@ -393,7 +393,7 @@ namespace BlockFall.Sectors
             float dt = Time.deltaTime;
             foreach (Block block in blockCache)
             {
-                if (block == null) continue;
+                if (block == null || block.IsHeld) continue; // drone grip wins
                 Vector3 pos = block.transform.position;
                 if (block.isLanded)
                 {
@@ -424,7 +424,7 @@ namespace BlockFall.Sectors
                 }
                 float dx = magnet.x - pos.x;
                 float accel = Mathf.Clamp(dx, -1f, 1f) * 4.2f
-                    * (1f - Mathf.Min(Mathf.Abs(dx) / 4.8f, 0.7f));
+                    * (1f - Mathf.Min(Mathf.Abs(dx) / 5.225f, 0.7f));
                 // Magnet-Proof Boots: the curve is still readable but
                 // far weaker, so drops stay close to their column.
                 if (EquipmentState.MagnetPullResist) accel *= 0.4f;

@@ -19,7 +19,8 @@ namespace BlockFall.Character
     ///   PlayDoubleJump()- full backflip (also used for wall-jump)
     ///   PlayGroundPound() / PlayPoundImpact() - tuck, then crater squash
     ///   SetAiming(b)    - carry-throw aim: lean back, arms cocked
-    /// Wall-slide and pound-fall poses are polled from PlayerController.
+    /// Wall-slide, stack-climb and pound-fall poses are polled from
+    /// PlayerController.
     /// Idle breathe + blink, run cycle, jump stretch, fall pose, land squash and
     /// crouch squash happen automatically.
     /// </summary>
@@ -48,6 +49,7 @@ namespace BlockFall.Character
         float blinkAmount;              // 0 open, 1 closed
         bool carrying;
         bool aiming;
+        float climbPhase;   // alternating reach cycle while climbing
 
         // One-shot timers: <0 = inactive, else seconds elapsed.
         float headbuttT = -1f;
@@ -165,6 +167,9 @@ namespace BlockFall.Character
             bool crouching = controller != null && controller.IsCrouching;
 
             if (Mathf.Abs(vel.x) > 0.4f) facing = Mathf.Sign(vel.x);
+            // Climbing: face the stack even though vel.x is ~0.
+            if (controller != null && controller.IsClimbing)
+                facing = controller.ClimbDirection;
             // Aiming a throw: face the aim side even standing still.
             if (aiming && interactor != null) facing = interactor.AimFacing;
 
@@ -188,6 +193,10 @@ namespace BlockFall.Character
             // Ability states polled from the controller.
             bool dashing = controller != null && controller.IsDashing;
             bool wallSliding = controller != null && controller.IsWallSliding;
+            bool climbing = controller != null && controller.IsClimbing;
+            bool mantling = controller != null && controller.IsMantling;
+            if (climbing)
+                climbPhase += dt * (2.5f + Mathf.Abs(vel.y) * 3.5f);
             bool pounding = controller != null && controller.IsGroundPounding;
             bool poundRecovering = controller != null
                 && controller.IsPoundRecovering;
@@ -272,6 +281,18 @@ namespace BlockFall.Character
                 headTiltZ = -8f;
             }
 
+            // Stack climb: lean into the face, head up watching the
+            // next grip; the arm/leg cycle is applied below. Mantle:
+            // deeper lean + tuck as he scrambles over the top edge.
+            if (climbing)
+            {
+                bodySquashY = mantling ? 0.90f : 0.98f;
+                bodyStretchX = mantling ? 1.08f : 1.02f;
+                leanZ = mantling ? -16f : -8f; // into the stack/facing
+                headOffsetY = 0.03f;
+                headTiltZ = -6f;
+            }
+
             // Ground-pound fall: streamlined tuck, arms pinned up,
             // legs together, hat straining. Recover: crater crouch.
             if (pounding)
@@ -319,6 +340,14 @@ namespace BlockFall.Character
                 armRz = -168f - wobble;
                 headOffsetY += 0.02f;
             }
+            else if (climbing)
+            {
+                // Alternating overhead reach: one hand grips high
+                // while the other pulls, swapping each half-cycle.
+                float reach = Mathf.Sin(climbPhase) * 38f;
+                armLz = 150f + reach;
+                armRz = -(150f - reach);
+            }
             else
             {
                 armLz = armPoseZ + armSwing;
@@ -328,6 +357,13 @@ namespace BlockFall.Character
             float legLz = legSwing;
             float legRz = -legSwing;
             if (!grounded) { legLz = legSwing; legRz = -legSwing * 0.6f; }
+            if (climbing)
+            {
+                // Feet braced on the face, stepping opposite the arms.
+                float step = Mathf.Cos(climbPhase) * 28f;
+                legLz = mantling ? 44f : 26f + step;
+                legRz = mantling ? -20f : -(26f - step);
+            }
 
             // ---- one-shots (additive on top) ----
             float hatWobbleZ = 0f;

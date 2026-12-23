@@ -18,7 +18,11 @@ namespace BlockFall.Input
     ///
     ///   Move     A/D, Left/Right arrows, left stick X, D-pad L/R
     ///   Run      Shift, gamepad X or B, left trigger   (X/B = old mapping)
-    ///   Jump     Space, W, Up arrow, gamepad A
+    ///   Jump     Space, W, Up arrow, gamepad A (W/Up also climbs:
+    ///            hold Up + toward a stack to grip its side, Up/Down
+    ///            climb, toward at the top mantles on; JumpButton
+    ///            below is Space/A only, so it can jump OFF a climb
+    ///            without W's climb input also reading as a jump)
     ///   Crouch   S, Down arrow, Ctrl, C, D-pad down, left stick down
     ///   Headbutt J, gamepad Y   (a headbutt IS a jump into a box, so
     ///            PlayerController also treats this as a jump press)
@@ -73,6 +77,7 @@ namespace BlockFall.Input
         public bool JumpHeld { get; private set; }
         public bool ThrowHeld { get; private set; }
         public bool JumpPressed { get; private set; }   // edge, this frame
+        public bool JumpButtonPressed { get; private set; } // Space/A only (no W/Up): jump off a climb
         public bool HeadbuttPressed { get; private set; }
         public bool CatchPressed { get; private set; }
         public bool CatchReleased { get; private set; }
@@ -102,7 +107,7 @@ namespace BlockFall.Input
         InputActionAsset asset;
         InputAction moveAction, moveArrowsAction, aimYAction, aimYArrowsAction,
                     runAction, jumpAction, jumpArrowAction,
-                    crouchAction, crouchArrowAction,
+                    crouchAction, crouchArrowAction, jumpButtonAction,
                     headbuttAction, catchAction, dashAction, throwAction,
                     pauseAction;
         Gamepad restrictedGamepad;   // P1's pad while P2 uses another
@@ -209,6 +214,10 @@ namespace BlockFall.Input
                 "<Keyboard>/space", "<Keyboard>/w",
                 "<Gamepad>/buttonSouth");
             jumpArrowAction = Button(map, "JumpArrow", "<Keyboard>/upArrow");
+            // Space/A without W/Up: while climbing, W/Up is the climb
+            // axis, so jump-off needs its own edge.
+            jumpButtonAction = Button(map, "JumpButton",
+                "<Keyboard>/space", "<Gamepad>/buttonSouth");
 
             crouchAction = Button(map, "Crouch",
                 "<Keyboard>/s",
@@ -239,7 +248,8 @@ namespace BlockFall.Input
             InputAction[] all = { moveAction, moveArrowsAction, aimYAction,
                                   aimYArrowsAction, runAction, jumpAction,
                                   jumpArrowAction, crouchAction,
-                                  crouchArrowAction, headbuttAction,
+                                  crouchArrowAction, jumpButtonAction,
+                                  headbuttAction,
                                   catchAction, dashAction, throwAction,
                                   pauseAction };
             foreach (InputAction action in all)
@@ -326,6 +336,7 @@ namespace BlockFall.Input
             JumpPressed = (jumpAction != null && jumpAction.WasPressedThisFrame())
                 || (!SuppressArrowKeys && jumpArrowAction != null
                     && jumpArrowAction.WasPressedThisFrame());
+            JumpButtonPressed = jumpButtonAction != null && jumpButtonAction.WasPressedThisFrame();
             HeadbuttPressed = headbuttAction != null && headbuttAction.WasPressedThisFrame();
             CatchPressed = catchAction != null && catchAction.WasPressedThisFrame();
             CatchReleased = catchAction != null && catchAction.WasReleasedThisFrame();
@@ -374,6 +385,8 @@ namespace BlockFall.Input
                        || global::UnityEngine.Input.GetKeyDown(KeyCode.W)
                        || (!SuppressArrowKeys
                            && global::UnityEngine.Input.GetKeyDown(KeyCode.UpArrow))
+                       || global::UnityEngine.Input.GetKeyDown(KeyCode.JoystickButton0);
+            JumpButtonPressed = global::UnityEngine.Input.GetKeyDown(KeyCode.Space)
                        || global::UnityEngine.Input.GetKeyDown(KeyCode.JoystickButton0);
             HeadbuttPressed = global::UnityEngine.Input.GetKeyDown(KeyCode.J)
                            || global::UnityEngine.Input.GetKeyDown(KeyCode.JoystickButton3);

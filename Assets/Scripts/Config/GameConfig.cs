@@ -15,9 +15,10 @@ namespace BlockFall.Config
     /// So assigning the shipped asset changes nothing until someone
     /// deliberately tunes it.
     ///
-    /// Playfield geometry note: columns x columnWidth = 8 x 1.2 = 9.6
-    /// units is the settled drop-zone width — do not change one
-    /// without the other (camera design rect is 16 x 9.6).
+    /// Playfield geometry note: columns x columnWidth = 11 x 0.95 =
+    /// 10.45 units is the settled drop-zone width — do not change one
+    /// without the other (camera design rect is 20.8 x 11.7, so the
+    /// drop zone is ~half the screen width — spacious framing).
     /// </summary>
     [CreateAssetMenu(fileName = "GameConfig", menuName = "BlockFall/Game Config")]
     public class GameConfig : ScriptableObject
@@ -30,18 +31,18 @@ namespace BlockFall.Config
         [Range(0f, 1f)] public float hazardWeightEnd = 0.45f;
 
         [Header("Stage (GameManager)")]
-        public int scorePerStage = 100;
+        public int scorePerStage = 350; // was 100: ~3.5x slower stage-ups
 
         [Header("Spawner (BlockSpawner)")]
         public float spawnY = 8.2f;
         public float spawnInterval = 2f; // fallback if no GameManager
 
-        [Header("Playfield (GridManager) — drop zone 8 x 1.2 = 9.6")]
-        public int columns = 8;
+        [Header("Playfield (GridManager) — drop zone 11 x 0.95 = 10.45")]
+        public int columns = 11;
         public int maxRows = 7;
-        public float columnWidth = 1.2f;
+        public float columnWidth = 0.95f;
         public float groundY = 0.15f;
-        public float blockHeight = 1.2f;
+        public float blockHeight = 0.95f;
 
         public void ApplyTo(GameManager gm)
         {

@@ -53,15 +53,15 @@ Single source of truth: **GridManager** fields in the Inspector
 
 | Setting | Value | Why |
 |---|---|---|
-| columns | 8 | drop zone 8 × 1.2 = **9.6 units** of the 16-wide screen |
-| columnWidth | 1.2 | block visual 1.14 → small gap between columns |
-| blockHeight | 1.2 | matches columnWidth, stacks stay square |
-| maxRows | 7 | stack top ≈ 8.4, just under the spawn point |
+| columns | 11 | drop zone 11 × 0.95 = **10.45 units** of the 20.8-wide screen (~half) |
+| columnWidth | 0.95 | block visual 0.88 → small gap between columns |
+| blockHeight | 0.95 | matches columnWidth, stacks stay square |
+| maxRows | 7 | stack top 6.8, clear under the 8.2 spawn point |
 | groundY | 0.15 | top face of the ground slab |
-| BlockSpawner.spawnY | 8.2 | inside camera design height 9.6 (focus y 4.8), boxes visible from release |
-| CameraFitter | 16 × 9.6, focus (0, 4.8) | whole field + zones visible at 16:9 |
-| Zones | x = ±6.3, ~2.2 wide | inside the 16 width with margin; drop zone ends at ±4.8 |
-| Player jumpForce | 7.6 | ≈2.9-unit jump, clears 2 blocks (2.4) |
+| BlockSpawner.spawnY | 8.2 | inside camera view y −0.5..11.2 (focus y 5.35), boxes visible from release |
+| CameraFitter | 20.8 × 11.7, focus (0, 5.35) | spacious framing at exact 16:9; HUD is screen-space, unchanged |
+| Zones | x = ±6.6, ~2.2 wide | wide aprons inside the 20.8 width; drop zone ends at ±5.225 |
+| Player jumpForce | 7.6 | ≈2.9-unit jump, clears 3 blocks (2.85) |
 
 To retune: change GridManager `columns`/`columnWidth`/`maxRows`, then
 keep `dropZoneHalfWidth` on `BF_Background` (= columns × columnWidth / 2),
@@ -79,7 +79,7 @@ PlayerPrefs.
 
 - [ ] Menu: crate-tile title, Play selected, gamepad navigates, Settings sliders move
 - [ ] Game: Sorter visible (no capsule), warehouse + Optimizer eye tracking you
-- [ ] Boxes fall with telegraphs, land, stack in 8 columns
+- [ ] Boxes fall with telegraphs, land, stack in 11 columns
 - [ ] Catch a Useful box → carry pose → left pad → +Score, sparkle
 - [ ] Headbutt a Light box → breaks +5; Heavy Iron → launches, you take 1
 - [ ] Push a landed top box sideways
@@ -107,7 +107,7 @@ Pre-character state is tagged **`checkpoint-2026-12-23-pre-character`**
 - No audio clips yet: SFX slider drives AudioListener.volume, music
   volume is stored for later. Vibration toggle is stored, no rumble yet.
 - Companions Rusty/Bolts are Pretom's — delivery pads/glow are ready for
-  his prefabs at x=±6.3.
+  his prefabs at x=±6.6.
 - Before a player build: materials are created in code via `Shader.Find`,
   which Unity strips from builds if nothing references the shader. Add
   **Universal Render Pipeline/Unlit** and **Particles/Unlit** to

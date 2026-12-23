@@ -105,7 +105,7 @@ namespace BlockFall.Enemies
                 MeshRenderer placeholder = go.GetComponent<MeshRenderer>();
                 if (placeholder != null) placeholder.enabled = false;
                 BoxCollider col = go.GetComponent<BoxCollider>();
-                if (col != null) col.size = new Vector3(1.14f, 1.14f, 1.14f);
+                if (col != null) col.size = Vector3.one * BoxVisualBuilder.DefaultSize;
             }
             else
             {
@@ -115,7 +115,7 @@ namespace BlockFall.Enemies
                 go.transform.position = spawnPos;
                 BoxCollider col = go.AddComponent<BoxCollider>();
                 col.isTrigger = true;
-                col.size = new Vector3(1.14f, 1.14f, 1.14f);
+                col.size = Vector3.one * BoxVisualBuilder.DefaultSize;
                 go.AddComponent<Block>();
             }
             go.name = "Block_" + type;

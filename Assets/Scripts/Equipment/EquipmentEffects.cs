@@ -436,7 +436,7 @@ namespace BlockFall.Equipment
             int cleared = 0;
             foreach (Block block in blocks)
             {
-                if (block == null || block.isLanded) continue;
+                if (block == null || block.isLanded || block.IsHeld) continue;
                 Collider col = block.GetComponent<Collider>();
                 if (col != null && col.enabled)
                 {

@@ -16,8 +16,10 @@ keyboard + mouse playable.
   (see [docs/EXPANSION.md](docs/EXPANSION.md)); written and statically
   reviewed without Unity, first compile/Play is the desktop checklist
   in that doc
-- **Playfield:** drop zone 8 columns × 1.2 = **9.6 units** wide,
-  delivery zones at x = ±6.3, spawn height 8.2, camera design 16 × 9.6
+- **Playfield:** drop zone 11 columns × 0.95 = **10.45 units** wide,
+  boxes 0.88, delivery zones at x = ±6.6, spawn height 8.2, camera
+  design 20.8 × 11.7 (spacious framing: drop zone ≈ half the screen
+  width, Sorter visualScale 1.18 ≈ 22% of screen height)
 
 ## Controls
 
@@ -28,6 +30,8 @@ keyboard + mouse playable.
 | Jump | Space | A |
 | Crouch | Ctrl or S | Left stick down |
 | Catch | E or K (hold) | RB / right trigger (hold) |
+| Climb stack | Hold W/↑ + toward the stack; W/S climb up/down, toward at the top mantles on, away lets go, Space jumps off | Stick up + toward; same |
+| Lift topmost block | E/K at the climb top hang or stood on the stack top | RB / right trigger |
 | Headbutt | J (jump into a box from below) | Y |
 | Dash (i-frames) | L or Left Alt | LB |
 | Throw carried box | Hold F to aim, release to throw | Hold right-stick press |
@@ -36,6 +40,14 @@ keyboard + mouse playable.
 | EMP / Repair kit | Q / G | D-pad up / D-pad left |
 | Pause | Esc or P | Start |
 | P2 join (co-op) | Numpad 0 or Right Ctrl — then arrows drive a companion | Any button on a second gamepad |
+
+Boxes arrive by delivery drone: it flies in from far off-screen
+gripping the next box, hovers over its target column, drops it and
+flies away (the next courier is already inbound at high pace).
+Tall stacks can be climbed: grip the side, climb past whatever is
+stacked midway — landed Fire/Ice/Radiation/Magnetic boxes telegraph
+then bite on a cooldown while you grip past them, and Heavy Iron
+crushes your grip — then lift the topmost block with Catch.
 
 Box types: **Useful** (score), **Light** / **Medium** (headbutt or
 deliver), and the hazards **Heavy Iron** (3 damage, stuns), **Fire**
@@ -142,6 +154,11 @@ global Volume (subtle Bloom / Vignette / ColorAdjustments, profile at
 `Assets/_Project/Config/BF_PostProfile.asset`) with camera
 post-processing enabled, and grounding stays **blob shadows** (the
 warning telegraph disc + contact shading) rather than shadow maps.
+Depth pass on top of that: boxes get extruded top/side faces, bevelled
+corners, a painted front gradient and two-layer contact shadows, and
+the Sorter/warehouse share one fake light rig (warm key top-left, cool
+rim right — `BlockFallMaterials.KeyTint/RimTint`), all still URP Unlit
+on meshes, never Sprites/Default.
 Revisit the 3D-renderer switch as its own deliberate change with
 before/after screenshots — it is the fastest "looks professional"
 upgrade available once it can be eyeballed.
@@ -199,7 +216,7 @@ editor open to confirm nothing references them. Unity regenerates
 ## Tests & CI
 
 EditMode tests (`Assets/Tests/EditMode/`) cover box-data sanity, grid
-geometry (including the 9.6-wide drop zone), stage/score math, the
+geometry (including the 10.45-wide drop zone), stage/score math, the
 spawn-weight table, config defaults, the equipment catalog, and
 expansion pure logic (meta-Gear conversion, dash multiplier combine,
 sector catalog shape/width, upgrade costs, daily determinism). Run
