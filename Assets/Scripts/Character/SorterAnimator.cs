@@ -5,9 +5,16 @@ namespace BlockFall.Character
 {
 
     /// <summary>
-    /// Procedural animation for The Sorter — no Animator Controller, no clips.
-    /// Reads the Rigidbody velocity + a ground raycast (same approach as
-    /// PlayerController) and poses the parts built by SorterVisualBuilder.
+    /// Standard Unity 2.5D animation for The Sorter.
+    /// When an Animator with a controller (BlockFall/Build Sorter
+    /// Animator Controller) + .fbx model is assigned, this drives the
+    /// standard parameters Speed (0..1, SmoothDamp 0.08s from
+    /// Rigidbody.linearVelocity.x), IsGrounded, VelocityY, IsCarrying
+    /// (bool + Layer 1 upper-body carry weight 0..1) and the triggers
+    /// Headbutt/Hurt/Dash/Deliver. With no Animator assigned it falls
+    /// back to the clean 2-bone procedural rig (Hip->Knee->Shin->
+    /// side-facing boot, backward knee bend) built by
+    /// SorterVisualBuilder, so it walks like a human out of the box.
     ///
     /// Attach to the Player next to SorterVisualBuilder.
     /// Public triggers for gameplay code:
@@ -35,6 +42,10 @@ namespace BlockFall.Character
         public float limbSwingDegrees = 34f; // hip swing amplitude: hip = sin(phase) * 34
         public float blinkInterval = 3.2f;
 
+        [Header("Animator (optional; procedural fallback when unassigned)")]
+        [Tooltip("Leave empty to auto-find an Animator on this object or its children. Procedural rig runs only while no Animator controller is assigned.")]
+        public Animator animator;
+
         SorterVisualBuilder visual;
         Rigidbody rb;
         PlayerController controller;
@@ -56,6 +67,21 @@ namespace BlockFall.Character
         float dampedRunVel;
         const float StrideLength = 1.55f;
         float measuredSpeedX;
+
+        // Animator parameter hashes (standard 2.5D pipeline).
+        static readonly int SpeedHash = Animator.StringToHash("Speed");
+        static readonly int IsGroundedHash = Animator.StringToHash("IsGrounded");
+        static readonly int VelocityYHash = Animator.StringToHash("VelocityY");
+        static readonly int IsCarryingHash = Animator.StringToHash("IsCarrying");
+        static readonly int HeadbuttHash = Animator.StringToHash("Headbutt");
+        static readonly int HurtHash = Animator.StringToHash("Hurt");
+        static readonly int DashHash = Animator.StringToHash("Dash");
+        static readonly int DeliverHash = Animator.StringToHash("Deliver");
+        float animatorSpeed;      // damped 0..1 for the Speed parameter
+        float animatorSpeedVel;
+        float carryLayerWeight;   // damped 0..1 Layer 1 (upper-body carry)
+        float carryLayerVel;
+        bool HasAnimator => animator != null && animator.runtimeAnimatorController != null;
 
         // One-shot timers: <0 = inactive, else seconds elapsed.
         float headbuttT = -1f;
@@ -81,6 +107,7 @@ namespace BlockFall.Character
         void Awake()
         {
             visual = GetComponent<SorterVisualBuilder>();
+            if (animator == null) animator = GetComponentInChildren<Animator>(true);
             rb = GetComponent<Rigidbody>();
             controller = GetComponent<PlayerController>();
             interactor = GetComponent<PlayerInteractor>();
@@ -105,12 +132,14 @@ namespace BlockFall.Character
 
         public void PlayHeadbutt()
         {
+            if (HasAnimator) animator.SetTrigger(HeadbuttHash);
             headbuttT = 0f;
             hatFlashAmount = 1f;
         }
 
         public void PlayHurt()
         {
+            if (HasAnimator) animator.SetTrigger(HurtHash);
             hurtT = 0f;
             flashAmount = 1f;
         }
@@ -122,12 +151,14 @@ namespace BlockFall.Character
 
         public void PlayDeliver()
         {
+            if (HasAnimator) animator.SetTrigger(DeliverHash);
             deliverT = 0f;
             carrying = false;
         }
 
         public void PlayDash()
         {
+            if (HasAnimator) animator.SetTrigger(DashHash);
             dashT = 0f;
             dashFlashAmount = 1f;
         }
@@ -237,6 +268,15 @@ namespace BlockFall.Character
                 stridePhase = 0f; // start next step on contact frame, never mid-split
 
             runPhase = stridePhase * 2f * Mathf.PI;
+
+            // Real model assigned: Animator owns the pose; procedural
+            // rig below is fallback-only. Flashes still apply.
+            if (HasAnimator)
+            {
+                DriveAnimator(vel, grounded, dt);
+                ApplyFlashes();
+                return;
+            }
 
             // ---- compose pose ----
             float bodySquashY = 1f;
@@ -577,7 +617,6 @@ namespace BlockFall.Character
             visual.EyeR.localScale = new Vector3(1f, eyeScaleY, 1f);
 
             if (grounded) runDistance += speedX * dt;
-            DriveBillboard(vel, grounded, speedX, time);
             ApplyFlashes();
         }
 
@@ -588,34 +627,28 @@ namespace BlockFall.Character
             return t >= duration ? -1f : t;
         }
 
-        void DriveBillboard(Vector3 vel, bool grounded, float speedX, float time)
+        void DriveAnimator(Vector3 vel, bool grounded, float dt)
         {
-            SpriteBillboard bb = visual.Billboard;
-            if (bb == null) return;
-            int frame;
-            if (headbuttT >= 0f)
-                frame = 17 + Mathf.Min(3, (int)(headbuttT / HeadbuttDuration * 4f));
-            else if (!grounded && Mathf.Abs(vel.y) > 2.5f)
-                frame = vel.y > 2f ? 13 : 15;
-            else if (carrying || (interactor != null && interactor.IsCarrying))
-                // Carry-walk frames 25-32: carry upper body + run-cycle
-                // legs, distance-keyed like the run so legs move.
-                frame = dampedRun > 0.12f
-                    ? 25 + Mathf.FloorToInt(stridePhase * 8f) % 8 : 21;
-            else if (dampedRun > 0.12f)
-                // 8 frames per 1.55m stridePhase, same as carry-walk.
-                frame = 4 + Mathf.FloorToInt(stridePhase * 8f) % 8;
-            else
-                frame = (int)(time * 2f) % 4;
-            float bobY = (grounded && dampedRun > 0.12f) ? Mathf.Abs(Mathf.Sin(runPhase)) * 0.06f * dampedRun : 0f;
-            bb.SetBob(bobY); // quad only; contact shadow stays anchored
-            bb.SetFrame(frame, facing);
-            Color tint = Color.white;
-            if (flashAmount > 0f)
-                tint = Color.Lerp(tint, new Color(1f, 0.35f, 0.3f), flashAmount * 0.7f);
-            if (dashFlashAmount > 0f)
-                tint = Color.Lerp(tint, new Color(0.55f, 0.9f, 1f), dashFlashAmount * 0.5f);
-            bb.SetTint(tint);
+            float maxSpeed = controller != null
+                ? Mathf.Max(0.1f, controller.runSpeed) : 9f;
+            float target = Mathf.Clamp01(Mathf.Abs(vel.x) / maxSpeed);
+            animatorSpeed = Mathf.SmoothDamp(
+                animatorSpeed, target, ref animatorSpeedVel, 0.08f);
+            animator.SetFloat(SpeedHash, animatorSpeed);
+            animator.SetBool(IsGroundedHash, grounded);
+            animator.SetFloat(VelocityYHash, vel.y);
+            bool isCarrying = carrying
+                || (interactor != null && interactor.IsCarrying);
+            animator.SetBool(IsCarryingHash, isCarrying);
+            // Layer 1 = upper-body carry (Avatar Mask): legs keep
+            // running on the base layer, arms never desync.
+            if (animator.layerCount > 1)
+            {
+                carryLayerWeight = Mathf.SmoothDamp(
+                    carryLayerWeight, isCarrying ? 1f : 0f,
+                    ref carryLayerVel, 0.08f);
+                animator.SetLayerWeight(1, carryLayerWeight);
+            }
         }
 
         void ApplyFlashes()

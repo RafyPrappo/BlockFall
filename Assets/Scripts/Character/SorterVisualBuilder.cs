@@ -18,8 +18,9 @@ namespace BlockFall.Character
     /// Hat y=0.46, feet-anchored Body). Legs are 2-bone (hip y=0.74,
     /// thigh 0.36, knee child at y=-0.36, shin + boot with toe +X) and
     /// arms have elbow joints, so the run cycle bends instead of
-    /// swinging stiff limbs. The primitive rig is the default visual;
-    /// the generated sprite billboard is opt-in (useBillboard).
+    /// swinging stiff limbs. The primitive rig is the procedural fallback visual;
+    /// a real Animator + .fbx model replaces it when assigned
+    /// (SorterAnimator drives standard Animator parameters then).
     /// A slightly larger dark backing silhouette behind the body gives an
     /// outline read against the busy warehouse.
     ///
@@ -50,8 +51,6 @@ namespace BlockFall.Character
         [Tooltip("Overall visual scale. 1 = fills the 2-unit capsule; 1.18 = smaller against the arena stage, feet stay planted.")]
         public float visualScale = 1.18f;
 
-        [Tooltip("If true, the generated sprite billboard replaces the primitive rig. Default off: the articulated rig stays visible.")]
-        public bool useBillboard = false;
 
         // Part references (filled in Awake, used by SorterAnimator).
         public Transform VisualRoot { get; private set; }
@@ -70,7 +69,6 @@ namespace BlockFall.Character
         public Transform KneeL { get; private set; }       // child of LegL at (0,-0.36,0)
         public Transform KneeR { get; private set; }       // child of LegR at (0,-0.36,0)
         public Renderer[] AllRenderers { get; private set; }
-        public SpriteBillboard Billboard { get; private set; }
 
         // Palette: deepened for contrast against the blue-grey warehouse
         // (all channels capped below white by BlockFallMaterials).
@@ -149,17 +147,6 @@ namespace BlockFall.Character
             AllRenderers = VisualRoot.GetComponentsInChildren<Renderer>();
             foreach (Renderer r in AllRenderers) r.sortingOrder = 100;
 
-            // Opt-in only: generated sprite billboard replaces the
-            // primitive rig. Default (useBillboard=false) the rig
-            // stays visible and no billboard is created; shadow blobs
-            // live outside VisualRoot and stay visible either way.
-            if (useBillboard)
-            {
-                Billboard = SpriteBillboard.Create(transform, "Sorter", "sorter",
-                    33, 3.94f, -1.47f, -1.15f, 101);
-                if (Billboard != null)
-                    foreach (Renderer r in AllRenderers) r.enabled = false;
-            }
         }
 
         // Dark backing silhouette: same body plan, ~10% larger, pushed
