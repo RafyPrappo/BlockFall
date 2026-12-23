@@ -28,7 +28,7 @@ namespace BlockFall.Companions
 
         [Header("Flight")]
         [Tooltip("Off-screen entry/exit distance. Camera design half-width is 8.0, so 8.7 starts just off-screen.")]
-        public float entryDistance = 8.7f;
+        public float entryDistance = 7.6f;
         [Tooltip("Grip drop: box centre hangs this far under the hull, " +
                  "so hull hover = spawnY + gripDrop.")]
         public float gripDrop = 0.62f;
@@ -82,7 +82,7 @@ namespace BlockFall.Companions
         /// (shortest readable flight); centre columns alternate.</summary>
         public static float EntryXForTarget(float targetX,
                                             bool alternatePositive,
-                                            float entryDistance = 8.7f)
+                                            float entryDistance = 7.6f)
         {
             if (targetX > 0.3f) return entryDistance;
             if (targetX < -0.3f) return -entryDistance;
@@ -210,7 +210,7 @@ namespace BlockFall.Companions
             clawOpen = 0f;
             clawTarget = 0f;
             recoil = 0f;
-            transform.position = new Vector3(entryX, hoverY + 0.35f, laneZ);
+            transform.position = new Vector3(entryX, hoverY + 0.12f, laneZ);
             prevPosition = transform.position;
             velocity = Vector3.zero;
             gameObject.SetActive(true);
@@ -261,7 +261,7 @@ namespace BlockFall.Companions
                     float t = Mathf.Clamp01(stateTimer / flightDuration);
                     float e = DroneController.DeliveryEase(t);
                     pos.x = Mathf.Lerp(entryX, targetX, e);
-                    pos.y = Mathf.Lerp(hoverY + 0.35f, hoverY, e)
+                    pos.y = Mathf.Lerp(hoverY + 0.12f, hoverY, e)
                           + Mathf.Sin(e * Mathf.PI) * 0.12f;
                     if (t >= 1f)
                     {
@@ -287,7 +287,7 @@ namespace BlockFall.Companions
                     float t = Mathf.Clamp01(stateTimer / exitDuration);
                     float e = t * t; // accelerate away
                     pos.x = Mathf.Lerp(exitFrom.x, exitX, e);
-                    pos.y = Mathf.Lerp(exitFrom.y, hoverY + 0.45f, e)
+                    pos.y = Mathf.Lerp(exitFrom.y, hoverY + 0.18f, e)
                           + Mathf.Sin(e * Mathf.PI) * 0.15f;
                     if (t >= 1f)
                     {

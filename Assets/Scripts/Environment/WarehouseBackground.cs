@@ -189,17 +189,15 @@ namespace BlockFall.Environment
             foreLayer = Group("BF_BG_Foreground", -2.2f);
 
             PurgePersistedGuides();
-            bool backdrop = BuildBackdrop();
-            if (!backdrop)
-            {
-                BuildSkyline();
-                BuildBackWall();
-                BuildSideWallsAndRacking();
-                BuildWindowsAndShafts();
-                BuildCeilingAndConveyor();
-                BuildHangingSigns();
-                BuildLamps();
-            }
+            // Real geometry only. The generated photo backdrop was
+            // removed: it read as a pasted image with a yellow cast.
+            BuildSkyline();
+            BuildBackWall();
+            BuildSideWallsAndRacking();
+            BuildWindowsAndShafts();
+            BuildCeilingAndConveyor();
+            BuildHangingSigns();
+            BuildLamps();
             if (showOptimizerEye) BuildOptimizerScreen();
             BuildFloor();
             if (showZonePads)
@@ -208,46 +206,10 @@ namespace BlockFall.Environment
                 BuildZonePad(zoneCenterX, new Color(0.24f, 0.55f, 0.90f), "BoltsPad");
             }
             BuildDust();
-            // Foreground silhouettes read as black stepped bars over
-            // the photo backdrop; only use them in primitive mode.
-            if (!backdrop) BuildForeground();
+            // No foreground silhouettes: they read as empty brown/black
+            // boxes behind the companions.
         }
 
-
-        // Detailed generated warehouse backdrop filling the whole frame.
-        // Primitive architecture (racking uprights etc.) is skipped when
-        // it loads — those uprights/edge posts were the stray dotted
-        // teal lines at the arena edges.
-        bool BuildBackdrop()
-        {
-            Texture2D tex = BlockFallMaterials.LoadTexture("warehouse_backdrop");
-            if (tex == null) return false;
-            // Neutral-dim tint so the photo sits behind gameplay instead
-            // of reading as a pasted image at full brightness.
-            Material mat = BlockFallMaterials.MakeTextured(
-                "warehouse_backdrop", new Color(0.82f, 0.86f, 0.92f), // cool-neutral counter to warm photo
-                WallLow, 0.1f);
-            // Quad, not cube: cube -Z face UVs render the texture
-            // upside down (lamps at floor). Quad UVs are upright.
-            // Oversized vs the 16x9 design rect so parallax/camera
-            // director moves never expose an edge: no dead margins.
-            GameObject quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            quad.name = "WarehouseBackdrop";
-            quad.transform.SetParent(farLayer, false);
-            quad.transform.localPosition = new Vector3(0f, 4.6f, 1.5f);
-            quad.transform.localScale = new Vector3(27f, 15.2f, 1f);
-            Collider qc = quad.GetComponent<Collider>();
-            if (qc != null) DestroyImmediate(qc); // no deferred concave collider
-            Renderer qr = quad.GetComponent<Renderer>();
-            qr.sharedMaterial = mat;
-            qr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            qr.receiveShadows = false;
-            // Darken lower band so gameplay/boxes pop over the photo floor.
-            Box(farLayer, "BackdropFloorShade", new Vector3(0f, 0.55f, 1.2f),
-                new Vector3(21f, 1.5f, 0.05f),
-                BlockFallMaterials.MakeTransparent(new Color(0.03f, 0.04f, 0.07f, 0.32f)));
-            return true;
-        }
 
         // Kill guide/zone visuals persisted in the scene by older builds
         // (dotted teal zone-edge line, white ground band) at runtime too,
@@ -454,23 +416,6 @@ namespace BlockFall.Environment
                 Box(farLayer, "PanelInsetInner", new Vector3(s * 5.15f, 4.35f, -0.14f),
                     new Vector3(1.45f, 1.25f, 0.04f),
                     BlockFallMaterials.Shade(WallLow, 1.25f));
-                // Back-base crates (floor band occludes their feet).
-                System.Random brng = new System.Random(s < 0 ? 5 : 9);
-                for (int i = 0; i < 3; i++)
-                {
-                    float cw = 0.75f + (float)brng.NextDouble() * 0.35f;
-                    float ch = 0.65f + (float)brng.NextDouble() * 0.55f;
-                    float cx = s * (4.35f + i * 0.9f);
-                    Color cc = Color.Lerp(new Color(0.30f, 0.26f, 0.20f),
-                        new Color(0.24f, 0.30f, 0.38f), (float)brng.NextDouble());
-                    Box(farLayer, "BackCrate", new Vector3(cx, BackFloorY + ch * 0.5f, -0.15f),
-                        new Vector3(cw, ch, 0.4f),
-                        BlockFallMaterials.MakeTextured("crate_wood",
-                            Color.Lerp(Color.white, cc, 0.45f), cc, 0.3f));
-                    Box(farLayer, "BackCrateTop",
-                        new Vector3(cx, BackFloorY + ch - 0.04f, -0.37f),
-                        new Vector3(cw, 0.08f, 0.04f), BlockFallMaterials.Shade(cc, 1.3f));
-                }
             }
             // AO: dark band where wall meets floor and under the ceiling
             // girder, so the wall sits in the room instead of floating.
@@ -983,50 +928,15 @@ namespace BlockFall.Environment
 
         void BuildZonePad(float cx, Color color, string name)
         {
-            // Low trapezoid pad in floor perspective: wide front edge,
-            // narrow back edge, front/back rims, chevrons and a
-            // reflection streak on the front lip. No side edge beams
-            // and no corner posts/lights — those stood up at the zone
-            // edges and read as dashed vertical guide lines.
-            float frontW = zoneWidth + 0.25f;
-            float backW = zoneWidth * 0.72f;
-            float yF = FrontLipY + 0.04f, yB = 1.02f;
-            Material fill = BlockFallMaterials.MakeEmissive(
-                BlockFallMaterials.Shade(color, 0.42f), color, 0.75f);
-            Material edge = BlockFallMaterials.MakeEmissive(
-                BlockFallMaterials.Shade(color, 0.92f), color, 1.05f);
-            int strips = 4;
-            for (int i = 0; i < strips; i++)
-            {
-                float f0 = i / (float)strips, f1 = (i + 1) / (float)strips;
-                float w = Mathf.Lerp(frontW, backW, (f0 + f1) * 0.5f);
-                float y = Mathf.Lerp(yF, yB, (f0 + f1) * 0.5f);
-                float h = (yB - yF) / strips;
-                Box(floorLayer, name + "Fill", new Vector3(cx, y, 0f),
-                    new Vector3(w, h + 0.015f, 0.05f), fill);
-            }
-            Box(floorLayer, name + "EdgeFront", new Vector3(cx, yF, -0.06f),
-                new Vector3(frontW, 0.09f, 0.05f), edge);
-            Box(floorLayer, name + "EdgeBack", new Vector3(cx, yB, -0.06f),
-                new Vector3(backW, 0.07f, 0.05f), edge);
-            // Chevrons pointing into the pad (toward the back/companion).
-            for (int i = 0; i < 2; i++)
-            {
-                float y = 0.42f + i * 0.30f;
-                float w = Mathf.Lerp(frontW, backW, (y - yF) / (yB - yF)) * 0.30f;
-                Beam(floorLayer, name + "Chevron",
-                    new Vector2(cx - w, y - 0.11f), new Vector2(cx, y + 0.10f),
-                    0.075f, -0.07f, edge);
-                Beam(floorLayer, name + "Chevron",
-                    new Vector2(cx, y + 0.10f), new Vector2(cx + w, y - 0.11f),
-                    0.075f, -0.07f, edge);
-            }
-            // Front reflection streak only — no translucent light
-            // column standing over the pad/companion.
-            Sphere(floorLayer, name + "Reflection", new Vector3(cx, FrontLipY - 0.10f, -0.20f),
-                new Vector3(frontW * 0.9f, 0.16f, 0.04f),
-                BlockFallMaterials.MakeTransparent(
-                    new Color(color.r, color.g, color.b, 0.10f)));
+            // Flat dark steel delivery plate with a thin coloured
+            // front edge only. No trapezoid fill/chevrons: they read
+            // as a stray blue artifact under Bolts.
+            Box(floorLayer, name + "Plate", new Vector3(cx, 0.30f, 0.02f),
+                new Vector3(zoneWidth, 0.28f, 0.05f),
+                BlockFallMaterials.Make(new Color(0.10f,0.12f,0.16f),0.4f));
+            Box(floorLayer, name + "EdgeFront", new Vector3(cx, FrontLipY + 0.04f, -0.06f),
+                new Vector3(zoneWidth, 0.07f, 0.05f),
+                BlockFallMaterials.MakeEmissive(BlockFallMaterials.Shade(color,0.9f), color, 0.9f));
         }
 
         // ---------- atmosphere: dust, foreground ----------
@@ -1051,45 +961,6 @@ namespace BlockFall.Environment
                     new Vector3(sz, sz, sz), dustMat);
                 dustBase[i] = pos;
                 dustPhase[i] = (float)rng.NextDouble() * 6.28f;
-            }
-        }
-
-        void BuildForeground()
-        {
-            // Near-camera silhouettes cropped by the +/-9.0 screen
-            // edges: rack uprights, hanging hook/chain, stacked crates
-            // + a barrel in the bottom corners. They parallax most,
-            // which is what sells the depth. Innermost point (crate
-            // inner edge x +/-8.2) stays clear of the player clamp
-            // (+/-7.825) even at max parallax shift (0.31).
-            foreach (float s in new[] { -1f, 1f })
-            {
-                Box(foreLayer, "ForeUpright", new Vector3(s * 9.3f, 5.3f, 0f),
-                    new Vector3(0.95f, 12.4f, 0.4f), Silhouette);
-                Box(foreLayer, "ForeUprightEdge", new Vector3(s * 8.82f, 5.3f, -0.1f),
-                    new Vector3(0.07f, 12.4f, 0.1f), new Color(0.10f, 0.13f, 0.19f));
-                foreach (float by in new[] { 2.2f, 5.2f, 8.2f })
-                    Box(foreLayer, "ForeBeamStub", new Vector3(s * 9.05f, by, 0f),
-                        new Vector3(1.5f, 0.32f, 0.35f), Silhouette);
-                // Bottom-corner crate stack + barrel, cropped by the frame.
-                Box(foreLayer, "ForeCrate", new Vector3(s * 9.05f, 0.05f, 0f),
-                    new Vector3(1.7f, 1.05f, 0.5f), Silhouette);
-                Box(foreLayer, "ForeCrateTop", new Vector3(s * 9.2f, 0.98f, 0f),
-                    new Vector3(1.35f, 0.85f, 0.5f), Silhouette);
-                Box(foreLayer, "ForeCrateEdge", new Vector3(s * 8.22f, 0.05f, -0.12f),
-                    new Vector3(0.06f, 1.05f, 0.1f), new Color(0.10f, 0.13f, 0.19f));
-                Cylinder(foreLayer, "ForeBarrel", new Vector3(s * 8.85f, 0.0f, 0.1f),
-                    new Vector3(0.78f, 0.55f, 0.78f), Silhouette);
-                Cylinder(foreLayer, "ForeBarrelRim", new Vector3(s * 8.85f, 0.42f, 0.1f),
-                    new Vector3(0.82f, 0.05f, 0.82f), new Color(0.09f, 0.12f, 0.18f));
-                // Hanging chain + hook near the top corner.
-                for (int i = 0; i < 6; i++)
-                    Sphere(foreLayer, "ChainLink",
-                        new Vector3(s * 8.85f, 9.95f - i * 0.17f, 0f),
-                        new Vector3(0.09f, 0.13f, 0.05f), Silhouette);
-                Transform hook = Box(foreLayer, "Hook", new Vector3(s * 8.85f, 8.95f, 0f),
-                    new Vector3(0.09f, 0.34f, 0.07f), Silhouette);
-                hook.localRotation = Quaternion.Euler(0f, 0f, s * 28f);
             }
         }
 
