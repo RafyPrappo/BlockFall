@@ -1,0 +1,167 @@
+using System.Collections.Generic;
+using BlockFall.Boxes;
+using UnityEngine;
+
+namespace BlockFall.Sectors
+{
+    /// <summary>
+    /// The five campaign sectors. Built-in definitions are created in
+    /// code so the campaign runs with no assets and no editor setup;
+    /// if a SectorDefinition asset exists at
+    /// Resources/Sectors/Sector1..Sector5 it overrides the built-in
+    /// with the same sectorId (designer tuning path). Missing or
+    /// malformed assets degrade to the built-ins, never to a crash.
+    /// </summary>
+    public static class SectorCatalog
+    {
+        public const int SectorCount = 5;
+
+        static List<SectorDefinition> cached;
+
+        /// <summary>All sectors in campaign order (ids 1..5).</summary>
+        public static IReadOnlyList<SectorDefinition> All
+        {
+            get
+            {
+                if (cached == null) cached = Build();
+                return cached;
+            }
+        }
+
+        /// <summary>Sector by 1-based id; clamps into range, never null.</summary>
+        public static SectorDefinition Get(int sectorId)
+        {
+            IReadOnlyList<SectorDefinition> all = All;
+            int index = Mathf.Clamp(sectorId, 1, all.Count) - 1;
+            return all[index];
+        }
+
+        static List<SectorDefinition> Build()
+        {
+            var list = new List<SectorDefinition>(SectorCount);
+            for (int id = 1; id <= SectorCount; id++)
+            {
+                SectorDefinition def = null;
+                try
+                {
+                    def = Resources.Load<SectorDefinition>(
+                        "Sectors/Sector" + id);
+                }
+                catch (System.Exception)
+                {
+                    def = null; // fall through to the built-in
+                }
+                if (def == null) def = BuiltIn(id);
+                def.sectorId = id; // order is the catalog's, not the asset's
+                list.Add(def);
+            }
+            return list;
+        }
+
+        static SectorDefinition BuiltIn(int id)
+        {
+            var def = ScriptableObject.CreateInstance<SectorDefinition>();
+            def.name = "Sector" + id + " (built-in)";
+            switch (id)
+            {
+                case 1:
+                    def.displayName = "Warehouse";
+                    def.tagline = "The regular shift. Learn the ropes.";
+                    def.hazardDescription =
+                        "No tricks. Useful boxes to Rusty (left), " +
+                        "hazards to Bolts (right).";
+                    def.goalKind = SectorGoalKind.Score;
+                    def.goalValue = 300;
+                    def.parSeconds = 150f;
+                    def.hazard = SectorHazardKind.None;
+                    def.featuredConversion = 0f;
+                    def.spawnIntervalScale = 1f;
+                    def.hazardWeightDelta = 0f;
+                    def.paletteTint = new Color(1f, 0.85f, 0.60f, 0.08f);
+                    def.accent = new Color(1f, 0.62f, 0.16f);
+                    def.gearsReward = 20;
+                    break;
+
+                case 2:
+                    def.displayName = "Cold Storage";
+                    def.tagline = "Mind the floor. It minds you back.";
+                    def.hazardDescription =
+                        "Ice floor: you slide when you stop and drift " +
+                        "when you start. Ice boxes fall far more often.";
+                    def.goalKind = SectorGoalKind.Deliveries;
+                    def.goalValue = 14;
+                    def.parSeconds = 180f;
+                    def.hazard = SectorHazardKind.IceFloor;
+                    def.featuredType = BoxType.Ice;
+                    def.featuredConversion = 0.45f;
+                    def.spawnIntervalScale = 0.95f;
+                    def.hazardWeightDelta = 0.05f;
+                    def.paletteTint = new Color(0.55f, 0.80f, 1f, 0.16f);
+                    def.accent = new Color(0.45f, 0.80f, 1f);
+                    def.gearsReward = 30;
+                    break;
+
+                case 3:
+                    def.displayName = "Furnace Line";
+                    def.tagline = "The floor has somewhere to be.";
+                    def.hazardDescription =
+                        "Conveyor belts drag you and lone floor boxes " +
+                        "toward the delivery zones. Floor vents glow, " +
+                        "then blast flame: do not stand on one.";
+                    def.goalKind = SectorGoalKind.Survive;
+                    def.goalValue = 120;
+                    def.parSeconds = 0f; // survival IS the clock here
+                    def.hazard = SectorHazardKind.Furnace;
+                    def.featuredType = BoxType.Fire;
+                    def.featuredConversion = 0.40f;
+                    def.spawnIntervalScale = 0.90f;
+                    def.hazardWeightDelta = 0.08f;
+                    def.paletteTint = new Color(1f, 0.45f, 0.20f, 0.14f);
+                    def.accent = new Color(1f, 0.45f, 0.20f);
+                    def.gearsReward = 40;
+                    break;
+
+                case 4:
+                    def.displayName = "Magnetic Bay";
+                    def.tagline = "Straight lines are a rumour here.";
+                    def.hazardDescription =
+                        "Wall magnets bend falling boxes sideways as " +
+                        "they drop. Watch the curve, not the column. " +
+                        "Magnetic boxes fall far more often.";
+                    def.goalKind = SectorGoalKind.Score;
+                    def.goalValue = 500;
+                    def.parSeconds = 210f;
+                    def.hazard = SectorHazardKind.Magnetic;
+                    def.featuredType = BoxType.Magnetic;
+                    def.featuredConversion = 0.45f;
+                    def.spawnIntervalScale = 0.88f;
+                    def.hazardWeightDelta = 0.10f;
+                    def.paletteTint = new Color(0.65f, 0.45f, 1f, 0.14f);
+                    def.accent = new Color(0.70f, 0.50f, 1f);
+                    def.gearsReward = 50;
+                    break;
+
+                default: // 5
+                    def.displayName = "Blackout Depot";
+                    def.tagline = "The Optimizer turned the lights off.";
+                    def.hazardDescription =
+                        "Near darkness. Drone spotlights sweep the " +
+                        "floor and drop telegraphs burn extra bright. " +
+                        "Trust the glow.";
+                    def.goalKind = SectorGoalKind.Deliveries;
+                    def.goalValue = 16;
+                    def.parSeconds = 210f;
+                    def.hazard = SectorHazardKind.Blackout;
+                    def.featuredType = BoxType.Radiation;
+                    def.featuredConversion = 0.25f;
+                    def.spawnIntervalScale = 0.85f;
+                    def.hazardWeightDelta = 0.12f;
+                    def.paletteTint = new Color(0.10f, 0.15f, 0.35f, 0.20f);
+                    def.accent = new Color(1f, 0.85f, 0.35f);
+                    def.gearsReward = 75;
+                    break;
+            }
+            return def;
+        }
+    }
+}

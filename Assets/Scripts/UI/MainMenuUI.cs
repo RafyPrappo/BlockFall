@@ -1,3 +1,4 @@
+using BlockFall.Sectors;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 using UnityEngine;
@@ -66,15 +67,26 @@ namespace BlockFall.UI
                 44, BlockFallUI.Dim, centre, new Vector2(0f, 175f),
                 new Vector2(900f, 70f), TextAnchor.MiddleCenter, FontStyle.Italic);
 
+            // PLAY is the classic open-ended shift (Endless, bests
+            // recorded); SECTORS opens the campaign/daily/records.
             playButton = BlockFallUI.ChunkyButton(mainPanel.transform, "PlayButton",
-                "PLAY", centre, new Vector2(0f, 40f), new Vector2(460f, 96f),
-                BlockFallUI.Accent, () => SceneManager.LoadScene("GameScene"), 48);
+                "PLAY", centre, new Vector2(0f, 95f), new Vector2(460f, 96f),
+                BlockFallUI.Accent, () => SectorSession.StartEndless(), 48);
+            BlockFallUI.ChunkyButton(mainPanel.transform, "SectorsButton",
+                "SECTORS", centre, new Vector2(0f, -18f), new Vector2(460f, 84f),
+                new Color(0.22f, 0.28f, 0.38f), () => SectorSelectUI.Show(), 40);
             BlockFallUI.ChunkyButton(mainPanel.transform, "SettingsButton",
-                "SETTINGS", centre, new Vector2(0f, -85f), new Vector2(460f, 84f),
+                "SETTINGS", centre, new Vector2(0f, -128f), new Vector2(460f, 84f),
                 new Color(0.22f, 0.28f, 0.38f), ShowSettings, 40);
             BlockFallUI.ChunkyButton(mainPanel.transform, "QuitButton",
-                "QUIT", centre, new Vector2(0f, -200f), new Vector2(460f, 84f),
+                "QUIT", centre, new Vector2(0f, -238f), new Vector2(460f, 84f),
                 new Color(0.22f, 0.28f, 0.38f), Quit, 40);
+
+            BlockFallUI.Label(mainPanel.transform, "DailyHint",
+                DailyChallenge.Today.SummaryLine,
+                28, new Color(1f, 0.82f, 0.20f), new Vector2(0.5f, 0f),
+                new Vector2(0f, 140f), new Vector2(1200f, 44f),
+                TextAnchor.MiddleCenter, FontStyle.Italic);
 
             BlockFallUI.Label(mainPanel.transform, "ControlsHint",
                 "Move: A/D or Left Stick   |   Run: Shift or X/B   |   Jump: Space or A   |   Headbutt: J or Y   |   Catch: E or RB   |   Pause: Esc / Start",
