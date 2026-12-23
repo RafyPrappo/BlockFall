@@ -818,6 +818,13 @@ namespace BlockFall.Environment
         /// <summary>Thin box stretched between two picture-plane points —
         /// the workhorse for every converging/perspective line.</summary>
         Transform Beam(Transform parent, string name, Vector2 a, Vector2 b,
+                       float thickness, float z, Color color)
+        {
+            return Beam(parent, name, a, b, thickness, z,
+                BlockFallMaterials.Make(color, 0.3f));
+        }
+
+        Transform Beam(Transform parent, string name, Vector2 a, Vector2 b,
                        float thickness, float z, Material mat)
         {
             Vector2 mid = (a + b) * 0.5f;

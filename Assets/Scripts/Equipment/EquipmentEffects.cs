@@ -232,7 +232,7 @@ namespace BlockFall.Equipment
         {
             try
             {
-                foreach (Assembly asm in AppDomain.CurrentDomain.GetAssemblies())
+                foreach (Assembly asm in CurrentAssemblies.GetLoadedAssemblies())
                 {
                     Type t = asm.GetType("UnityEngine.Rendering.Universal.Light2D");
                     if (t == null) continue;
