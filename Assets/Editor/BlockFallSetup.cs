@@ -1,232 +1,422 @@
+using BlockFall.Audio;
+using BlockFall.Boxes;
+using BlockFall.Character;
+using BlockFall.Companions;
+using BlockFall.Config;
+using BlockFall.Environment;
+using BlockFall.Feel;
+using BlockFall.Gameplay;
+using BlockFall.Input;
+using BlockFall.UI;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
 
-/// <summary>
-/// One-click setup: BlockFall > Apply Everything (Menu+Game).
-/// Idempotent — safe to run twice. Removes its own previous BF_ objects,
-/// hides the old hand-built UI, attaches the new builders/components,
-/// retunes the playfield sizing, and fixes Build Settings order
-/// (MainMenu first, GameScene second, SampleScene removed).
-///
-/// Sizing (Arrafy's correction — drop zone neither too small nor big):
-/// 8 columns x 1.2 = 9.6 units wide, blockHeight 1.2, maxRows 7,
-/// block visual 1.14, spawnY 8.2, camera design 16 x 9.6 focus y 4.8,
-/// delivery zones centred x=+/-6.3 (~2.2 wide), ground resized to match.
-/// </summary>
-public static class BlockFallSetup
+namespace BlockFall.Editor
 {
-    const string MenuScene = "Assets/Scenes/MainMenu.unity";
-    const string GameScene = "Assets/Scenes/GameScene.unity";
 
-    [MenuItem("BlockFall/Apply Everything (Menu+Game)")]
-    public static void ApplyEverything()
+    /// <summary>
+    /// One-click setup: BlockFall > Apply Everything (Menu+Game).
+    /// Idempotent — safe to run twice. Removes its own previous BF_ objects,
+    /// hides the old hand-built UI, attaches the new builders/components,
+    /// retunes the playfield sizing, and fixes Build Settings order
+    /// (MainMenu first, GameScene second, SampleScene removed).
+    ///
+    /// Sizing (Arrafy's correction — drop zone neither too small nor big):
+    /// 8 columns x 1.2 = 9.6 units wide, blockHeight 1.2, maxRows 7,
+    /// block visual 1.14, spawnY 8.2, camera design 16 x 9.6 focus y 4.8,
+    /// delivery zones centred x=+/-6.3 (~2.2 wide), ground resized to match.
+    ///
+    /// v2 (professional pass): also creates the ScriptableObject config
+    /// assets under Assets/_Project/Config if missing (GameConfig +
+    /// one BoxData per box type, seeded with today's tuning — assigning
+    /// them changes no behaviour until deliberately tuned) and a global
+    /// post-processing Volume (Bloom / Vignette / ColorAdjustments)
+    /// with camera post-processing enabled. Renderer stays the URP 2D
+    /// renderer this pass (see README "Renderer decision"); grounding
+    /// shadows are blob shadows, not shadow maps.
+    ///
+    /// Companions/feel pass: also spawns Rusty + Bolts + the drop drone
+    /// (BF_Rusty / BF_Bolts / BF_Drone), the audio + feel singletons
+    /// (BF_AudioManager / BF_CameraShake / BF_HitStop / BF_ComboTracker /
+    /// BF_FeelDirector, plus BF_AudioManager in the menu) and the
+    /// PlayerInputReader on the Player. Every spawned object is BF_
+    /// prefixed at scene root, so CleanBFObjects removes the previous
+    /// run's copies and re-running stays idempotent; the singletons also
+    /// auto-create at runtime via Ensure() if setup was never run.
+    /// </summary>
+    public static class BlockFallSetup
     {
-        if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
-        ApplyMenu();
-        ApplyGame();
-        FixBuildSettings();
-        EditorSceneManager.OpenScene(MenuScene);
-        Debug.Log("[BlockFall] Apply Everything done. Press Play from MainMenu. " +
-                  "Drop zone 8x1.2=9.6 wide, zones at x=+/-6.3, spawnY 8.2.");
-        EditorUtility.DisplayDialog("BlockFall",
-            "Setup applied to MainMenu + GameScene.\n\n" +
-            "Press Play (MainMenu is open). Play/Settings/Quit, HUD, pause, " +
-            "game over, background and gameplay wiring are live.\n\n" +
-            "Safe to run this menu again any time.", "OK");
-    }
+        const string MenuScene = "Assets/Scenes/MainMenu.unity";
+        const string GameScene = "Assets/Scenes/GameScene.unity";
+        const string ConfigFolder = "Assets/_Project/Config";
+        const string GameConfigPath = ConfigFolder + "/GameConfig.asset";
+        const string PostProfilePath = ConfigFolder + "/BF_PostProfile.asset";
 
-    [MenuItem("BlockFall/Apply Main Menu Only")]
-    public static void ApplyMenuOnly()
-    {
-        if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
-        ApplyMenu();
-        EditorSceneManager.OpenScene(MenuScene);
-    }
-
-    [MenuItem("BlockFall/Apply Game Scene Only")]
-    public static void ApplyGameOnly()
-    {
-        if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
-        ApplyGame();
-        EditorSceneManager.OpenScene(GameScene);
-    }
-
-    // ---------- MainMenu ----------
-
-    static void ApplyMenu()
-    {
-        Scene scene = EditorSceneManager.OpenScene(MenuScene);
-        CleanBFObjects();
-        HideByName("Canvas");       // old hand-built menu UI
-        HideByName("MenuManager");  // old MainMenu.cs driver
-
-        GameObject bg = new GameObject("BF_Background");
-        WarehouseBackground warehouse = bg.AddComponent<WarehouseBackground>();
-        warehouse.showZonePads = false; // menu: eye + shelves, no delivery pads
-
-        GameObject menu = new GameObject("BF_MainMenu");
-        menu.AddComponent<MainMenuUI>();
-
-        Camera cam = Camera.main;
-        if (cam != null)
+        [MenuItem("BlockFall/Apply Everything (Menu+Game)")]
+        public static void ApplyEverything()
         {
-            cam.orthographic = true;
-            cam.orthographicSize = 4.8f;
-            cam.transform.position = new Vector3(0f, 4.8f, -10f);
-            cam.backgroundColor = new Color(0.10f, 0.13f, 0.19f);
-        }
-        EditorSceneManager.MarkSceneDirty(scene);
-        EditorSceneManager.SaveScene(scene);
-    }
-
-    // ---------- GameScene ----------
-
-    static void ApplyGame()
-    {
-        Scene scene = EditorSceneManager.OpenScene(GameScene);
-        CleanBFObjects();
-        HideByName("Canvas"); // old HUD skeleton (Score/Gears hardcoded)
-
-        // Playfield sizing: single source of truth on GridManager.
-        GridManager grid = Object.FindFirstObjectByType<GridManager>();
-        if (grid != null)
-        {
-            grid.columns = 8;
-            grid.maxRows = 7;
-            grid.columnWidth = 1.2f;
-            grid.blockHeight = 1.2f;
-            grid.groundY = 0.15f;
-            EditorUtility.SetDirty(grid);
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            ApplyMenu();
+            ApplyGame();
+            FixBuildSettings();
+            EditorSceneManager.OpenScene(MenuScene);
+            Debug.Log("[BlockFall] Apply Everything done. Press Play from MainMenu. " +
+                      "Drop zone 8x1.2=9.6 wide, zones at x=+/-6.3, spawnY 8.2.");
+            EditorUtility.DisplayDialog("BlockFall",
+                "Setup applied to MainMenu + GameScene.\n\n" +
+                "Press Play (MainMenu is open). Play/Settings/Quit, HUD, pause, " +
+                "game over, background, Rusty, Bolts, the drop drone, audio/feel " +
+                "and gameplay wiring are live.\n\n" +
+                "Safe to run this menu again any time.", "OK");
         }
 
-        BlockSpawner spawner = Object.FindFirstObjectByType<BlockSpawner>();
-        if (spawner != null)
+        [MenuItem("BlockFall/Apply Main Menu Only")]
+        public static void ApplyMenuOnly()
         {
-            spawner.spawnY = 8.2f;
-            spawner.spawnInterval = 2f;
-            EditorUtility.SetDirty(spawner);
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            ApplyMenu();
+            EditorSceneManager.OpenScene(MenuScene);
         }
 
-        CameraFitter fitter = Object.FindFirstObjectByType<CameraFitter>();
-        if (fitter != null)
+        [MenuItem("BlockFall/Apply Game Scene Only")]
+        public static void ApplyGameOnly()
         {
-            fitter.designWidth = 16f;
-            fitter.designHeight = 9.6f;
-            fitter.focusPoint = new Vector2(0f, 4.8f);
-            EditorUtility.SetDirty(fitter);
-        }
-        Camera cam = Camera.main;
-        if (cam != null) cam.backgroundColor = new Color(0.10f, 0.13f, 0.19f);
-
-        // Ground: span the 16-wide design rect, top face at y=0.15.
-        GameObject ground = GameObject.Find("Ground");
-        if (ground != null)
-        {
-            ground.transform.position = new Vector3(0f, 0f, 0f);
-            ground.transform.localScale = new Vector3(16.4f, 0.3f, 1f);
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            ApplyGame();
+            EditorSceneManager.OpenScene(GameScene);
         }
 
-        // Delivery zones: centred +/-6.3, ~2.2 wide, visuals resized.
-        PlaceZone("LeftZone", -6.3f);
-        PlaceZone("RightZone", 6.3f);
+        // ---------- MainMenu ----------
 
-        // Player: Sorter visual + animator + status + interactor.
-        GameObject player = GameObject.FindGameObjectWithTag("Player");
-        if (player != null)
+        static void ApplyMenu()
         {
-            SorterVisualBuilder visual = Ensure<SorterVisualBuilder>(player);
-            visual.hideExistingRenderers = true;
-            Ensure<SorterAnimator>(player);
-            Ensure<PlayerStatus>(player);
-            PlayerInteractor interactor = Ensure<PlayerInteractor>(player);
-            interactor.zoneHalfWidth = 1.15f;
-            PlayerController controller = player.GetComponent<PlayerController>();
-            if (controller != null)
+            Scene scene = EditorSceneManager.OpenScene(MenuScene);
+            CleanBFObjects();
+            HideByName("Canvas");       // old hand-built menu UI
+            HideByName("MenuManager");  // old MainMenu.cs driver
+
+            GameObject bg = new GameObject("BF_Background");
+            WarehouseBackground warehouse = bg.AddComponent<WarehouseBackground>();
+            warehouse.showZonePads = false; // menu: eye + shelves, no delivery pads
+
+            GameObject menu = new GameObject("BF_MainMenu");
+            menu.AddComponent<MainMenuUI>();
+
+            // Menu music/ambience/clicks (DontDestroyOnLoad at runtime, so
+            // it carries into GameScene; the game scene copy then dedupes).
+            GameObject menuAudio = new GameObject("BF_AudioManager");
+            menuAudio.AddComponent<AudioManager>();
+
+            Camera cam = Camera.main;
+            if (cam != null)
             {
-                controller.jumpForce = 7.6f; // clears 2 blocks (2.4u)
-                controller.groundCheckDistance = 0.9f; // scene value 0.75 is too short: jump/catch/push never register grounded
-                EditorUtility.SetDirty(controller);
+                cam.orthographic = true;
+                cam.orthographicSize = 4.8f;
+                cam.transform.position = new Vector3(0f, 4.8f, -10f);
+                cam.backgroundColor = new Color(0.10f, 0.13f, 0.19f);
             }
-            // Keep the player inside the 16-wide field.
-            Rigidbody rb = player.GetComponent<Rigidbody>();
-            if (rb != null) rb.constraints = RigidbodyConstraints.FreezePositionZ
-                                           | RigidbodyConstraints.FreezeRotation;
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
         }
 
-        GameObject gm = new GameObject("BF_GameManager");
-        gm.AddComponent<GameManager>();
-        GameObject hud = new GameObject("BF_HUD");
-        hud.AddComponent<GameHUD>();
-        GameObject bg = new GameObject("BF_Background");
-        WarehouseBackground warehouse = bg.AddComponent<WarehouseBackground>();
-        warehouse.showZonePads = true;
-        warehouse.zoneCenterX = 6.3f;
-        warehouse.zoneWidth = 2.2f;
-        warehouse.dropZoneHalfWidth = 4.8f;
+        // ---------- GameScene ----------
 
-        EditorSceneManager.MarkSceneDirty(scene);
-        EditorSceneManager.SaveScene(scene);
-    }
+        static void ApplyGame()
+        {
+            Scene scene = EditorSceneManager.OpenScene(GameScene);
+            CleanBFObjects();
+            HideByName("Canvas"); // old HUD skeleton (Score/Gears hardcoded)
 
-    static void PlaceZone(string name, float x)
-    {
-        GameObject zone = GameObject.Find(name);
-        if (zone == null)
-        {
-            zone = new GameObject(name);
-        }
-        zone.transform.position = new Vector3(x, 0f, 0f);
-        BoxCollider zoneCol = zone.GetComponent<BoxCollider>();
-        if (zoneCol != null)
-        {
-            zoneCol.isTrigger = true;
-            zoneCol.size = new Vector3(2.2f, 3f, 1f);
-            EditorUtility.SetDirty(zoneCol);
-        }
-        foreach (Transform child in zone.GetComponentsInChildren<Transform>(true))
-        {
-            if (child.name == "ZoneVisual")
+            GameConfig config = EnsureConfigAssets();
+
+            // Playfield sizing: GameConfig asset is the source of truth
+            // (defaults = the settled 8 x 1.2 = 9.6 drop zone).
+            GridManager grid = Object.FindFirstObjectByType<GridManager>();
+            if (grid != null)
             {
-                child.localPosition = new Vector3(0f, 0.05f, 0f);
-                child.localScale = new Vector3(2.2f, 0.1f, 1f);
+                config.ApplyTo(grid);
+                EditorUtility.SetDirty(grid);
+            }
+
+            BlockSpawner spawner = Object.FindFirstObjectByType<BlockSpawner>();
+            if (spawner != null)
+            {
+                spawner.config = config;
+                config.ApplyTo(spawner);
+                EditorUtility.SetDirty(spawner);
+            }
+
+            CameraFitter fitter = Object.FindFirstObjectByType<CameraFitter>();
+            if (fitter != null)
+            {
+                fitter.designWidth = 16f;
+                fitter.designHeight = 9.6f;
+                fitter.focusPoint = new Vector2(0f, 4.8f);
+                EditorUtility.SetDirty(fitter);
+            }
+            Camera cam = Camera.main;
+            if (cam != null)
+            {
+                cam.backgroundColor = new Color(0.10f, 0.13f, 0.19f);
+                EnableCameraPostProcessing(cam);
+            }
+            EnsureGlobalVolume();
+
+            // Ground: span the 16-wide design rect, top face at y=0.15.
+            GameObject ground = GameObject.Find("Ground");
+            if (ground != null)
+            {
+                ground.transform.position = new Vector3(0f, 0f, 0f);
+                ground.transform.localScale = new Vector3(16.4f, 0.3f, 1f);
+            }
+
+            // Delivery zones: centred +/-6.3, ~2.2 wide, visuals resized.
+            PlaceZone("LeftZone", -6.3f);
+            PlaceZone("RightZone", 6.3f);
+
+            // Player: Sorter visual + animator + status + interactor.
+            GameObject player = GameObject.FindGameObjectWithTag("Player");
+            if (player != null)
+            {
+                SorterVisualBuilder visual = Ensure<SorterVisualBuilder>(player);
+                visual.hideExistingRenderers = true;
+                Ensure<SorterAnimator>(player);
+                Ensure<PlayerStatus>(player);
+                Ensure<PlayerInputReader>(player); // Input System actions + rumble
+                PlayerInteractor interactor = Ensure<PlayerInteractor>(player);
+                interactor.zoneHalfWidth = 1.15f;
+                PlayerController controller = player.GetComponent<PlayerController>();
+                if (controller != null)
+                {
+                    controller.jumpForce = 7.6f; // clears 2 blocks (2.4u)
+                    controller.groundCheckDistance = 0.9f; // scene value 0.75 is too short: jump/catch/push never register grounded
+                    EditorUtility.SetDirty(controller);
+                }
+                // Keep the player inside the 16-wide field.
+                Rigidbody rb = player.GetComponent<Rigidbody>();
+                if (rb != null) rb.constraints = RigidbodyConstraints.FreezePositionZ
+                                               | RigidbodyConstraints.FreezeRotation;
+            }
+
+            GameObject gm = new GameObject("BF_GameManager");
+            GameManager gameManager = gm.AddComponent<GameManager>();
+            gameManager.config = config;
+            config.ApplyTo(gameManager);
+            GameObject hud = new GameObject("BF_HUD");
+            hud.AddComponent<GameHUD>();
+
+            // Audio + feel singletons (each also auto-creates at runtime
+            // via Ensure() if this setup was never run; CleanBFObjects
+            // above removes previous copies, so re-running stays idempotent).
+            GameObject audio = new GameObject("BF_AudioManager");
+            audio.AddComponent<AudioManager>();
+            GameObject shake = new GameObject("BF_CameraShake");
+            shake.AddComponent<CameraShake>();
+            GameObject hitStop = new GameObject("BF_HitStop");
+            hitStop.AddComponent<HitStop>();
+            GameObject combo = new GameObject("BF_ComboTracker");
+            combo.AddComponent<ComboTracker>();
+            GameObject feel = new GameObject("BF_FeelDirector");
+            feel.AddComponent<FeelDirector>();
+
+            GameObject bg = new GameObject("BF_Background");
+            WarehouseBackground warehouse = bg.AddComponent<WarehouseBackground>();
+            warehouse.showZonePads = true;
+            warehouse.zoneCenterX = 6.3f;
+            warehouse.zoneWidth = 2.2f;
+            warehouse.dropZoneHalfWidth = 4.8f;
+
+            // Companions + drop drone. BF_ prefixed, so CleanBFObjects above
+            // removes the previous run's copies: re-running stays idempotent.
+            // Companions stand just behind/outside their zone pads (z = 0.55)
+            // so the player delivers in front of them, angled toward centre.
+            GameObject rusty = new GameObject("BF_Rusty");
+            rusty.transform.position = new Vector3(-6.55f, 0.15f, 0.55f);
+            rusty.transform.rotation = Quaternion.Euler(0f, -16f, 0f);
+            rusty.AddComponent<RustyVisualBuilder>();
+            rusty.AddComponent<CompanionAnimator>();
+            rusty.AddComponent<RustyCompanion>();
+
+            GameObject bolts = new GameObject("BF_Bolts");
+            bolts.transform.position = new Vector3(6.55f, 0.15f, 0.55f);
+            bolts.transform.rotation = Quaternion.Euler(0f, 16f, 0f);
+            bolts.AddComponent<BoltsVisualBuilder>();
+            bolts.AddComponent<CompanionAnimator>();
+            bolts.AddComponent<BoltsCompanion>();
+
+            // Drone hovers at y = 9.0 (inside the 9.6 camera rect), z = 0.3
+            // behind the play plane; its carried-box anchor cancels the z.
+            GameObject drone = new GameObject("BF_Drone");
+            drone.transform.position = new Vector3(0f, 9.0f, 0.3f);
+            drone.AddComponent<DroneVisualBuilder>();
+            drone.AddComponent<DroneController>();
+
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+        }
+
+        // ---------- config assets + post-processing (v2) ----------
+
+        /// <summary>
+        /// Create Assets/_Project/Config/GameConfig.asset and one
+        /// BoxData_&lt;Type&gt;.asset per box type if missing, seeded with
+        /// the current tuning. Existing assets are never overwritten, so
+        /// designer edits survive re-running setup.
+        /// </summary>
+        static GameConfig EnsureConfigAssets()
+        {
+            EnsureFolder("Assets/_Project");
+            EnsureFolder(ConfigFolder);
+
+            GameConfig config =
+                AssetDatabase.LoadAssetAtPath<GameConfig>(GameConfigPath);
+            if (config == null)
+            {
+                config = ScriptableObject.CreateInstance<GameConfig>();
+                AssetDatabase.CreateAsset(config, GameConfigPath);
+            }
+
+            foreach (BoxType type in System.Enum.GetValues(typeof(BoxType)))
+            {
+                string path = ConfigFolder + "/BoxData_" + type + ".asset";
+                if (AssetDatabase.LoadAssetAtPath<BoxData>(path) != null) continue;
+                BoxData data = ScriptableObject.CreateInstance<BoxData>();
+                data.CopyFrom(BoxTypes.Get(type));
+                AssetDatabase.CreateAsset(data, path);
+            }
+
+            AssetDatabase.SaveAssets();
+            return config;
+        }
+
+        static void EnsureFolder(string path)
+        {
+            if (AssetDatabase.IsValidFolder(path)) return;
+            int slash = path.LastIndexOf('/');
+            AssetDatabase.CreateFolder(path.Substring(0, slash),
+                                       path.Substring(slash + 1));
+        }
+
+        static void EnableCameraPostProcessing(Camera cam)
+        {
+            UniversalAdditionalCameraData data =
+                cam.GetUniversalAdditionalCameraData();
+            if (data != null) data.renderPostProcessing = true;
+        }
+
+        /// <summary>
+        /// Global Volume with a subtle Bloom / Vignette /
+        /// ColorAdjustments profile (asset under _Project/Config,
+        /// created once, then left alone for hand-tuning). The BF_
+        /// object is recreated each Apply run like the other BF_
+        /// objects; the profile asset persists.
+        /// </summary>
+        static void EnsureGlobalVolume()
+        {
+            EnsureFolder("Assets/_Project");
+            EnsureFolder(ConfigFolder);
+
+            VolumeProfile profile =
+                AssetDatabase.LoadAssetAtPath<VolumeProfile>(PostProfilePath);
+            if (profile == null)
+            {
+                profile = ScriptableObject.CreateInstance<VolumeProfile>();
+                AssetDatabase.CreateAsset(profile, PostProfilePath);
+
+                Bloom bloom = profile.Add<Bloom>(true);
+                bloom.threshold.overrideState = true;
+                bloom.threshold.value = 1.0f;
+                bloom.intensity.overrideState = true;
+                bloom.intensity.value = 0.35f;
+
+                Vignette vignette = profile.Add<Vignette>(true);
+                vignette.intensity.overrideState = true;
+                vignette.intensity.value = 0.22f;
+                vignette.smoothness.overrideState = true;
+                vignette.smoothness.value = 0.45f;
+
+                ColorAdjustments grade = profile.Add<ColorAdjustments>(true);
+                grade.postExposure.overrideState = true;
+                grade.postExposure.value = 0f;
+                grade.contrast.overrideState = true;
+                grade.contrast.value = 8f;
+                grade.saturation.overrideState = true;
+                grade.saturation.value = 6f;
+
+                EditorUtility.SetDirty(profile);
+                AssetDatabase.SaveAssets();
+            }
+
+            GameObject go = new GameObject("BF_GlobalVolume");
+            Volume volume = go.AddComponent<Volume>();
+            volume.isGlobal = true;
+            volume.priority = 0f;
+            volume.weight = 1f;
+            volume.sharedProfile = profile;
+        }
+
+        static void PlaceZone(string name, float x)
+        {
+            GameObject zone = GameObject.Find(name);
+            if (zone == null)
+            {
+                zone = new GameObject(name);
+            }
+            zone.transform.position = new Vector3(x, 0f, 0f);
+            BoxCollider zoneCol = zone.GetComponent<BoxCollider>();
+            if (zoneCol != null)
+            {
+                zoneCol.isTrigger = true;
+                zoneCol.size = new Vector3(2.2f, 3f, 1f);
+                EditorUtility.SetDirty(zoneCol);
+            }
+            foreach (Transform child in zone.GetComponentsInChildren<Transform>(true))
+            {
+                if (child.name == "ZoneVisual")
+                {
+                    child.localPosition = new Vector3(0f, 0.05f, 0f);
+                    child.localScale = new Vector3(2.2f, 0.1f, 1f);
+                }
             }
         }
-    }
 
-    // ---------- helpers ----------
+        // ---------- helpers ----------
 
-    static T Ensure<T>(GameObject go) where T : Component
-    {
-        T c = go.GetComponent<T>();
-        return c != null ? c : go.AddComponent<T>();
-    }
-
-    static void HideByName(string name)
-    {
-        GameObject go = GameObject.Find(name);
-        if (go != null) go.SetActive(false);
-    }
-
-    /// <summary>Remove objects from a previous Apply run (BF_ prefix).</summary>
-    static void CleanBFObjects()
-    {
-        foreach (GameObject go in Object.FindObjectsByType<GameObject>(
-                     FindObjectsInactive.Include, FindObjectsSortMode.None))
+        static T Ensure<T>(GameObject go) where T : Component
         {
-            if (go != null && go.name.StartsWith("BF_")
-                && go.transform.parent == null)
-                Object.DestroyImmediate(go);
+            T c = go.GetComponent<T>();
+            return c != null ? c : go.AddComponent<T>();
         }
-    }
 
-    static void FixBuildSettings()
-    {
-        EditorBuildSettings.scenes = new[]
+        static void HideByName(string name)
         {
-            new EditorBuildSettingsScene(MenuScene, true),
-            new EditorBuildSettingsScene(GameScene, true),
-        };
+            GameObject go = GameObject.Find(name);
+            if (go != null) go.SetActive(false);
+        }
+
+        /// <summary>Remove objects from a previous Apply run (BF_ prefix).</summary>
+        static void CleanBFObjects()
+        {
+            foreach (GameObject go in Object.FindObjectsByType<GameObject>(
+                         FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                if (go != null && go.name.StartsWith("BF_")
+                    && go.transform.parent == null)
+                    Object.DestroyImmediate(go);
+            }
+        }
+
+        static void FixBuildSettings()
+        {
+            EditorBuildSettings.scenes = new[]
+            {
+                new EditorBuildSettingsScene(MenuScene, true),
+                new EditorBuildSettingsScene(GameScene, true),
+            };
+        }
     }
 }

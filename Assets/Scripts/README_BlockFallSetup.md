@@ -113,3 +113,15 @@ Pre-character state is tagged **`checkpoint-2026-12-23-pre-character`**
   **Universal Render Pipeline/Unlit** and **Particles/Unlit** to
   **Project Settings → Graphics → Always Included Shaders** first,
   or boxes/character/effects can render magenta in the build.
+
+## Professional pass (Apply Everything v2)
+Setup now also: creates GameConfig + BoxData assets in Assets/_Project/Config
+(never overwrites hand tuning), a global post-processing Volume (bloom,
+vignette, colour grade), Rusty/Bolts companions and the ceiling drone, and
+the audio/feel systems (AudioManager, camera shake, hit-stop, combos).
+Everything is BF_-prefixed and idempotent: re-running cleans and rebuilds
+only its own objects. Companions: Rusty (left) takes useful boxes for
+Score, Bolts (right) recycles hazards for Gears; launched boxes can damage
+them, correct deliveries heal them, offline companions pay half reward
+until they reboot. Controls add Headbutt (J / gamepad Y) and Catch
+(E / RB); pause Esc/P/Start. Music/SFX sliders drive the audio buses.

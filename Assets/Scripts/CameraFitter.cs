@@ -1,46 +1,50 @@
 using UnityEngine;
 
-[RequireComponent(typeof(Camera))]
-public class CameraFitter : MonoBehaviour
+namespace BlockFall.Environment
 {
-    [Header("Design Rect (world units)")]
-    public float designWidth = 16f;
-    public float designHeight = 9f;
 
-    [Header("Camera Focus Point")]
-    public Vector2 focusPoint = new Vector2(0f, 4.5f);
-
-    private Camera cam;
-    private int lastW, lastH;
-
-    void Awake()
+    [RequireComponent(typeof(Camera))]
+    public class CameraFitter : MonoBehaviour
     {
-        cam = GetComponent<Camera>();
-        cam.orthographic = true;
-        Apply();
-    }
+        [Header("Design Rect (world units)")]
+        public float designWidth = 16f;
+        public float designHeight = 9f;
 
-    void Update()
-    {
-        // Re-apply if window is resized (Editor) or rotated (device)
-        if (Screen.width != lastW || Screen.height != lastH)
+        [Header("Camera Focus Point")]
+        public Vector2 focusPoint = new Vector2(0f, 4.5f);
+
+        private Camera cam;
+        private int lastW, lastH;
+
+        void Awake()
+        {
+            cam = GetComponent<Camera>();
+            cam.orthographic = true;
             Apply();
-    }
+        }
 
-    void Apply()
-    {
-        lastW = Screen.width;
-        lastH = Screen.height;
+        void Update()
+        {
+            // Re-apply if window is resized (Editor) or rotated (device)
+            if (Screen.width != lastW || Screen.height != lastH)
+                Apply();
+        }
 
-        float screenAspect = (float)Screen.width / Screen.height;
+        void Apply()
+        {
+            lastW = Screen.width;
+            lastH = Screen.height;
 
-        // Ortho size = half the visible vertical world units
-        float sizeFromHeight = designHeight / 2f;
-        float sizeFromWidth  = designWidth / (2f * screenAspect);
+            float screenAspect = (float)Screen.width / Screen.height;
 
-        // Take the larger so BOTH dimensions are guaranteed visible
-        cam.orthographicSize = Mathf.Max(sizeFromHeight, sizeFromWidth);
+            // Ortho size = half the visible vertical world units
+            float sizeFromHeight = designHeight / 2f;
+            float sizeFromWidth  = designWidth / (2f * screenAspect);
 
-        transform.position = new Vector3(focusPoint.x, focusPoint.y, -10f);
+            // Take the larger so BOTH dimensions are guaranteed visible
+            cam.orthographicSize = Mathf.Max(sizeFromHeight, sizeFromWidth);
+
+            transform.position = new Vector3(focusPoint.x, focusPoint.y, -10f);
+        }
     }
 }

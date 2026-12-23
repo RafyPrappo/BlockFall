@@ -1,57 +1,83 @@
-using UnityEngine;
+using BlockFall.Audio;
+using BlockFall.Effects;
+using BlockFall.Feel;
+using BlockFall.Gameplay;
+using BlockFall.Input;
 using UnityEngine.UI;
+using UnityEngine;
 
-public class PlayerHealth : MonoBehaviour
+namespace BlockFall.Character
 {
-    public int maxHP = 10;
-    public int currentHP;
 
-    [Header("HUD")]
-    public Image[] hpBoxes;
-    public Color fullColor  = new Color(0.3f, 1f, 0.4f);
-    public Color emptyColor = new Color(0.15f, 0.15f, 0.15f, 0.5f);
-
-    private void Start()
+    public class PlayerHealth : MonoBehaviour
     {
-        currentHP = maxHP;
-        UpdateHUD();
-    }
+        public int maxHP = 10;
+        public int currentHP;
 
-    public void TakeDamage(int amount)
-    {
-        if (amount <= 0 || currentHP <= 0) return;
-        currentHP = Mathf.Max(0, currentHP - amount);
-        UpdateHUD();
-        SorterAnimator anim = GetComponent<SorterAnimator>();
-        if (anim != null) anim.PlayHurt();
-        BlockFallEffects.HurtBurst(transform.position + Vector3.up * 0.8f);
-        BlockFallEffects.FloatingText(transform.position + Vector3.up * 1.5f,
-            "-" + amount, new Color(1f, 0.4f, 0.35f), 1f);
-        if (currentHP <= 0)
-            Die();
-    }
+        [Header("HUD")]
+        public Image[] hpBoxes;
+        public Color fullColor  = new Color(0.3f, 1f, 0.4f);
+        public Color emptyColor = new Color(0.15f, 0.15f, 0.15f, 0.5f);
 
-    public void Heal(int amount)
-    {
-        currentHP = Mathf.Min(maxHP, currentHP + amount);
-        UpdateHUD();
-    }
-
-    private void UpdateHUD()
-    {
-        if (hpBoxes == null) return;
-        for (int i = 0; i < hpBoxes.Length; i++)
+        private void Start()
         {
-            hpBoxes[i].color = (i < currentHP) ? fullColor : emptyColor;
+            currentHP = maxHP;
+            UpdateHUD();
         }
-    }
 
-    private void Die()
-    {
-        Debug.Log("Player died");
-        GameManager gm = GameManager.Instance;
-        if (gm != null) gm.GameOver(); // panel with Restart/Menu (GameHUD)
-        else UnityEngine.SceneManagement.SceneManager.LoadScene(
-            UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex);
+        /// <summary>major=false for status ticks (burn, radiation bite):
+        /// soft sting only, no hit-stop/shake/combo loss every second.</summary>
+        public void TakeDamage(int amount, bool major = true)
+        {
+            if (amount <= 0 || currentHP <= 0) return;
+            currentHP = Mathf.Max(0, currentHP - amount);
+            UpdateHUD();
+            SorterAnimator anim = GetComponent<SorterAnimator>();
+            if (anim != null) anim.PlayHurt();
+            if (major)
+            {
+                AudioManager.SfxAt(SfxId.Hurt, transform.position, 1f);
+                AudioManager.Ensure().DuckMusic(0.45f, 0.45f);
+                CameraShake.AddTrauma(0.45f + 0.10f * Mathf.Max(0, amount - 1));
+                HitStop.Freeze(0.06f, 0.08f);
+                PlayerInputReader.RumbleNow(0.70f, 0.50f, 0.25f);
+                ComboTracker.Ensure().ResetCombo(true, transform.position);
+            }
+            else
+            {
+                AudioManager.SfxAt(SfxId.Hurt, transform.position, 0.45f, 1.25f);
+                CameraShake.AddTrauma(0.10f);
+            }
+            BlockFallEffects.HurtBurst(transform.position + Vector3.up * 0.8f);
+            BlockFallEffects.FloatingText(transform.position + Vector3.up * 1.5f,
+                "-" + amount, new Color(1f, 0.4f, 0.35f), 1f);
+            if (currentHP <= 0)
+                Die();
+        }
+
+        public void Heal(int amount)
+        {
+            currentHP = Mathf.Min(maxHP, currentHP + amount);
+            UpdateHUD();
+            AudioManager.SfxAt(SfxId.CompanionHappy, transform.position, 0.5f, 1.15f);
+        }
+
+        private void UpdateHUD()
+        {
+            if (hpBoxes == null) return;
+            for (int i = 0; i < hpBoxes.Length; i++)
+            {
+                hpBoxes[i].color = (i < currentHP) ? fullColor : emptyColor;
+            }
+        }
+
+        private void Die()
+        {
+            Debug.Log("Player died");
+            GameManager gm = GameManager.Instance;
+            if (gm != null) gm.GameOver(); // panel with Restart/Menu (GameHUD)
+            else UnityEngine.SceneManagement.SceneManager.LoadScene(
+                UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex);
+        }
     }
 }
