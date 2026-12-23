@@ -756,13 +756,17 @@ namespace BlockFall.Sectors
                 new Vector2(0f, -188f), new Vector2(560f, 56f));
             goalText.raycastTarget = false;
 
-            Vector2 centre = new Vector2(0.5f, 0.5f);
-            bannerTitle = BlockFallUI.Label(root, "BannerTitle", "", 72,
-                BlockFallUI.Cream, centre, new Vector2(0f, 300f),
-                new Vector2(1400f, 100f));
+            // Top band under goal pill, clear of Optimizer eye centre.
+            Image bannerBg = BlockFallUI.PanelImage(root, "BannerBg",
+                BlockFallUI.Ink, tc, new Vector2(0f, -300f),
+                new Vector2(980f, 132f));
+            bannerBg.raycastTarget = false;
+            bannerTitle = BlockFallUI.Label(root, "BannerTitle", "", 58,
+                BlockFallUI.Cream, tc, new Vector2(0f, -278f),
+                new Vector2(940f, 72f));
             bannerTitle.raycastTarget = false;
             bannerSub = BlockFallUI.Label(root, "BannerSub", "", 36,
-                BlockFallUI.Dim, centre, new Vector2(0f, 232f),
+                BlockFallUI.Dim, tc, new Vector2(0f, -338f),
                 new Vector2(1400f, 56f), TextAnchor.MiddleCenter,
                 FontStyle.Italic);
             bannerSub.raycastTarget = false;
@@ -802,6 +806,8 @@ namespace BlockFall.Sectors
             if (bannerTitle.gameObject.activeSelf != visible)
             {
                 bannerTitle.gameObject.SetActive(visible);
+                Transform bgT = bannerTitle.transform.parent.Find("BannerBg");
+                if (bgT != null) bgT.gameObject.SetActive(visible);
                 bannerSub.gameObject.SetActive(visible);
             }
             if (!visible) return;

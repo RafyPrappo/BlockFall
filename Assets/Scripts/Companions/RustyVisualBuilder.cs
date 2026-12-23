@@ -68,7 +68,7 @@ namespace BlockFall.Companions
             Parts.AllRenderers = Parts.Root.GetComponentsInChildren<Renderer>(true);
             // Generated sprite billboard replaces the primitive rig.
             SpriteBillboard bb = SpriteBillboard.Create(transform,
-                "Rusty", "rusty", 4, 1.35f, 0f, -0.35f, 60);
+                "Rusty", "rusty", 4, 1.35f, 0.02f, -0.90f, 60);
             if (bb != null)
             {
                 foreach (Renderer r in Parts.AllRenderers) r.enabled = false;

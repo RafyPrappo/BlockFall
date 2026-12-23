@@ -237,7 +237,7 @@ namespace BlockFall.Environment
             quad.transform.localPosition = new Vector3(0f, 4.6f, 1.5f);
             quad.transform.localScale = new Vector3(27f, 15.2f, 1f);
             Collider qc = quad.GetComponent<Collider>();
-            if (qc != null) Destroy(qc);
+            if (qc != null) DestroyImmediate(qc); // no deferred concave collider
             Renderer qr = quad.GetComponent<Renderer>();
             qr.sharedMaterial = mat;
             qr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -959,15 +959,9 @@ namespace BlockFall.Environment
             // it), dimmed so the lip is not a light band.
             Box(floorLayer, "FloorLip", new Vector3(0f, FrontLipY - 0.14f, -0.05f),
                 new Vector3(23.5f, 0.30f, 0.12f), new Color(0.06f, 0.07f, 0.10f));
-            Material stripeMat = BlockFallMaterials.Make(
-                new Color(0.52f, 0.38f, 0.10f), 0.3f);
-            for (int i = -19; i <= 19; i++)
-            {
-                Transform st = Box(floorLayer, "HazardStripe",
-                    new Vector3(i * 0.62f, FrontLipY - 0.14f, -0.14f),
-                    new Vector3(0.30f, 0.34f, 0.03f), stripeMat);
-                st.localRotation = Quaternion.Euler(0f, 0f, 38f);
-            }
+            // Single worn ochre wear line, no diamond/hazard row.
+            Box(floorLayer, "FloorWearLine", new Vector3(0f, FrontLipY - 0.03f, -0.14f),
+                new Vector3(23.5f, 0.035f, 0.03f), new Color(0.42f, 0.30f, 0.10f));
             // Continuous dark steel front edge with rivets and dark
             // joint ticks — one solid edge, no segmented light plates.
             Color edgeSteelColor = new Color(0.11f, 0.14f, 0.18f);

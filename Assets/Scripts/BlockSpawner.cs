@@ -27,7 +27,7 @@ namespace BlockFall.Gameplay
     {
         public GameObject blockPrefab;
         public float spawnInterval = 2f;   // fallback if no GameManager
-        public float spawnY = 8.2f;
+        public float spawnY = 7.45f;
 
         [Header("Drone delivery")]
         [Tooltip("Legacy telegraph lead, kept for Inspector compatibility. " +

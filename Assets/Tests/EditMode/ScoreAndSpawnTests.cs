@@ -53,7 +53,7 @@ namespace BlockFall.Tests
                 Assert.AreEqual(10.45f, config.columns * config.columnWidth, 0.001f,
                     "drop zone must stay 11 x 0.95 = 10.45");
                 Assert.AreEqual(7, config.maxRows);
-                Assert.AreEqual(8.2f, config.spawnY, 0.001f);
+                Assert.AreEqual(7.45f, config.spawnY, 0.001f);
                 Assert.AreEqual(2.0f, config.startSpawnInterval, 0.001f);
                 Assert.AreEqual(0.85f, config.minSpawnInterval, 0.001f);
                 Assert.AreEqual(350, config.scorePerStage);

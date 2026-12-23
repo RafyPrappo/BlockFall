@@ -37,15 +37,18 @@ namespace BlockFall.Character
                     "Sprites/" + folder + "/" + prefix + "_" + i.ToString("00"));
             if (bb.frames[0] == null) { Destroy(go); return null; }
 
-            var quadGo = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            quadGo.name = "SpriteQuad";
+            // Manual quad: CreatePrimitive(Quad) adds a MeshCollider
+            // whose deferred Destroy still trips the concave-collider
+            // error under the Player Rigidbody. Never create one.
+            var quadGo = new GameObject("SpriteQuad");
             quadGo.transform.SetParent(go.transform, false);
-            Collider col = quadGo.GetComponent<Collider>();
-            if (col != null) Destroy(col);
+            quadGo.AddComponent<MeshFilter>().sharedMesh = QuadMesh();
+            quadGo.AddComponent<MeshRenderer>();
             bb.quad = quadGo.transform;
-            bb.mat = BlockFallMaterials.MakeTransparentUnique(new Color(0.93f, 0.89f, 0.85f)); // warm-dim: sit in scene light, not pasted
+            bb.BuildContactShadow();
+            bb.mat = BlockFallMaterials.MakeTransparentUnique(new Color(0.80f, 0.74f, 0.68f)); // warm-dim: sit in scene light, not pasted
             if (bb.mat.HasProperty("_Cull")) bb.mat.SetFloat("_Cull", 0f);
-            if (bb.mat.HasProperty("_Cutoff")) bb.mat.SetFloat("_Cutoff", 0.35f);
+            if (bb.mat.HasProperty("_Cutoff")) bb.mat.SetFloat("_Cutoff", 0.5f);
             bb.mat.EnableKeyword("_ALPHATEST_ON");
             Renderer r = quadGo.GetComponent<Renderer>();
             r.sharedMaterial = bb.mat;
@@ -58,6 +61,45 @@ namespace BlockFall.Character
             return bb;
         }
 
+        static Mesh quadMesh;
+        static Mesh QuadMesh()
+        {
+            if (quadMesh != null) return quadMesh;
+            quadMesh = new Mesh { name = "BF_SpriteQuad" };
+            quadMesh.vertices = new[] {
+                new Vector3(-.5f,-.5f,0), new Vector3(.5f,-.5f,0),
+                new Vector3(-.5f,.5f,0), new Vector3(.5f,.5f,0) };
+            quadMesh.uv = new[] {
+                new Vector2(0,0), new Vector2(1,0),
+                new Vector2(0,1), new Vector2(1,1) };
+            quadMesh.triangles = new[] { 0,2,1, 2,3,1 };
+            quadMesh.RecalculateNormals(); quadMesh.RecalculateBounds();
+            return quadMesh;
+        }
+        static Texture2D shadowTex;
+        void BuildContactShadow()
+        {
+            if (shadowTex == null)
+            {
+                shadowTex = new Texture2D(64,64);
+                for(int y=0;y<64;y++) for(int x=0;x<64;x++){
+                    float dx=(x-31.5f)/31.5f, dy=(y-31.5f)/31.5f;
+                    float a=Mathf.Clamp01(1f-(dx*dx+dy*dy));
+                    shadowTex.SetPixel(x,y,new Color(0,0,0,a*a*0.55f)); }
+                shadowTex.Apply();
+            }
+            var s=new GameObject("ContactShadow");
+            s.transform.SetParent(transform,false);
+            s.AddComponent<MeshFilter>().sharedMesh=QuadMesh();
+            var r=s.AddComponent<MeshRenderer>();
+            var m=BlockFallMaterials.MakeTransparentUnique(Color.white);
+            if(m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap",shadowTex);
+            if(m.HasProperty("_MainTex")) m.SetTexture("_MainTex",shadowTex);
+            m.mainTexture=shadowTex; r.sharedMaterial=m;
+            r.sortingOrder=59; r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+            s.transform.localScale=new Vector3(height*0.42f,height*0.07f,1f);
+            s.transform.localPosition=new Vector3(0.06f,feetY+0.03f,0.02f);
+        }
         public void SetFrame(int index, float facing)
         {
             if (!Ready || frames == null || frames.Length == 0) return;

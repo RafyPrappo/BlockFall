@@ -34,7 +34,7 @@ namespace BlockFall.Config
         public int scorePerStage = 350; // was 100: ~3.5x slower stage-ups
 
         [Header("Spawner (BlockSpawner)")]
-        public float spawnY = 8.2f;
+        public float spawnY = 7.45f;
         public float spawnInterval = 2f; // fallback if no GameManager
 
         [Header("Playfield (GridManager) — drop zone 11 x 0.95 = 10.45")]

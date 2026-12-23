@@ -191,7 +191,7 @@ namespace BlockFall.Companions
                  new Vector3(0.52f * side, -0.18f, -0.30f));
             // Arm alongside the box, from hull to below its centre.
             Part(PrimitiveType.Cube, "ClawArm", claw,
-                 new Vector3(0f, -0.50f, 0f), new Vector3(0.09f, 1.00f, 0.09f), matHullLight);
+                 new Vector3(0f, -0.42f, 0f), new Vector3(0.11f, 0.84f, 0.11f), matHullLight);
             // Grip pad pressed to the box side.
             Part(PrimitiveType.Cube, "GripPad", claw,
                  new Vector3(-0.045f * side, -0.62f, 0f),
@@ -203,18 +203,6 @@ namespace BlockFall.Companions
             prong.localRotation = Quaternion.Euler(0f, 0f, 14f * side);
             Part(PrimitiveType.Sphere, "ClawJoint", claw,
                  Vector3.zero, Vector3.one * 0.11f, matRed);
-            // Front cable: from the claw pivot down the box's front
-            // corner (in front of its front face), swinging out with
-            // the claw when the grip opens.
-            // Local z reaches in front of the box's front face
-            // (world z -0.44) from the claw plane, so the cables
-            // strap visibly over its front corners.
-            Cable(claw, "GripCable",
-                  new Vector3(0f, -0.02f, -0.05f),
-                  new Vector3(-0.12f * side, -1.12f, -0.90f), matDark);
-            Cable(claw, "GripCableBrace",
-                  new Vector3(0f, -0.55f, -0.05f),
-                  new Vector3(-0.12f * side, -1.12f, -0.90f), matSilver);
             return claw;
         }
 
