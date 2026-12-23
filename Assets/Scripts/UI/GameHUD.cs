@@ -20,7 +20,7 @@ namespace BlockFall.UI
     /// small pill under the stage pill; co-op status is a small pill
     /// bottom-left stacked above the equipment chips (a quiet hint
     /// until P2 joins, then a full status pill); the carried
-    /// pill sits bottom-centre and only shows while carrying.
+    /// pill is a small top-centre pill under combo, only while carrying.
     /// Polls GameManager/PlayerHealth but only touches UI elements when
     /// a value actually changes (cached last values — no per-frame
     /// string allocations or mesh rebuilds). Text labels instead of
@@ -204,22 +204,20 @@ namespace BlockFall.UI
                         switch (d.catchEffect)
                         {
                             case CatchEffect.BurnOverTime:
-                                danger = "  ·  BURNS YOU - HURRY"; break;
+                                danger = "  ·  BURNS!"; break;
                             case CatchEffect.Slow:
-                                danger = "  ·  SLOWS YOU"; break;
+                                danger = "  ·  SLOWS"; break;
                             case CatchEffect.DamageAndSlow:
-                                danger = "  ·  HURTS + SLOWS"; break;
+                                danger = "  ·  HURTS"; break;
                             case CatchEffect.Disrupt:
-                                danger = "  ·  DISRUPTS SUIT"; break;
+                                danger = "  ·  DISRUPTS"; break;
                             case CatchEffect.Stun:
-                                danger = "  ·  HEAVY - STUNS"; break;
+                                danger = "  ·  STUNS"; break;
                             default:
                                 danger = ""; break;
                         }
-                        carriedText.text = "CARRYING: "
-                            + d.displayName.ToUpper()
-                            + (d.isHazard ? "  ->  BOLTS  ·  GEARS"
-                                          : "  ->  RUSTY  ·  SCORE")
+                        carriedText.text = d.displayName.ToUpper()
+                            + (d.isHazard ? "  ->  BOLTS" : "  ->  RUSTY")
                             + danger;
                         if (carriedAccent != null)
                             carriedAccent.color = d.isHazard
@@ -413,7 +411,7 @@ namespace BlockFall.UI
             Transform root = canvas.transform;
             Vector2 tl = new Vector2(0f, 1f), tr = new Vector2(1f, 1f),
                     tc = new Vector2(0.5f, 1f), centre = new Vector2(0.5f, 0.5f),
-                    bl = new Vector2(0f, 0f), bc = new Vector2(0.5f, 0f);
+                    bl = new Vector2(0f, 0f);
             // All top pills share a 32px top margin. Positions below are
             // pill centres (default pivot), children are pill-local.
 
@@ -527,18 +525,17 @@ namespace BlockFall.UI
             ApplyCoopStyle(false);
             coopRoot.SetActive(false);
 
-            // --- Carried pill bottom-centre, only while carrying ---
-            // 760 wide: longest line (Radiation + danger) fits at 23px;
-            // spans x 580..1340, clear of the bottom-left panels.
-            Image carriedPill = MakePill(root, "CarriedPill", bc,
-                new Vector2(0f, 56f), new Vector2(760f, 48f));
+            // --- Carried pill: small, top-centre under combo pill ---
+            // Never over the play zone / floor where boxes land.
+            Image carriedPill = MakePill(root, "CarriedPill", tc,
+                new Vector2(0f, -166f), new Vector2(360f, 34f));
             carriedRoot = carriedPill.gameObject;
             carriedAccent = MakeRect(carriedPill.transform, "CarriedAccent",
-                BlockFallUI.Accent, centre, new Vector2(0f, 21f),
-                new Vector2(700f, 4f));
+                BlockFallUI.Accent, centre, new Vector2(0f, 15f),
+                new Vector2(320f, 3f));
             carriedText = MakeLabel(carriedPill.transform, "CarriedText", "",
-                23, BlockFallUI.Cream, centre, new Vector2(0f, -2f),
-                new Vector2(720f, 40f));
+                17, BlockFallUI.Cream, centre, new Vector2(0f, -1f),
+                new Vector2(340f, 30f));
             carriedRoot.SetActive(false);
 
             pausePanel = BuildPanel(root, "BF_PausePanel", "PAUSED", centre, out resumeButton);
