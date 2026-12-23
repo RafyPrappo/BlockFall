@@ -30,7 +30,7 @@ namespace BlockFall.Enemies
     public static class EnemyContext
     {
         public const float GroundY = 0.15f;
-        public const float PadX = 7.15f;
+        public const float PadX = 7.30f;
         public const float FieldHalfWidth = 7.825f; // player clamp
         public const float DropZoneHalfWidth = 5.225f;
         public const float CeilingY = 8.55f;        // enemy rail height

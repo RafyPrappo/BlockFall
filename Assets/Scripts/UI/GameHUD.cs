@@ -180,10 +180,10 @@ namespace BlockFall.UI
                     // small, mixed-case. Once joined it becomes a
                     // real status pill (see ApplyCoopStyle).
                     bool joined = text.StartsWith("P2 -");
-                    coopText.text = joined ? text
-                        : "P2 join  \u00b7  Num 0 / R-Ctrl / 2nd pad";
+                    coopText.text = joined ? text : "";
                     ApplyCoopStyle(joined);
-                    coopRoot.SetActive(text.Length > 0);
+                    // No P2-join hint pill; show only once P2 is in.
+                    coopRoot.SetActive(joined);
                 }
             }
             if (carriedText != null)

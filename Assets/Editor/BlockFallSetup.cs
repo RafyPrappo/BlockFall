@@ -285,14 +285,14 @@ namespace BlockFall.Editor
             // Companions stand just behind/outside their zone pads (z = 0.55)
             // so the player delivers in front of them, angled toward centre.
             GameObject rusty = new GameObject("BF_Rusty");
-            rusty.transform.position = new Vector3(-6.85f, 0.15f, 0.55f);
+            rusty.transform.position = new Vector3(-7.50f, 0.15f, 0.55f);
             rusty.transform.rotation = Quaternion.Euler(0f, -16f, 0f);
             rusty.AddComponent<RustyVisualBuilder>();
             rusty.AddComponent<CompanionAnimator>();
             rusty.AddComponent<RustyCompanion>();
 
             GameObject bolts = new GameObject("BF_Bolts");
-            bolts.transform.position = new Vector3(6.85f, 0.15f, 0.55f);
+            bolts.transform.position = new Vector3(7.50f, 0.15f, 0.55f);
             bolts.transform.rotation = Quaternion.Euler(0f, 16f, 0f);
             bolts.AddComponent<BoltsVisualBuilder>();
             bolts.AddComponent<CompanionAnimator>();

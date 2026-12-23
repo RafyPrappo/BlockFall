@@ -80,7 +80,7 @@ namespace BlockFall.Gameplay
                 // Delivery zones move outward with the companions:
                 // more play space, no dead strip behind them.
                 Vector3 zp = z.transform.position;
-                zp.x = zone == "LeftZone" ? -7.15f : 7.15f;
+                zp.x = zone == "LeftZone" ? -7.30f : 7.30f;
                 z.transform.position = zp;
                 foreach (Transform child in
                          z.GetComponentsInChildren<Transform>(true))
@@ -92,9 +92,9 @@ namespace BlockFall.Gameplay
 
             EnsurePlayer();
             EnsureCompanion<RustyVisualBuilder, RustyCompanion>(
-                "BF_Rusty", new Vector3(-7.35f, 0.15f, 0.55f), -16f);
+                "BF_Rusty", new Vector3(-7.50f, 0.15f, 0.55f), -16f);
             EnsureCompanion<BoltsVisualBuilder, BoltsCompanion>(
-                "BF_Bolts", new Vector3(7.35f, 0.15f, 0.55f), 16f);
+                "BF_Bolts", new Vector3(7.50f, 0.15f, 0.55f), 16f);
             if (Object.FindFirstObjectByType<DroneController>() == null)
             {
                 GameObject drone = new GameObject("BF_Drone");
@@ -113,7 +113,7 @@ namespace BlockFall.Gameplay
             WarehouseBackground warehouse =
                 bg.AddComponent<WarehouseBackground>();
             warehouse.showZonePads = showPads;
-            warehouse.zoneCenterX = 7.15f;
+            warehouse.zoneCenterX = 7.30f;
             warehouse.zoneWidth = 1.6f;
             warehouse.dropZoneHalfWidth = 5.225f;
             bg.SetActive(true);

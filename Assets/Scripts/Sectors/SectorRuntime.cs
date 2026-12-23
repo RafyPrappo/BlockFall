@@ -110,6 +110,7 @@ namespace BlockFall.Sectors
 
         // Goal pill + intro banner.
         Text goalText;
+        Image goalPill;
         string lastGoalText;
         Text bannerTitle;
         Text bannerSub;
@@ -564,6 +565,7 @@ namespace BlockFall.Sectors
                 {
                     lastGoalText = "BOSS";
                     goalText.text = "BOSS - CONSTRUCT CONDUCTOR";
+                    if (goalPill != null) goalPill.gameObject.SetActive(true);
                 }
             }
             else if (goalText != null && (def != null || daily != null))
@@ -582,9 +584,10 @@ namespace BlockFall.Sectors
             }
             else if (goalText != null && lastGoalText != "ENDLESS")
             {
+                // Endless: no goal banner at all.
                 lastGoalText = "ENDLESS";
-                goalText.text = "ENDLESS - best "
-                    + SaveSystem.Data.endlessBestScore;
+                goalText.text = "";
+                if (goalPill != null) goalPill.gameObject.SetActive(false);
             }
 
             if ((def != null || daily != null)
@@ -747,10 +750,11 @@ namespace BlockFall.Sectors
             Canvas canvas = BlockFallUI.MakeCanvas("BF_SectorGoalCanvas", 16);
             Transform root = canvas.transform;
             Vector2 tc = new Vector2(0.5f, 1f);
-            Image pill = BlockFallUI.PanelImage(root, "GoalPill",
+            goalPill = BlockFallUI.PanelImage(root, "GoalPill",
                 BlockFallUI.Ink, tc, new Vector2(0f, -188f),
                 new Vector2(560f, 56f));
-            pill.raycastTarget = false;
+            goalPill.raycastTarget = false;
+            goalPill.gameObject.SetActive(def != null || daily != null);
             goalText = BlockFallUI.Label(root, "GoalText", "", 30,
                 def != null ? def.accent : BlockFallUI.Cream, tc,
                 new Vector2(0f, -188f), new Vector2(560f, 56f));

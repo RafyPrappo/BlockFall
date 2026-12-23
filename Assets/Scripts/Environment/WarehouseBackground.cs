@@ -59,7 +59,7 @@ namespace BlockFall.Environment
     {
         [Header("Layout (match GridManager)")]
         public float dropZoneHalfWidth = 5.225f; // 11 cols x 0.95 / 2
-        public float zoneCenterX = 7.15f;
+        public float zoneCenterX = 7.30f;
         public float zoneWidth = 2.2f;
         public bool showZonePads = true;
         public bool showOptimizerEye = true;
@@ -83,9 +83,8 @@ namespace BlockFall.Environment
 
         // Optimizer screen live readouts + glitch/boss reveal.
         Transform screenGroup, eyeGroup, bossGroup, scanSweep;
-        TextMesh scoreMesh, gearsMesh, statusMesh;
+        TextMesh statusMesh;
         Material glitchOverlayMat, bossMat;
-        int shownScore = int.MinValue, shownGears = int.MinValue;
         float glitchTimer = 3.5f, glitchLeft, bossTimer = 9f, bossLeft;
         string[] glitchWords = { "SYSTEM ERROR", "SIGNAL LOST", "ERR 0x7F3A",
             "OPTIMIZER: FAULT", "RECALIBRATING..." };
@@ -898,19 +897,14 @@ namespace BlockFall.Environment
                 BlockFallMaterials.MakeEmissive(new Color(0.8f, 0.16f, 0.14f),
                     new Color(0.9f, 0.12f, 0.10f), 1.0f));
 
-            // Live readouts on the screen itself: score top-left,
-            // gears top-right, status line bottom-centre. The HUD
-            // pill stays; this is the Optimizer reporting the run.
-            scoreMesh = ScreenText(g, "ScreenScore", "SCORE 0",
-                new Vector3(-2.08f, 0.92f, -0.42f), TextAnchor.MiddleLeft,
-                new Color(0.95f, 0.55f, 0.40f));
-            gearsMesh = ScreenText(g, "ScreenGears", "GEARS 0",
-                new Vector3(2.08f, 0.92f, -0.42f), TextAnchor.MiddleRight,
-                new Color(0.98f, 0.78f, 0.35f));
+            // Status line only, centred and sized to fit inside the
+            // screen frame (longest line: OPTIMIZER: WATCHING YOU).
+            // Score/gears live in the HUD pill, not on this screen.
             statusMesh = ScreenText(g, "ScreenStatus",
                 "OPTIMIZER // SECTOR 7",
-                new Vector3(0.62f, -1.02f, -0.42f), TextAnchor.MiddleCenter,
+                new Vector3(0f, -1.02f, -0.42f), TextAnchor.MiddleCenter,
                 new Color(0.90f, 0.42f, 0.34f));
+            statusMesh.characterSize = 0.040f;
 
             // Glitch flash overlay (alpha animated in UpdateScreen).
             glitchOverlayMat = BlockFallMaterials.MakeTransparentUnique(
@@ -1141,14 +1135,6 @@ namespace BlockFall.Environment
         void UpdateScreen()
         {
             if (screenGroup == null) return;
-            GameManager gm = GameManager.Instance;
-            int score = gm != null ? gm.Score : 0;
-            int gears = gm != null ? gm.Gears : 0;
-            if (scoreMesh != null && score != shownScore)
-            { shownScore = score; scoreMesh.text = "SCORE " + score; }
-            if (gearsMesh != null && gears != shownGears)
-            { shownGears = gears; gearsMesh.text = "GEARS " + gears; }
-
             // Scan sweep drifts up the screen, wraps.
             if (scanSweep != null)
             {
