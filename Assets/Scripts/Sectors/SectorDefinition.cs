@@ -74,8 +74,9 @@ namespace BlockFall.Sectors
         public Color accent = new Color(1f, 0.62f, 0.16f);
 
         [Header("Reward")]
-        [Tooltip("Meta Gears paid into GearsWallet on first clear, " +
-                 "plus 5 per star. Replays pay a smaller amount.")]
+        [Tooltip("Meta Gears clear bonus on first clear, plus 5 per " +
+                 "star. Replays pay a smaller amount. Run earnings " +
+                 "bank separately via UpgradeApplier.")]
         public int gearsReward = 20;
 
         /// <summary>Short goal line for cards and the goal pill.</summary>

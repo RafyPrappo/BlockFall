@@ -83,8 +83,11 @@ namespace BlockFall.Sectors
             BlockFallUI.Label(root, "Stats", stats, 34, BlockFallUI.Cream,
                 centre, new Vector2(0f, stars > 0 ? -62f : 40f),
                 new Vector2(740f, 150f));
+            // gearsBanked is the run-earnings conversion banked by
+            // UpgradeApplier; clearBonus is the sector/daily bonus
+            // deposited on top. Balance already includes both.
             string gearsLine = "Gears banked: " + gearsBanked
-                + " recycled + " + clearBonus + " clear bonus"
+                + " run earnings + " + clearBonus + " clear bonus"
                 + "  (balance " + GearsWallet.Balance + ")";
             BlockFallUI.Label(root, "Gears", gearsLine, 30,
                 BlockFallUI.AccentBlue, centre,

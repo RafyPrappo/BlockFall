@@ -24,9 +24,9 @@ namespace BlockFall.Sectors
     /// raises Unlocked so AchievementToast can pop; other streams can
     /// subscribe too, or call the Report* hooks directly.
     ///
-    /// Boss hook: there is no boss yet, so ReportBossKill() is the
-    /// placeholder the boss stream should call on a kill; it counts
-    /// into SaveData.bossKills and unlocks "boss_slayer".
+    /// Boss hook: SectorRuntime calls ReportBossKill() when the
+    /// Construct Conductor falls; it counts into SaveData.bossKills
+    /// and unlocks "boss_slayer".
     /// </summary>
     public static class Achievements
     {
@@ -130,7 +130,7 @@ namespace BlockFall.Sectors
             if (GearsWallet.LifetimeEarned >= 250) Unlock("gears_250");
         }
 
-        /// <summary>Placeholder hook for the boss stream.</summary>
+        /// <summary>Construct Conductor defeated (SectorRuntime).</summary>
         public static void ReportBossKill()
         {
             SaveSystem.Data.bossKills++;

@@ -32,14 +32,19 @@ namespace BlockFall.Sectors
         public int unlockedSector = 1;          // highest playable id
         public int[] stars = new int[SectorCatalog.SectorCount];
 
-        // Meta currency (spent by the upgrades stream via GearsWallet).
+        // Legacy meta-currency balance from before wallet unification.
+        // GearsWallet moves it into MetaGears (bf_gears_meta) once and
+        // zeroes it; the field stays so old saves still parse.
         public int gearsBalance;
+        public bool gearsMigratedToMeta;
+        // Lifetime meta Gears earned (achievements read this; fed by
+        // GearsWallet watching MetaGears balance increases).
         public int lifetimeGearsEarned;
 
         // Lifetime totals (achievements read these).
         public int totalDeliveries;
         public int totalRuns;
-        public int bossKills;                   // placeholder until bosses land
+        public int bossKills;                   // Construct Conductor kills
 
         // Achievements: unlocked ids, see Achievements.All.
         public List<string> achievements = new List<string>();
@@ -65,9 +70,10 @@ namespace BlockFall.Sectors
     /// mutate Data then call Save(). Corrupt or missing JSON degrades
     /// to a fresh save instead of throwing.
     ///
-    /// Note this is separate from BlockFallSettings' bf_* keys and
-    /// from GameManager's per-run Score/Gears: Gears here are the
-    /// persistent meta balance (see GearsWallet).
+    /// Note this is separate from BlockFallSettings' bf_* keys, from
+    /// GameManager's per-run Score/Gears, and from the persistent meta
+    /// balance itself, which lives in MetaGears (bf_gears_meta) — see
+    /// GearsWallet for the one-time migration of the legacy field.
     /// </summary>
     public static class SaveSystem
     {

@@ -39,6 +39,18 @@ namespace BlockFall.Character
     [RequireComponent(typeof(Rigidbody))]
     public class PlayerController : MonoBehaviour
     {
+        // Dash cooldown multipliers, one key per writer so the two
+        // sources stack instead of overwriting each other: permanent
+        // upgrades (Oiled Boots, UpgradeApplier) and equipped gear
+        // (Dash Boots, EquipmentState). Effective cooldown is
+        // dashCooldown * upgrades * equipment, product clamped
+        // 0.3..1 (see EffectiveDashCooldown).
+        public const string DashMultUpgradesKey = "bf_dash_mult_upgrades";
+        public const string DashMultEquipmentKey = "bf_dash_mult_equipment";
+        /// <summary>Retired shared key both writers used to fight over;
+        /// writers delete it, the controller ignores it.</summary>
+        public const string LegacyDashMultKey = "bf_dash_cooldown_mult";
+
         [Header("Speeds")]
         public float walkSpeed = 5f;
         public float runSpeed = 9f;
@@ -132,13 +144,34 @@ namespace BlockFall.Character
             get { return HasDoubleJump && !doubleJumpUsed && !isGrounded; }
         }
         public bool IsDashing { get { return dashTimer > 0f; } }
+
+        /// <summary>
+        /// Dash cooldown after the upgrade and equipment multipliers
+        /// (each clamped 0.3..1, product clamped 0.3..1). Read from
+        /// PlayerPrefs at dash time so a shop purchase or equip change
+        /// applies to the very next dash.
+        /// </summary>
+        public float EffectiveDashCooldown
+        {
+            get
+            {
+                float upgrades = Mathf.Clamp(
+                    PlayerPrefs.GetFloat(DashMultUpgradesKey, 1f), 0.3f, 1f);
+                float equipment = Mathf.Clamp(
+                    PlayerPrefs.GetFloat(DashMultEquipmentKey, 1f), 0.3f, 1f);
+                float mult = Mathf.Clamp(upgrades * equipment, 0.3f, 1f);
+                return dashCooldown * mult;
+            }
+        }
+
         /// <summary>1 = dash ready, 0 = just used. Drives the HUD pip.</summary>
         public float DashCooldown01
         {
             get
             {
-                if (dashCooldown <= 0f) return 1f;
-                return 1f - Mathf.Clamp01(dashCooldownTimer / dashCooldown);
+                float effective = EffectiveDashCooldown;
+                if (effective <= 0f) return 1f;
+                return 1f - Mathf.Clamp01(dashCooldownTimer / effective);
             }
         }
         /// <summary>Dash i-frames. Enforced here by disabling the capsule
@@ -244,7 +277,7 @@ namespace BlockFall.Character
                 ? Mathf.Sign(horizontalInput) : facing;
             facing = dashDirection;
             dashTimer = dashDuration;
-            dashCooldownTimer = dashCooldown;
+            dashCooldownTimer = EffectiveDashCooldown;
             invulnerableTimer = dashDuration + dashInvulnerableTail;
             isWallSliding = false;
             // I-frames: Block decides catch/headbutt/damage in

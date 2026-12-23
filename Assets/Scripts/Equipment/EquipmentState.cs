@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
-using System.Reflection;
+using BlockFall.Character;
+using BlockFall.Upgrades;
 using UnityEngine;
 
 namespace BlockFall.Equipment
@@ -10,23 +11,19 @@ namespace BlockFall.Equipment
     /// persisted as JSON in PlayerPrefs "bf_equipment_v1", plus the Gears
     /// wallet and the derived effect flags other systems read.
     ///
-    /// Cross-stream contract (this branch must compile standalone, so no
-    /// direct references to the upgrades/sectors/movement streams):
-    ///  - Wallet: PlayerPrefs int "bf_gears_meta" is the shared balance.
-    ///    If a MetaGears type with static Get/Add/Spend exists after the
-    ///    merge it is used via reflection instead, so a cached balance in
-    ///    that class can never be overwritten by a direct prefs write.
+    /// Shared contracts (single Runtime assembly, direct references):
+    ///  - Wallet: MetaGears (PlayerPrefs "bf_gears_meta") is the one
+    ///    canonical balance, shared with the upgrade shop and sector
+    ///    rewards; GearsBalance/AddGears/SpendGears delegate to it.
     ///  - Derived prefs written on every equip change:
-    ///      bf_catch_radius_bonus   float, world units (Magnet Gloves)
-    ///      bf_gear_magnet_bonus    float, world units (Gear Magnet)
-    ///      bf_dash_cooldown_mult   float (Dash Boots 0.70, else 1.0)
-    ///      bf_unlock_doublejump    int 1 while Jets equipped; never
-    ///                              cleared here, so a separately bought
-    ///                              double-jump unlock is not revoked.
-    ///    NOTE for the merge: if the upgrades stream also writes
-    ///    bf_dash_cooldown_mult, the coordinator must combine the two
-    ///    multipliers (final = upgrade * equipment) instead of letting
-    ///    either writer overwrite the other.
+    ///      bf_catch_radius_bonus    float, world units (Magnet Gloves)
+    ///      bf_gear_magnet_bonus     float, world units (Gear Magnet)
+    ///      bf_dash_mult_equipment   float (Dash Boots 0.70, else 1.0);
+    ///                               PlayerController multiplies it with
+    ///                               bf_dash_mult_upgrades (Oiled Boots)
+    ///      bf_unlock_doublejump     int 1 while Jets equipped; never
+    ///                               cleared here, so a separately bought
+    ///                               double-jump unlock is not revoked.
     ///  - Static flags below (IceCleatsEquipped, MagnetPullResist, ...)
     ///    are the read API for sector runtime code: ice-floor friction,
     ///    conveyor/magnet pull and blackout darkness should consult them.
@@ -34,7 +31,7 @@ namespace BlockFall.Equipment
     public static class EquipmentState
     {
         public const string SaveKey = "bf_equipment_v1";
-        public const string WalletKey = "bf_gears_meta";
+        public const string WalletKey = MetaGears.PrefsKey;
 
         // Effect magnitudes (single source; EquipmentEffects reads these).
         public const float CatchRadiusBonusValue = 0.35f;
@@ -69,10 +66,6 @@ namespace BlockFall.Equipment
             data = null;
             loaded = false;
             Changed = null;
-            walletBridgeResolved = false;
-            walletGet = walletAdd = walletSpend = null;
-            movementBridgeResolved = false;
-            movementDoubleJumpMember = null;
         }
 
         // ---------- load / save ----------
@@ -131,90 +124,27 @@ namespace BlockFall.Equipment
             if (handler != null) handler();
         }
 
-        // ---------- wallet ----------
-
-        // Reflection bridge to the upgrades stream's MetaGears, if merged.
-        static bool walletBridgeResolved;
-        static MethodInfo walletGet, walletAdd, walletSpend;
-
-        static void ResolveWalletBridge()
-        {
-            if (walletBridgeResolved) return;
-            walletBridgeResolved = true;
-            try
-            {
-                foreach (Assembly asm in AppDomain.CurrentDomain.GetAssemblies())
-                {
-                    Type t = null;
-                    foreach (Type candidate in asm.GetTypes())
-                        if (candidate.Name == "MetaGears") { t = candidate; break; }
-                    if (t == null) continue;
-                    walletGet = t.GetMethod("Get", BindingFlags.Public | BindingFlags.Static,
-                        null, Type.EmptyTypes, null);
-                    walletAdd = t.GetMethod("Add", BindingFlags.Public | BindingFlags.Static,
-                        null, new[] { typeof(int) }, null);
-                    walletSpend = t.GetMethod("Spend", BindingFlags.Public | BindingFlags.Static,
-                        null, new[] { typeof(int) }, null);
-                    if (walletGet != null && walletSpend != null) return;
-                    walletGet = walletAdd = walletSpend = null;
-                }
-            }
-            catch (Exception)
-            {
-                // Any reflection failure falls back to the prefs wallet.
-                walletGet = walletAdd = walletSpend = null;
-            }
-        }
+        // ---------- wallet (canonical: MetaGears) ----------
 
         public static int GearsBalance
         {
-            get
-            {
-                ResolveWalletBridge();
-                if (walletGet != null)
-                {
-                    try { return Mathf.Max(0, (int)walletGet.Invoke(null, null)); }
-                    catch (Exception) { /* fall through to prefs */ }
-                }
-                return Mathf.Max(0, PlayerPrefs.GetInt(WalletKey, 0));
-            }
+            get { return MetaGears.Get(); }
         }
 
         public static void AddGears(int amount)
         {
             if (amount == 0) return;
-            ResolveWalletBridge();
-            if (walletAdd != null)
-            {
-                try { walletAdd.Invoke(null, new object[] { amount }); NotifyWalletOnly(); return; }
-                catch (Exception) { /* fall through to prefs */ }
-            }
-            PlayerPrefs.SetInt(WalletKey, Mathf.Max(0, GearsBalance + amount));
-            PlayerPrefs.Save();
+            if (amount > 0) MetaGears.Add(amount);
+            else MetaGears.Spend(-amount);
             NotifyWalletOnly();
         }
 
         public static bool SpendGears(int amount)
         {
             if (amount <= 0) return true;
-            ResolveWalletBridge();
-            if (walletSpend != null)
-            {
-                try
-                {
-                    object result = walletSpend.Invoke(null, new object[] { amount });
-                    bool ok = result is bool && (bool)result;
-                    if (ok) NotifyWalletOnly();
-                    return ok;
-                }
-                catch (Exception) { /* fall through to prefs */ }
-            }
-            int balance = GearsBalance;
-            if (balance < amount) return false;
-            PlayerPrefs.SetInt(WalletKey, balance - amount);
-            PlayerPrefs.Save();
-            NotifyWalletOnly();
-            return true;
+            bool ok = MetaGears.Spend(amount);
+            if (ok) NotifyWalletOnly();
+            return ok;
         }
 
         static void NotifyWalletOnly()
@@ -387,68 +317,26 @@ namespace BlockFall.Equipment
 
         /// <summary>
         /// Mirror derived values into the shared PlayerPrefs keys other
-        /// streams read, and poke MovementUnlocks.DoubleJumpUnlocked via
-        /// reflection when that type exists. Safe to call repeatedly.
+        /// systems read. The dash multiplier goes to the equipment-only
+        /// key (PlayerController multiplies it with the upgrades key),
+        /// so it is always safe to write. Safe to call repeatedly.
         /// </summary>
         public static void ApplyDerivedPrefs()
         {
             EnsureLoaded();
             PlayerPrefs.SetFloat("bf_catch_radius_bonus", CatchRadiusBonus);
             PlayerPrefs.SetFloat("bf_gear_magnet_bonus", GearMagnetBonus);
-            // Only touch the shared dash key once Dash Boots have actually
-            // been equipped, so a value written by the upgrades stream is
-            // never wiped by merely loading equipment state. Unequipping
-            // after that reverts it to 1.0 (see merge note above).
-            if (DashBootsEquipped)
-            {
-                PlayerPrefs.SetFloat("bf_dash_cooldown_mult", DashCooldownMult);
-                PlayerPrefs.SetInt("bf_equip_dash_written", 1);
-            }
-            else if (PlayerPrefs.GetInt("bf_equip_dash_written", 0) == 1)
-            {
-                PlayerPrefs.SetFloat("bf_dash_cooldown_mult", 1f);
-                PlayerPrefs.SetInt("bf_equip_dash_written", 0);
-            }
-            if (DoubleJumpJetsEquipped)
-                PlayerPrefs.SetInt("bf_unlock_doublejump", 1);
+            PlayerPrefs.SetFloat(PlayerController.DashMultEquipmentKey,
+                                 DashCooldownMult);
+            // Retired keys from the shared-dash-key era.
+            PlayerPrefs.DeleteKey(PlayerController.LegacyDashMultKey);
+            PlayerPrefs.DeleteKey("bf_equip_dash_written");
             PlayerPrefs.Save();
-            if (DoubleJumpJetsEquipped) TrySetMovementDoubleJump();
+            // Grant-only, like Spring Soles: unequipping the Jets does
+            // not revoke a double jump bought as an upgrade.
+            if (DoubleJumpJetsEquipped)
+                MovementUnlocks.DoubleJumpUnlocked = true;
         }
 
-        static bool movementBridgeResolved;
-        static MemberInfo movementDoubleJumpMember;
-
-        static void TrySetMovementDoubleJump()
-        {
-            try
-            {
-                if (!movementBridgeResolved)
-                {
-                    movementBridgeResolved = true;
-                    foreach (Assembly asm in AppDomain.CurrentDomain.GetAssemblies())
-                    {
-                        foreach (Type t in asm.GetTypes())
-                        {
-                            if (t.Name != "MovementUnlocks") continue;
-                            movementDoubleJumpMember =
-                                (MemberInfo)t.GetProperty("DoubleJumpUnlocked",
-                                    BindingFlags.Public | BindingFlags.Static)
-                                ?? t.GetField("DoubleJumpUnlocked",
-                                    BindingFlags.Public | BindingFlags.Static);
-                            if (movementDoubleJumpMember != null) break;
-                        }
-                        if (movementDoubleJumpMember != null) break;
-                    }
-                }
-                PropertyInfo prop = movementDoubleJumpMember as PropertyInfo;
-                if (prop != null && prop.CanWrite) prop.SetValue(null, true, null);
-                FieldInfo field = movementDoubleJumpMember as FieldInfo;
-                if (field != null) field.SetValue(null, true);
-            }
-            catch (Exception)
-            {
-                // Prefs key above is the contract; reflection is a bonus.
-            }
-        }
     }
 }

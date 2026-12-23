@@ -5,6 +5,7 @@ using BlockFall.Companions;
 using BlockFall.Feel;
 using BlockFall.Gameplay;
 using BlockFall.UI;
+using BlockFall.Upgrades;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
@@ -607,8 +608,11 @@ namespace BlockFall.Sectors
             int clearBonus = firstClear
                 ? def.gearsReward + 5 * stars
                 : 5 + stars;
-            int banked = gm.Gears;
-            GearsWallet.Deposit(banked + clearBonus,
+            // Single banking owner: UpgradeApplier converts the run
+            // earnings (run Gears + Score/stage bonus) into MetaGears
+            // once; the sector deposits only its clear bonus on top.
+            int banked = UpgradeApplier.Ensure().BankRunEarnings();
+            GearsWallet.Deposit(clearBonus,
                 "sector " + def.sectorId + " clear");
             Achievements.ReportSectorClear(def.sectorId, fullHp);
             Achievements.ReportGearsEarned();
@@ -628,8 +632,10 @@ namespace BlockFall.Sectors
             finished = true;
             bool firstClearToday = !daily.Cleared;
             int clearBonus = firstClearToday ? daily.GearsReward : 5;
-            int banked = gm.Gears;
-            GearsWallet.Deposit(banked + clearBonus, "daily clear");
+            // Run earnings bank via UpgradeApplier (once per run);
+            // the daily deposits only its clear bonus.
+            int banked = UpgradeApplier.Ensure().BankRunEarnings();
+            GearsWallet.Deposit(clearBonus, "daily clear");
             SaveSystem.RecordDaily(daily.DateKey, gm.Score, true);
             Achievements.ReportDailyClear();
             Achievements.ReportGearsEarned();
@@ -647,8 +653,12 @@ namespace BlockFall.Sectors
         {
             if (recorded || finished || gm == null) return;
             recorded = true;
-            // Recycled gears are banked even on a failed shift.
-            GearsWallet.Deposit(gm.Gears, "run gears");
+            // Run earnings are banked even on a failed shift. The
+            // applier owns banking; calling its idempotent entry point
+            // here (instead of depositing gm.Gears, which would bank
+            // twice) also settles the lifetime stat before the
+            // achievement check below, whichever Update runs first.
+            UpgradeApplier.Ensure().BankRunEarnings();
             Achievements.ReportGearsEarned();
             if (def == null && daily == null)
             {

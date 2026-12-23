@@ -1,3 +1,4 @@
+using BlockFall.Sectors;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -10,6 +11,8 @@ namespace BlockFall.Upgrades
     /// GameManager edits. Both are per-scene singletons (Ensure()
     /// de-duplicates if setup ever adds them explicitly), and both
     /// idle harmlessly in scenes with no player/GameManager (menu).
+    /// Also runs the one-time legacy wallet migration
+    /// (GearsWallet.EnsureMigrated) before any shop can open.
     /// </summary>
     public static class UpgradeBootstrap
     {
@@ -33,6 +36,7 @@ namespace BlockFall.Upgrades
 
         static void EnsureSystems()
         {
+            GearsWallet.EnsureMigrated();
             UpgradeApplier.Ensure();
             RunUpgradeSystem.Ensure();
         }

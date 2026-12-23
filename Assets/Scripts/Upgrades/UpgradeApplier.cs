@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Reflection;
 using BlockFall.Boxes;
 using BlockFall.Character;
 using BlockFall.Companions;
@@ -21,24 +20,31 @@ namespace BlockFall.Upgrades
     ///                    each stage (1/2/3 by level).
     ///   Magnet Gloves    scan pulls a catchable falling box into
     ///                    TryCatch from +0.30/+0.60/+0.95 extra reach.
-    ///   Oiled Boots      no dash exists yet: writes PlayerPrefs
-    ///                    bf_dash_cooldown_mult (0.85/0.70/0.55) for the
-    ///                    movement work to read, and sets a public
-    ///                    dashCooldown field on PlayerController by
-    ///                    reflection if one appears.
+    ///   Oiled Boots      writes PlayerPrefs bf_dash_mult_upgrades
+    ///                    (0.85/0.70/0.55); PlayerController multiplies
+    ///                    it with the equipment key bf_dash_mult_equipment
+    ///                    (Dash Boots), so neither writer clobbers the
+    ///                    other. The old shared bf_dash_cooldown_mult
+    ///                    key is retired and deleted on write.
     ///   Auto-Dodge       companions sidestep launched boxes with
     ///                    25/45/65% chance (their hit scan then misses).
     ///   Gear Magnet      +15/30/50% bonus run Gears, fractional
     ///                    remainder carried between deliveries.
-    ///   Spring Soles     PlayerPrefs bf_unlock_doublejump=1 and
-    ///                    bf_doublejump_power_mult (1/1.15/1.30); also
-    ///                    sets hasDoubleJump-style fields by reflection
-    ///                    if the movement work exposes them.
+    ///   Spring Soles     grants the double jump (MovementUnlocks /
+    ///                    bf_unlock_doublejump, grant-only: equipment
+    ///                    Jets grant the same flag and neither source
+    ///                    revokes the other) and scales
+    ///                    PlayerController.doubleJumpForceScale by
+    ///                    1/1.15/1.30, mirrored to the
+    ///                    bf_doublejump_power_mult pref.
     ///   Extra Heart      +2/+4/+6 max HP (heals the gained amount).
     ///   Combo Keeper     ComboTracker.windowSeconds +1/+2/+3.
     ///
-    /// It also banks the run into MetaGears on game over (or partial
-    /// progress if the scene is left mid-run), once per run.
+    /// It is also the single owner of banking run earnings into
+    /// MetaGears, once per run: on game over, when SectorRuntime
+    /// reports a sector/daily completion (BankRunEarnings), or as
+    /// partial progress if the scene is left mid-run. Sector code
+    /// deposits only its clear/daily bonus on top of that.
     ///
     /// Everything degrades gracefully: no player / no companions / no
     /// GameManager (main menu) simply means that effect waits. Base
@@ -73,8 +79,7 @@ namespace BlockFall.Upgrades
         // ---- captured bases (once per component instance) ----
         PlayerController baseController;
         float baseWalk, baseRun, baseCrouch;
-        float? baseDashCooldown;
-        float? baseDoubleJumpPower;
+        float? baseDoubleJumpForceScale;
         PlayerHealth baseHealth;
         int baseMaxHp;
         int appliedHeartBonus;
@@ -131,10 +136,15 @@ namespace BlockFall.Upgrades
         {
             if (Instance == this) Instance = null;
             // Left the scene mid-run (menu / restart from pause): bank
-            // partial progress rather than losing it. Game over already
-            // banked and set the flag; the menu snapshot is zero.
+            // partial progress rather than losing it. Game over and
+            // sector/daily completion already banked and set the flag;
+            // the menu snapshot is zero. Snapshot values are used
+            // because GameManager may already be destroyed here.
             if (!banked && snapScore > 0)
+            {
+                banked = true;
                 MetaGears.BankRun(snapGears, snapScore, snapStage);
+            }
         }
 
         // ================= public run-upgrade API =================
@@ -180,6 +190,26 @@ namespace BlockFall.Upgrades
                 FindPlayer();
                 return health == null || health.currentHP >= health.maxHP;
             }
+        }
+
+        /// <summary>
+        /// Bank this run's earnings (run Gears 1:1 + Score/stage
+        /// bonus, see MetaGears.ComputeEarned) into the meta wallet.
+        /// The one banking entry point: game over calls it from the
+        /// poll below, SectorRuntime calls it on sector/daily
+        /// completion before depositing its clear bonus. Idempotent
+        /// per run — later calls return 0 and bank nothing.
+        /// </summary>
+        public int BankRunEarnings()
+        {
+            if (banked) return 0;
+            GameManager gm = GameManager.Instance;
+            if (gm == null) return 0;
+            banked = true;
+            snapGears = gm.Gears;
+            snapScore = gm.Score;
+            snapStage = gm.Stage;
+            return MetaGears.BankRun(gm.Gears, gm.Score, gm.Stage);
         }
 
         // ================= apply =================
@@ -261,8 +291,7 @@ namespace BlockFall.Upgrades
                 baseWalk = controller.walkSpeed;
                 baseRun = controller.runSpeed;
                 baseCrouch = controller.crouchSpeed;
-                baseDashCooldown = null;
-                baseDoubleJumpPower = null;
+                baseDoubleJumpForceScale = null;
             }
             float factor = 1f + runSpeedBonus;
             controller.walkSpeed = baseWalk * factor;
@@ -272,40 +301,27 @@ namespace BlockFall.Upgrades
 
         void ApplyDashAndDoubleJump()
         {
+            // Own dash key: PlayerController multiplies this with the
+            // equipment key, so Oiled Boots and Dash Boots stack
+            // instead of overwriting each other.
             int dashLevel = UpgradeCatalog.LevelOf(UpgradeCatalog.DashCooldown);
             float dashMult = 1f - 0.15f * dashLevel;
-            PlayerPrefs.SetFloat("bf_dash_cooldown_mult", dashMult);
+            PlayerPrefs.SetFloat(PlayerController.DashMultUpgradesKey, dashMult);
+            PlayerPrefs.DeleteKey(PlayerController.LegacyDashMultKey);
 
             int jumpLevel = UpgradeCatalog.LevelOf(UpgradeCatalog.DoubleJump);
-            PlayerPrefs.SetInt("bf_unlock_doublejump", jumpLevel > 0 ? 1 : 0);
             float jumpMult = jumpLevel <= 0 ? 1f : 1f + 0.15f * (jumpLevel - 1);
             PlayerPrefs.SetFloat("bf_doublejump_power_mult", jumpMult);
             PlayerPrefs.Save();
+            // Grant-only: Double Jump Jets grant the same unlock, and
+            // neither source may revoke the other's grant.
+            if (jumpLevel > 0) MovementUnlocks.DoubleJumpUnlocked = true;
 
             if (controller == null) return;
-            // Forward-compatible field writes: no-ops until the
-            // movement work adds these public fields.
-            float dashBase;
-            if (TryGetFloatField(controller,
-                    new[] { "dashCooldown", "dashCooldownSeconds" }, out dashBase))
-            {
-                if (baseDashCooldown == null) baseDashCooldown = dashBase;
-                SetFloatField(controller,
-                    new[] { "dashCooldown", "dashCooldownSeconds" },
-                    baseDashCooldown.Value * dashMult);
-            }
-            SetBoolField(controller,
-                new[] { "hasDoubleJump", "doubleJumpUnlocked", "canDoubleJump" },
-                jumpLevel > 0);
-            float jumpBase;
-            if (TryGetFloatField(controller,
-                    new[] { "doubleJumpForce", "doubleJumpPower" }, out jumpBase))
-            {
-                if (baseDoubleJumpPower == null) baseDoubleJumpPower = jumpBase;
-                SetFloatField(controller,
-                    new[] { "doubleJumpForce", "doubleJumpPower" },
-                    baseDoubleJumpPower.Value * jumpMult);
-            }
+            if (baseDoubleJumpForceScale == null)
+                baseDoubleJumpForceScale = controller.doubleJumpForceScale;
+            controller.doubleJumpForceScale =
+                baseDoubleJumpForceScale.Value * jumpMult;
         }
 
         void EnsureGuard()
@@ -422,8 +438,7 @@ namespace BlockFall.Upgrades
 
             if (gm.IsGameOver && !banked)
             {
-                banked = true;
-                MetaGears.BankRun(gm.Gears, gm.Score, gm.Stage);
+                BankRunEarnings();
                 return;
             }
             if (gm.IsPaused || gm.IsGameOver) return;
@@ -599,65 +614,5 @@ namespace BlockFall.Upgrades
             return state;
         }
 
-        // ================= reflection helpers =================
-        // Forward-compatible writes to fields other streams may add.
-        // Every failure is a silent no-op: upgrades must never crash
-        // the game because a field is absent or renamed.
-
-        static bool TryGetFloatField(object target, string[] names, out float value)
-        {
-            value = 0f;
-            try
-            {
-                foreach (string name in names)
-                {
-                    FieldInfo field = target.GetType().GetField(name,
-                        BindingFlags.Public | BindingFlags.Instance);
-                    if (field != null && field.FieldType == typeof(float))
-                    {
-                        value = (float)field.GetValue(target);
-                        return true;
-                    }
-                }
-            }
-            catch (System.Exception) { }
-            return false;
-        }
-
-        static void SetFloatField(object target, string[] names, float value)
-        {
-            try
-            {
-                foreach (string name in names)
-                {
-                    FieldInfo field = target.GetType().GetField(name,
-                        BindingFlags.Public | BindingFlags.Instance);
-                    if (field != null && field.FieldType == typeof(float))
-                    {
-                        field.SetValue(target, value);
-                        return;
-                    }
-                }
-            }
-            catch (System.Exception) { }
-        }
-
-        static void SetBoolField(object target, string[] names, bool value)
-        {
-            try
-            {
-                foreach (string name in names)
-                {
-                    FieldInfo field = target.GetType().GetField(name,
-                        BindingFlags.Public | BindingFlags.Instance);
-                    if (field != null && field.FieldType == typeof(bool))
-                    {
-                        field.SetValue(target, value);
-                        return;
-                    }
-                }
-            }
-            catch (System.Exception) { }
-        }
     }
 }
