@@ -87,11 +87,41 @@ namespace BlockFall.Audio
             }
         }
 
+        // Variant pools: jump/land/box/catch/hurt/break have _1.._3
+        // takes (Kenney CC0, pitch/EQ variants) so repeats never sound
+        // identical; never the same take twice in a row.
+        static readonly Dictionary<SfxId, int> lastTake =
+            new Dictionary<SfxId, int>();
+        static bool HasPool(SfxId id)
+        {
+            switch (id)
+            {
+                case SfxId.Jump: case SfxId.Land:
+                case SfxId.BoxLandLight: case SfxId.BoxLandMedium:
+                case SfxId.BoxLandHeavy: case SfxId.CatchPop:
+                case SfxId.Hurt: case SfxId.BlockBreak:
+                    return true;
+                default: return false;
+            }
+        }
+
         public static AudioClip Get(SfxId id)
         {
+            string name = KenneyName(id);
+            if (name != null && HasPool(id))
+            {
+                int last;
+                lastTake.TryGetValue(id, out last);
+                int take = UnityEngine.Random.Range(1, 4);
+                if (take == last) take = take % 3 + 1;
+                lastTake[id] = take;
+                AudioClip pooled = Resources.Load<AudioClip>(
+                    "Audio/Kenney/" + name + "_" + take);
+                if (pooled != null) return pooled;
+            }
             AudioClip clip;
             if (cache.TryGetValue(id, out clip) && clip != null) return clip;
-            string name = KenneyName(id);
+            clip = null;
             if (name != null)
                 clip = Resources.Load<AudioClip>("Audio/Kenney/" + name);
             if (clip == null) clip = Build(id);

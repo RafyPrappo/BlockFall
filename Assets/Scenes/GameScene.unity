@@ -3369,11 +3369,13 @@ MonoBehaviour:
   walkSpeed: 5
   runSpeed: 9
   crouchSpeed: 2.5
-  jumpHeight: 2.05
-  jumpApexTime: 0.3
-  fallGravityMultiplier: 1.55
-  jumpReleaseGravityMultiplier: 2.4
-  maxFallSpeed: 20
+  jumpHeight: 1.05
+  jumpHeightRun: 1.22
+  jumpHeightCarry: 0.72
+  jumpGravity: 25
+  fallGravityMultiplier: 1.25
+  jumpReleaseGravityMultiplier: 1.9
+  maxFallSpeed: 14
   groundCheckDistance: 0.75
   crouchHeightMultiplier: 0.5
 --- !u!1 &2146293352

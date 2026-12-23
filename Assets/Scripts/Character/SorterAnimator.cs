@@ -166,6 +166,7 @@ namespace BlockFall.Character
             dashFlashAmount = 1f;
         }
 
+        public void PlayJump() { /* frame pose from velocity; no stretch */ }
         public void PlayDoubleJump()
         {
             doubleJumpT = 0f;
@@ -353,10 +354,11 @@ namespace BlockFall.Character
             {
                 if (vel.y > 1f)
                 {
-                    // Rising: stretch, arms up, legs trail, knees bent.
-                    bodySquashY = 1.10f;
-                    bodyStretchX = 0.94f;
-                    armPoseZ = 150f;
+                    // Rising: worker hop, no stretch, arms swing up
+                    // only partway, legs trail naturally.
+                    bodySquashY = 1f;
+                    bodyStretchX = 1f;
+                    armPoseZ = 105f;
                     legSwing = 18f;
                     kneeLz = -26f;
                     kneeRz = -40f;
@@ -438,8 +440,8 @@ namespace BlockFall.Character
             if (landSquash > 0f)
             {
                 float s = Mathf.Sin(landSquash * Mathf.PI) * landSquash;
-                bodySquashY *= 1f - 0.22f * s;
-                bodyStretchX *= 1f + 0.14f * s;
+                bodySquashY *= 1f - 0.09f * s; // knees absorb, not cartoon squash
+                bodyStretchX *= 1f + 0.04f * s;
             }
 
             // Carry pose overrides arm swing: both arms up holding the box.
@@ -577,7 +579,7 @@ namespace BlockFall.Character
                 float eased = t * t * (3f - 2f * t); // smoothstep
                 rootSpinZ = -360f * eased;
                 float tuck = Mathf.Sin(t * Mathf.PI);
-                bodySquashY *= 1f - 0.12f * tuck;
+                bodySquashY *= 1f - 0.05f * tuck;
                 armLz = Mathf.Lerp(armLz, 150f, tuck);
                 armRz = Mathf.Lerp(armRz, -150f, tuck);
                 legLz = Mathf.Lerp(legLz, 42f, tuck);

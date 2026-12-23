@@ -67,31 +67,38 @@ namespace BlockFall.Character
         public float runSpeed = 9f;
         public float crouchSpeed = 2.5f;
 
-        [Header("Jump (Gemini spec: height + time-to-apex)")]
-        [Tooltip("Held-jump apex height in world units (~2.2 blocks).")]
-        public float jumpHeight = 2.05f;
-        [Tooltip("Seconds from takeoff to apex while jump is held.")]
-        public float jumpApexTime = 0.30f;
-        [Tooltip("Gravity multiplier while falling: snappy descent, no float.")]
-        public float fallGravityMultiplier = 1.55f;
-        [Tooltip("Gravity multiplier while rising with jump released: tap = short hop.")]
-        public float jumpReleaseGravityMultiplier = 2.4f;
-        [Tooltip("Terminal fall speed (ground pound ignores this).")]
-        public float maxFallSpeed = 20f;
-        /// <summary>Takeoff velocity from height/apex: v = 2h/t.</summary>
-        public float JumpVelocity
-        {
-            get { return 2f * jumpHeight / Mathf.Max(0.05f, jumpApexTime); }
-        }
-        /// <summary>Rising gravity from height/apex: g = 2h/t^2.</summary>
-        public float RiseGravity
+        [Header("Jump (worker, not superman)")]
+        [Tooltip("Held jump apex walking/standing, world units (~1 block).")]
+        public float jumpHeight = 1.05f;
+        [Tooltip("Held jump apex at a run: momentum helps a little.")]
+        public float jumpHeightRun = 1.22f;
+        [Tooltip("Held jump apex carrying a box: load keeps him low.")]
+        public float jumpHeightCarry = 0.72f;
+        [Tooltip("One honest gravity for rise and fall (u/s^2).")]
+        public float jumpGravity = 25f;
+        [Tooltip("Slightly heavier fall so he comes back down promptly.")]
+        public float fallGravityMultiplier = 1.25f;
+        [Tooltip("Released rise: tap = short hop.")]
+        public float jumpReleaseGravityMultiplier = 1.9f;
+        public float maxFallSpeed = 14f;
+        /// <summary>Apex for current state: carry < walk < run.</summary>
+        public float CurrentJumpHeight
         {
             get
             {
-                float t = Mathf.Max(0.05f, jumpApexTime);
-                return 2f * jumpHeight / (t * t);
+                if (interactor != null && interactor.IsCarrying)
+                    return jumpHeightCarry;
+                if (isRunning && Mathf.Abs(horizontalInput) > 0.2f)
+                    return jumpHeightRun;
+                return jumpHeight;
             }
         }
+        /// <summary>Takeoff velocity v = sqrt(2 g h).</summary>
+        public float JumpVelocity
+        {
+            get { return Mathf.Sqrt(2f * jumpGravity * CurrentJumpHeight); }
+        }
+        public float RiseGravity { get { return jumpGravity; } }
         public float groundCheckDistance = 0.9f;
         [Tooltip("Grace period to still jump after leaving a ledge.")]
         public float coyoteTime = 0.10f;
@@ -100,7 +107,7 @@ namespace BlockFall.Character
         [Tooltip("Unlockable double jump. The upgrades stream can also " +
                  "set MovementUnlocks.DoubleJumpUnlocked (persistent) or " +
                  "DoubleJumpSessionUnlocked (this run only).")]
-        public bool doubleJumpUnlocked = false;
+        public bool doubleJumpUnlocked = false; // retired: worker has no double jump
         public float doubleJumpForceScale = 0.92f;
 
         [Header("Dash")]
@@ -171,6 +178,7 @@ namespace BlockFall.Character
         private bool isPounding;
         private float poundHoverTimer;
         private float poundRecoverTimer;
+        private float landRecoverTimer; // knees absorb: brief slow after hard landing
         // Stack-climb state.
         private bool isClimbing;
         private bool isMantling;
@@ -192,7 +200,7 @@ namespace BlockFall.Character
 
         public bool HasDoubleJump
         {
-            get { return doubleJumpUnlocked || MovementUnlocks.HasDoubleJump; }
+            get { return false; } // no double jump, unlocks ignored
         }
         public bool DoubleJumpReady
         {
@@ -341,6 +349,7 @@ namespace BlockFall.Character
             dashCooldownTimer = Mathf.Max(0f, dashCooldownTimer - dt);
             wallJumpLockoutTimer = Mathf.Max(0f, wallJumpLockoutTimer - dt);
             poundRecoverTimer = Mathf.Max(0f, poundRecoverTimer - dt);
+            landRecoverTimer = Mathf.Max(0f, landRecoverTimer - dt);
             if (invulnerableTimer > 0f)
             {
                 invulnerableTimer -= dt;
@@ -633,7 +642,7 @@ namespace BlockFall.Character
                 wallJumpLockoutTimer = wallJumpLockout;
                 doubleJumpUsed = false;
                 jumpBufferTimer = 0f;
-                if (animator != null) animator.PlayDoubleJump();
+                if (animator != null) animator.PlayJump();
                 AudioManager.SfxAt(SfxId.Jump, transform.position, 0.85f, 1.1f);
                 BlockFallEffects.LandingDust(
                     transform.position + new Vector3(dir * 0.55f, -0.4f, 0f));
@@ -855,6 +864,9 @@ namespace BlockFall.Character
                 && !isPounding && !isClimbing)
             {
                 float impact01 = Mathf.Clamp01((-prevVelocityY - 2.5f) / 7f);
+                // Landing absorb: knees take it, feet plant, brief
+                // speed cut instead of bouncing straight back to run.
+                landRecoverTimer = 0.10f + 0.14f * impact01;
                 AudioManager.SfxAt(SfxId.Land, transform.position,
                                    0.45f + 0.55f * impact01,
                                    1.05f - 0.25f * impact01);
@@ -919,6 +931,33 @@ namespace BlockFall.Character
                 return;
             }
 
+            // --- step-up: one box is a step, not a jump/climb ---
+            // Grounded, pressing toward a stack whose top is within
+            // one block of his feet: lift smoothly onto it.
+            if (isGrounded && !isClimbing && dashTimer <= 0f
+                && Mathf.Abs(horizontalInput) > 0.35f && grid != null)
+            {
+                int sdir = horizontalInput > 0f ? 1 : -1;
+                int scol = grid.NearestColumn(rb.position.x
+                    + sdir * grid.columnWidth * 0.8f);
+                if (scol >= 0 && grid.GetLandedHeight(scol) > 0
+                    && (grid.GetColumnX(scol) - rb.position.x) * sdir > 0.25f)
+                {
+                    float topY = TopSurfaceY(grid, scol);
+                    float feetY = rb.position.y - CapsuleHalfHeight;
+                    float rise = topY - feetY;
+                    if (rise > 0.20f && rise <= grid.blockHeight + 0.12f)
+                    {
+                        Vector3 pos = rb.position;
+                        pos.y = Mathf.MoveTowards(pos.y,
+                            ClimbStandCenterY(topY, CapsuleHalfHeight),
+                            6.5f * Time.fixedDeltaTime);
+                        rb.position = pos;
+                        vel.y = 0f;
+                    }
+                }
+            }
+
             // --- stack climb: grip entry, then the climb owns motion ---
             if (!isClimbing && climbIntent && CanClimbNow)
             {
@@ -938,6 +977,7 @@ namespace BlockFall.Character
                         : walkSpeed;
             if (Aiming) speed *= 0.35f;               // plant feet to throw
             if (poundRecoverTimer > 0f) speed = 0f;   // stuck in the crater
+            if (landRecoverTimer > 0f && isGrounded) speed *= 0.35f; // absorb
             if (status != null) speed *= status.SpeedMultiplier;
 
             float moveX = horizontalInput;
@@ -1008,23 +1048,12 @@ namespace BlockFall.Character
                     // Wall-jump refreshes the double jump: climbing a
                     // tall stack stays possible once unlocked.
                     doubleJumpUsed = false;
-                    if (animator != null) animator.PlayDoubleJump();
+                    if (animator != null) animator.PlayJump();
                     AudioManager.SfxAt(SfxId.Jump, transform.position, 0.85f, 1.1f);
                     BlockFallEffects.LandingDust(
                         transform.position
                         + new Vector3(wallDirection * 0.55f, -0.4f, 0f));
                     PlayerInputReader.RumbleNow(0.12f, 0.20f, 0.07f);
-                }
-                else if (HasDoubleJump && !doubleJumpUsed)
-                {
-                    vel.y = JumpVelocity * doubleJumpForceScale;
-                    doubleJumpUsed = true;
-                    jumpBufferTimer = 0f;
-                    if (animator != null) animator.PlayDoubleJump();
-                    AudioManager.SfxAt(SfxId.Jump, transform.position, 0.8f, 1.3f);
-                    BlockFallEffects.PickupSparkle(
-                        transform.position + Vector3.down * 0.7f);
-                    PlayerInputReader.RumbleNow(0.10f, 0.18f, 0.06f);
                 }
             }
 
