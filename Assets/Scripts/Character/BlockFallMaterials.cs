@@ -43,11 +43,15 @@ namespace BlockFall.Character
 
         static Material MakeUncached(Color color, float smoothness)
         {
-            Shader shader = Shader.Find("Universal Render Pipeline/2D/Mesh2D-Lit-Default");
+            // Sprites/Default first: Mesh2D-Lit rendered white silhouettes
+            // in the 2D renderer with no Light2D in scene (desktop test
+            // 2026-12-23). Sprite shader tints reliably by _Color.
+            Shader shader = Shader.Find("Sprites/Default");
             if (shader == null) shader = Shader.Find("Universal Render Pipeline/Unlit");
             if (shader == null) shader = Shader.Find("Standard");
             Material mat = new Material(shader);
             mat.color = color;
+            if (mat.HasProperty("_Color")) mat.SetColor("_Color", color);
             if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", color);
             if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", smoothness);
             if (mat.HasProperty("_Glossiness")) mat.SetFloat("_Glossiness", smoothness);
@@ -100,6 +104,7 @@ namespace BlockFall.Character
             if (shader == null) shader = Shader.Find("Sprites/Default");
             Material mat = new Material(shader);
             mat.color = color;
+            if (mat.HasProperty("_Color")) mat.SetColor("_Color", color);
             if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", color);
             // URP transparent setup (harmless if the properties do not exist).
             if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 1f); // 1 = Transparent

@@ -62,6 +62,7 @@ namespace BlockFall.Effects
             GameObject go = new GameObject("FX_Burst");
             go.transform.position = pos;
             ParticleSystem ps = go.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
 
             ParticleSystem.MainModule main = ps.main;
             main.duration = 0.25f;
