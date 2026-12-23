@@ -89,6 +89,11 @@ namespace BlockFall.Gameplay
                 BlockFallEffects.HeadbuttBurst(transform.position);
                 AudioManager.SfxAt(SfxId.BoxLandMedium, transform.position,
                                    0.7f, 0.9f);
+                // Wasted throw: small point cut.
+                GameManager.Ensure().AddScore(-2, transform.position);
+                BlockFallEffects.FloatingText(
+                    transform.position + Vector3.up * 0.8f,
+                    "-2 wasted", new Color(1f, 0.45f, 0.35f), 0.9f);
                 Destroy(gameObject);
             }
         }

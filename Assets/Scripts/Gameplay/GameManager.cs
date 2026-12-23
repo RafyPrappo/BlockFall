@@ -118,7 +118,7 @@ namespace BlockFall.Gameplay
         {
             if (IsGameOver) return;
             int before = Stage;
-            Score += amount; GameEvents.RaiseScore(Score);
+            Score = Mathf.Max(0, Score + amount); GameEvents.RaiseScore(Score); // penalties never go negative
             if (Stage > before)
                 FeelDirector.Ensure().OnStageUp(Stage,
                     at.HasValue ? at.Value : Vector3.zero);

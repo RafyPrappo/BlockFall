@@ -67,6 +67,8 @@ namespace BlockFall.Character
         float dampedRunVel;
         const float StrideLength = 1.55f;
         float measuredSpeedX;
+        float measuredSpeedVel;
+        bool walkCycleActive; // hysteresis: no idle/walk flicker at threshold
 
         // Animator parameter hashes (standard 2.5D pipeline).
         static readonly int SpeedHash = Animator.StringToHash("Speed");
@@ -251,8 +253,13 @@ namespace BlockFall.Character
             float inputSpeed = controller != null
                 ? Mathf.Abs(controller.HorizontalInput) * (controller.IsRunning ? controller.runSpeed : controller.walkSpeed)
                 : 0f;
-            float targetSpeedX = grounded ? Mathf.Max(rawVelX, inputSpeed) : rawVelX;
-            measuredSpeedX = Mathf.MoveTowards(measuredSpeedX, targetSpeedX, dt * 35f);
+            // Actual velocity drives feet (input alone made legs cycle
+            // while blocked); input only nudges the first step.
+            float targetSpeedX = grounded
+                ? Mathf.Max(rawVelX, Mathf.Min(inputSpeed, rawVelX + 0.6f))
+                : rawVelX;
+            measuredSpeedX = Mathf.SmoothDamp(measuredSpeedX, targetSpeedX,
+                ref measuredSpeedVel, 0.06f);
             float baseWalk = controller != null ? Mathf.Max(0.1f, controller.walkSpeed) : 5f;
             float runAmount = grounded ? Mathf.Clamp01(measuredSpeedX / baseWalk) : 0f;
             float speedX = measuredSpeedX;
@@ -262,10 +269,20 @@ namespace BlockFall.Character
                 (grounded && measuredSpeedX > 0.15f) ? runAmount : 0f,
                 ref dampedRunVel, 0.08f);
 
-            if (grounded && dampedRun > 0.05f)
-                stridePhase = (stridePhase + (measuredSpeedX / StrideLength) * dt) % 1f;
-            else if (grounded && dampedRun <= 0.05f)
-                stridePhase = 0f; // start next step on contact frame, never mid-split
+            if (!walkCycleActive && grounded && dampedRun > 0.18f) walkCycleActive = true;
+            if (walkCycleActive && (!grounded || dampedRun < 0.08f)) walkCycleActive = false;
+            if (grounded && walkCycleActive)
+                // Cap dt: a hitch must not skip half a stride in one frame.
+                stridePhase = (stridePhase + (measuredSpeedX / StrideLength)
+                    * Mathf.Min(dt, 1f / 30f)) % 1f;
+            else if (grounded)
+            {
+                // Ease to nearest contact pose instead of snapping to 0
+                // (the old reset was the visible walk glitch).
+                float contact = stridePhase < 0.25f || stridePhase > 0.75f ? 0f : 0.5f;
+                float delta = Mathf.DeltaAngle(stridePhase * 360f, contact * 360f) / 360f;
+                stridePhase = (stridePhase + delta * Mathf.Min(1f, dt * 10f) + 1f) % 1f;
+            }
 
             runPhase = stridePhase * 2f * Mathf.PI;
 
@@ -641,13 +658,13 @@ namespace BlockFall.Character
             else if (!grounded && Mathf.Abs(vel.y) > 2.5f)
                 frame = vel.y > 2f ? 13 : 15;
             else if (carrying || (interactor != null && interactor.IsCarrying))
-                frame = dampedRun > 0.12f
+                frame = walkCycleActive
                     ? 25 + Mathf.FloorToInt(stridePhase * 8f) % 8 : 21;
-            else if (dampedRun > 0.12f)
+            else if (walkCycleActive)
                 frame = 4 + Mathf.FloorToInt(stridePhase * 8f) % 8;
             else
                 frame = (int)(time * 2f) % 4;
-            float bobY = (grounded && dampedRun > 0.12f)
+            float bobY = (grounded && walkCycleActive)
                 ? Mathf.Abs(Mathf.Sin(runPhase)) * 0.06f * dampedRun : 0f;
             bb.SetBob(bobY);
             bb.SetFrame(frame, facing);

@@ -24,7 +24,7 @@ namespace BlockFall.Gameplay
     /// falling Heavy Iron which cannot be caught at all.
     /// Delivery: walk into a side zone (LeftZone = Rusty,
     /// Score for useful boxes; RightZone = Bolts, Gears for hazards;
-    /// wrong zone still accepts for a small reward).
+    /// wrong zone wastes it for a small point cut).
     /// Push: walk into a landed top block to shove it one column sideways.
     /// Carry-throw: while carrying, HOLD Throw (F / right stick press)
     /// or hold Catch (E/K/RB/RT) to aim — move input flips the aim side,
@@ -191,7 +191,7 @@ namespace BlockFall.Gameplay
         /// The one delivery-reward path, shared by walk-in delivery,
         /// P1/P2 thrown boxes landing on a companion, and P2 delivering
         /// by hand: correct zone pays Score (useful, combo-multiplied)
-        /// or Gears (hazard, flat), wrong zone pays a token +2, an
+        /// or Gears (hazard, flat), wrong zone wastes the box (-3), an
         /// offline companion halves the reward. Raises
         /// CompanionEvents.OnDelivered so the companion reacts/heals.
         /// </summary>
@@ -250,15 +250,13 @@ namespace BlockFall.Gameplay
             }
             else
             {
-                // Wrong robot still takes it, small reward, gentle hint.
-                // No combo build (and no reset): a mistake, not a punishment.
-                // Offline wrong robot: no reward at all.
-                int pts = companionOnline ? 2 : 0;
-                if (pts > 0) gm.AddScore(pts, zonePos);
+                // Wrong robot wastes the box: small point cut.
+                int penalty = 3;
+                gm.AddScore(-penalty, zonePos);
                 AudioManager.SfxAt(SfxId.CompanionSad, zonePos, 0.8f);
                 BlockFallEffects.FloatingText(zonePos,
-                    companionOnline ? "+2 (wrong bot!)" : "+0" + offlineHint,
-                    new Color(1f, 0.8f, 0.4f), 0.9f);
+                    "-" + penalty + " wasted (wrong bot!)",
+                    new Color(1f, 0.45f, 0.35f), 0.9f);
             }
 
             BlockFallEffects.DeliverSparkle(zonePos);
