@@ -149,11 +149,8 @@ namespace BlockFall.Sectors
             if (def == null) def = SectorCatalog.Get(1);
             Transform root = transform;
 
-            // Palette tint: in front of background layers (z 2.2..6),
-            // behind gameplay (z 0), so only the warehouse re-colours.
-            Prim(PrimitiveType.Cube, root, "SectorTint",
-                new Vector3(0f, 4.65f, 1.0f), new Vector3(19f, 10.3f, 0.05f),
-                BlockFallMaterials.MakeTransparent(def.paletteTint));
+            // No SectorTint overlay: it washed the whole warehouse
+            // yellow. Sector identity comes from props/lighting only.
 
             switch (def.hazard)
             {
@@ -167,12 +164,7 @@ namespace BlockFall.Sectors
 
         void BuildWarehouse(Transform root, SectorDefinition def)
         {
-            // Accent banner + crate stacks + safety cones at the edges.
-            Material banner = BlockFallMaterials.MakeEmissive(
-                def.accent * 0.7f, def.accent, 0.8f);
-            Prim(PrimitiveType.Cube, root, "SectorBanner",
-                new Vector3(0f, 9.55f, 1.4f), new Vector3(5.2f, 0.5f, 0.1f),
-                banner);
+            // Crate stacks at the edges (banner/cones removed).
             foreach (float side in new[] { -7.6f, 7.6f })
             {
                 Prim(PrimitiveType.Cube, root, "CrateStack",
@@ -182,15 +174,6 @@ namespace BlockFall.Sectors
                     new Vector3(side + 0.15f, 1.8f, 1.2f),
                     new Vector3(0.9f, 0.9f, 0.9f),
                     BlockFallMaterials.Make(new Color(0.45f, 0.35f, 0.24f), 0.2f));
-                // Safety cone: stacked shrinking boxes, orange/white.
-                Prim(PrimitiveType.Cube, root, "ConeBase",
-                    new Vector3(side * 0.88f, 0.32f, -0.4f),
-                    new Vector3(0.5f, 0.35f, 0.5f),
-                    BlockFallMaterials.Make(new Color(1f, 0.5f, 0.15f), 0.3f));
-                Prim(PrimitiveType.Cube, root, "ConeTip",
-                    new Vector3(side * 0.88f, 0.68f, -0.4f),
-                    new Vector3(0.26f, 0.4f, 0.26f),
-                    BlockFallMaterials.Make(new Color(0.95f, 0.93f, 0.9f), 0.3f));
             }
         }
 

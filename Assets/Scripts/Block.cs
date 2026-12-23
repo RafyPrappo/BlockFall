@@ -36,7 +36,7 @@ namespace BlockFall.Gameplay
         enum State { Falling, Landed, Launched, Sliding, Gone, Held }
         State state = State.Falling;
 
-        float fallSpeed = 5.5f;
+        float fallSpeed = 8.5f; // snappy arcade fall (was 5.5, felt floaty)
         float targetY;
         float fallStartY;   // for landing thud weight + near-miss fall check
         bool warnedTick;    // warning tick played for this fall

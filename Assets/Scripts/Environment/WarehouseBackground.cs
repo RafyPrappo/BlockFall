@@ -205,6 +205,7 @@ namespace BlockFall.Environment
                 BuildZonePad(-zoneCenterX, new Color(0.90f, 0.48f, 0.16f), "RustyPad");
                 BuildZonePad(zoneCenterX, new Color(0.24f, 0.55f, 0.90f), "BoltsPad");
             }
+            BuildWallDetail();
             BuildDust();
             // No foreground silhouettes: they read as empty brown/black
             // boxes behind the companions.
@@ -222,7 +223,10 @@ namespace BlockFall.Environment
                 if (r == null || !r.enabled) continue;
                 string n = r.gameObject.name;
                 bool named = n.Contains("Dash") || n.Contains("Guide")
-                    || n.Contains("LaneLine") || n.Contains("PadPost");
+                    || n.Contains("LaneLine") || n.Contains("PadPost")
+                    || n.Contains("PadPlate") || n.Contains("ConeBase")
+                    || n.Contains("ConeTip") || n.Contains("SectorTint")
+                    || n.Contains("SectorBanner");
                 Vector3 sz = r.bounds.size;
                 Vector3 c = r.bounds.center;
                 bool thinTall = sz.x < 0.22f && sz.y > 0.12f && sz.y < 6f;
@@ -266,7 +270,10 @@ namespace BlockFall.Environment
                     { Destroy(go); continue; }
                 }
                 if (go.name.Contains("PadPost") || go.name.Contains("Pillar")
-                    || go.name.Contains("PadEdge"))
+                    || go.name.Contains("PadEdge") || go.name.Contains("PadPlate")
+                    || go.name.Contains("ConeBase") || go.name.Contains("ConeTip")
+                    || go.name.Contains("SectorTint")
+                    || go.name.Contains("SectorBanner"))
                 {
                     // Persisted orange/white pad post under Bolts:
                     // destroy outright, disabling kept resurrecting it.
@@ -960,6 +967,38 @@ namespace BlockFall.Environment
         }
 
         // ---------- atmosphere: dust, foreground ----------
+
+
+        // Extra background detail: wall panel seams, vents, pipes,
+        // hazard stripes and stencilled bay numbers on the back wall
+        // so the warehouse reads built, not flat.
+        void BuildWallDetail()
+        {
+            Material seam = BlockFallMaterials.Make(new Color(0.16f,0.19f,0.24f),0.3f);
+            Material pipe = BlockFallMaterials.Make(new Color(0.35f,0.40f,0.47f),0.6f);
+            Material vent = BlockFallMaterials.Make(new Color(0.22f,0.26f,0.32f),0.4f);
+            Material stripe = BlockFallMaterials.MakeEmissive(new Color(0.95f,0.72f,0.12f),new Color(0.6f,0.42f,0.05f),0.5f);
+            for (int i=-4;i<=4;i++)
+                Box(farLayer,"WallSeam",new Vector3(i*2.1f,4.6f,-0.32f),new Vector3(0.06f,9.2f,0.05f),seam);
+            foreach (float y in new[]{2.4f,6.8f})
+                Box(farLayer,"WallRail",new Vector3(0f,y,-0.32f),new Vector3(19f,0.08f,0.05f),seam);
+            foreach (float x in new[]{-6.3f,-2.1f,2.1f,6.3f})
+            {
+                Box(farLayer,"Vent",new Vector3(x,7.9f,-0.34f),new Vector3(1.3f,0.8f,0.08f),vent);
+                for(int i=0;i<4;i++)
+                    Box(farLayer,"VentSlat",new Vector3(x,7.68f+i*0.16f,-0.40f),new Vector3(1.15f,0.05f,0.04f),seam);
+            }
+            foreach (float y in new[]{8.55f,8.85f})
+            {
+                Transform p=Cylinder(farLayer,"WallPipe",new Vector3(0f,y,-0.38f),new Vector3(0.16f,9.5f,0.16f),pipe);
+                p.rotation=Quaternion.Euler(0f,0f,90f);
+            }
+            for(int i=0;i<12;i++)
+            {
+                Transform h=Box(farLayer,"HazardStripe",new Vector3(-5.8f+i*1.05f,1.05f,-0.34f),new Vector3(0.55f,0.16f,0.04f),stripe);
+                h.rotation=Quaternion.Euler(0f,0f,35f);
+            }
+        }
 
         void BuildDust()
         {

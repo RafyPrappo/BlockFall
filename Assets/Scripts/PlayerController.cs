@@ -846,6 +846,9 @@ namespace BlockFall.Character
 
             Vector3 vel = rb.linearVelocity;
 
+            // Snappier fall: extra gravity only on the way down.
+            if (!isGrounded && rb.linearVelocity.y < 0f)
+                rb.AddForce(Vector3.down * 22f, ForceMode.Acceleration);
             // --- dash overrides everything horizontal, gravity paused ---
             if (dashTimer > 0f)
             {

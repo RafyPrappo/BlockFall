@@ -128,46 +128,17 @@ namespace BlockFall.UI
 
         void BuildTitle(Transform parent)
         {
-            // Two rows of crate tiles: BLOCK / FALL, slight random tilt.
-            string[] rows = { "BLOCK", "FALL" };
-            Color[] tileColors =
-            {
-                new Color(0.76f, 0.58f, 0.36f), new Color(1f, 0.82f, 0.20f),
-                new Color(0.10f, 0.62f, 0.62f), new Color(0.85f, 0.30f, 0.18f),
-                new Color(0.45f, 0.25f, 0.72f), new Color(0.98f, 0.80f, 0.10f),
-                new Color(0.30f, 0.65f, 1f),   new Color(1f, 0.62f, 0.16f),
-                new Color(0.35f, 0.75f, 0.40f),
-            };
             Vector2 centre = new Vector2(0.5f, 0.5f);
-            float tile = 92f, gap = 12f;
-            int colorIndex = 0;
-            System.Random rng = new System.Random(7);
-            for (int r = 0; r < rows.Length; r++)
-            {
-                string word = rows[r];
-                float totalW = word.Length * tile + (word.Length - 1) * gap;
-                // Row centres per the stack plan in Build(): top row
-                // spans 375..467, fully below the 40px top safe area.
-                float y = r == 0 ? 421f : 307f;
-                for (int i = 0; i < word.Length; i++)
-                {
-                    float x = -totalW * 0.5f + tile * 0.5f + i * (tile + gap);
-                    Image tileImg = BlockFallUI.PanelImage(parent,
-                        "TitleTile_" + word[i], tileColors[colorIndex++ % tileColors.Length],
-                        centre, new Vector2(x, y), new Vector2(tile, tile));
-                    tileImg.raycastTarget = false;
-                    tileImg.transform.localRotation =
-                        Quaternion.Euler(0f, 0f, (float)(rng.NextDouble() * 6.0 - 3.0));
-                    // Crate frame lines.
-                    Image frame = BlockFallUI.PanelImage(tileImg.transform, "Frame",
-                        new Color(0f, 0f, 0f, 0.18f), centre, Vector2.zero,
-                        new Vector2(tile - 16f, tile - 16f));
-                    frame.raycastTarget = false;
-                    BlockFallUI.Label(tileImg.transform, "Letter", word[i].ToString(),
-                        64, BlockFallUI.Cream, centre, new Vector2(0f, 3f),
-                        new Vector2(tile, tile));
-                }
-            }
+            BlockFallUI.Label(parent, "TitleBlock", "BLOCK", 118,
+                BlockFallUI.Cream, centre, new Vector2(0f, 425f),
+                new Vector2(1100f, 130f));
+            BlockFallUI.Label(parent, "TitleFall", "FALL", 118,
+                BlockFallUI.Accent, centre, new Vector2(0f, 310f),
+                new Vector2(1100f, 130f));
+            Image rule = BlockFallUI.PanelImage(parent, "TitleRule",
+                BlockFallUI.Accent, centre, new Vector2(0f, 252f),
+                new Vector2(420f, 5f));
+            rule.raycastTarget = false;
         }
 
         void BuildSettings(Transform root)

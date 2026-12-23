@@ -17,15 +17,15 @@ namespace BlockFall.UI
     public static class BlockFallUI
     {
         public static readonly Color Ink = new Color(0.10f, 0.12f, 0.16f, 0.92f);
-        public static readonly Color Panel = new Color(0.13f, 0.17f, 0.24f, 0.95f);
+        public static readonly Color Panel = new Color(0.07f, 0.09f, 0.13f, 0.96f);
         public static readonly Color Accent = new Color(1f, 0.62f, 0.16f);      // hi-vis orange
         public static readonly Color AccentBlue = new Color(0.30f, 0.65f, 1f);  // Bolts blue
         public static readonly Color Cream = new Color(0.98f, 0.95f, 0.88f);
         public static readonly Color Dim = new Color(0.75f, 0.80f, 0.88f);
         // Shared modern palette: secondary buttons, card fill/border, gold.
-        public static readonly Color Secondary = new Color(0.20f, 0.26f, 0.36f);
-        public static readonly Color CardBg = new Color(0.14f, 0.18f, 0.25f, 0.97f);
-        public static readonly Color CardBorder = new Color(0.38f, 0.46f, 0.58f, 0.55f);
+        public static readonly Color Secondary = new Color(0.13f, 0.17f, 0.24f);
+        public static readonly Color CardBg = new Color(0.08f, 0.11f, 0.16f, 0.97f);
+        public static readonly Color CardBorder = new Color(1f, 0.62f, 0.16f, 0.35f);
         public static readonly Color Gold = new Color(1f, 0.82f, 0.20f);
 
         static Font font;
@@ -45,7 +45,7 @@ namespace BlockFall.UI
             get
             {
                 if (roundedSprite != null) return roundedSprite;
-                const int size = 64, radius = 18;
+                const int size = 64, radius = 7; // sharp industrial corners, not chunky kid UI
                 Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
                 for (int y = 0; y < size; y++)
                     for (int x = 0; x < size; x++)
@@ -232,6 +232,10 @@ namespace BlockFall.UI
             int fontSize = 40)
         {
             Image img = PanelImage(parent, name, baseColor, anchor, pos, size);
+            Image edge = PanelImage(img.transform, "EdgeBar",
+                baseColor == Accent ? Cream : Accent, new Vector2(0.5f, 0.5f),
+                new Vector2(-size.x * 0.5f + 5f, 0f), new Vector2(6f, size.y - 14f));
+            edge.raycastTarget = false;
             Button btn = img.gameObject.AddComponent<Button>();
             btn.targetGraphic = img;
             ColorBlock colors = btn.colors;
@@ -265,7 +269,7 @@ namespace BlockFall.UI
             {
                 bool focused = hovered || selected;
                 img.transform.localScale =
-                    Vector3.one * (focused ? 1.045f : 1f);
+                    Vector3.one * (focused ? 1.02f : 1f);
                 outline.effectColor = new Color(Accent.r, Accent.g, Accent.b,
                     focused ? 0.95f : 0f);
             };
