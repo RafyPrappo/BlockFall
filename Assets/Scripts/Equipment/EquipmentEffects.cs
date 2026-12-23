@@ -232,10 +232,12 @@ namespace BlockFall.Equipment
         {
             try
             {
-                foreach (Assembly asm in CurrentAssemblies.GetLoadedAssemblies())
+                // CurrentAssemblies is UnityEditor.Compilation (editor-only);
+                // at runtime resolve Light2D by assembly-qualified name.
+                Type t = Type.GetType(
+                    "UnityEngine.Rendering.Universal.Light2D, Unity.RenderPipelines.Universal.Runtime");
+                if (t != null)
                 {
-                    Type t = asm.GetType("UnityEngine.Rendering.Universal.Light2D");
-                    if (t == null) continue;
                     Component light = host.AddComponent(t);
                     SetMember(light, "lightType", "Point");
                     SetMember(light, "color", new Color(1f, 0.92f, 0.72f));
