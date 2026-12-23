@@ -42,7 +42,7 @@ namespace BlockFall.UI
         {
             // Cancel (Esc / gamepad B) backs out of settings.
             if (settingsPanel != null && settingsPanel.activeSelf
-                && (Input.GetButtonDown("Cancel") || Input.GetKeyDown(KeyCode.JoystickButton1)))
+                && (UnityEngine.Input.GetButtonDown("Cancel") || UnityEngine.Input.GetKeyDown(KeyCode.JoystickButton1)))
                 ShowMain();
         }
 

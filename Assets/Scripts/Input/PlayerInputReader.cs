@@ -157,7 +157,7 @@ namespace BlockFall.Input
         public static PlayerInputReader Ensure()
         {
             if (Instance != null) return Instance;
-            PlayerInputReader found = FindFirstObjectByType<PlayerInputReader>();
+            PlayerInputReader found = FindAnyObjectByType<PlayerInputReader>();
             if (found != null) return found;
             GameObject go = new GameObject("BF_InputReader");
             return go.AddComponent<PlayerInputReader>();

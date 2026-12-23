@@ -98,7 +98,7 @@ namespace BlockFall.Enemies
         public static EnemyDirector Ensure()
         {
             if (Instance != null) return Instance;
-            EnemyDirector found = FindFirstObjectByType<EnemyDirector>();
+            EnemyDirector found = FindAnyObjectByType<EnemyDirector>();
             if (found != null) return found;
             GameObject go = new GameObject("BF_EnemyDirector");
             return go.AddComponent<EnemyDirector>();
@@ -316,8 +316,8 @@ namespace BlockFall.Enemies
         public static bool IsGameplayScene(Scene scene)
         {
             if (scene.name == "MainMenu") return false;
-            if (Object.FindFirstObjectByType<GridManager>() == null) return false;
-            if (Object.FindFirstObjectByType<BlockSpawner>() == null) return false;
+            if (Object.FindAnyObjectByType<GridManager>() == null) return false;
+            if (Object.FindAnyObjectByType<BlockSpawner>() == null) return false;
             return GameObject.FindGameObjectWithTag("Player") != null;
         }
     }

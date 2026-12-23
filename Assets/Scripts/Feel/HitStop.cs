@@ -57,7 +57,7 @@ namespace BlockFall.Feel
         public static HitStop Ensure()
         {
             if (Instance != null) return Instance;
-            HitStop found = FindFirstObjectByType<HitStop>();
+            HitStop found = FindAnyObjectByType<HitStop>();
             if (found != null) return found;
             GameObject go = new GameObject("BF_HitStop");
             return go.AddComponent<HitStop>();

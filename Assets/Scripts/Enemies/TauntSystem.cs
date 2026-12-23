@@ -168,7 +168,7 @@ namespace BlockFall.Enemies
         public static TauntSystem Ensure()
         {
             if (Instance != null) return Instance;
-            TauntSystem found = FindFirstObjectByType<TauntSystem>();
+            TauntSystem found = FindAnyObjectByType<TauntSystem>();
             if (found != null) return found;
             GameObject go = new GameObject("BF_TauntSystem");
             return go.AddComponent<TauntSystem>();

@@ -30,7 +30,7 @@ namespace BlockFall.Enemies
             get
             {
                 if (spawner == null)
-                    spawner = Object.FindFirstObjectByType<BlockSpawner>();
+                    spawner = Object.FindAnyObjectByType<BlockSpawner>();
                 return spawner;
             }
         }

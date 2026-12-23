@@ -203,7 +203,7 @@ namespace BlockFall.Companions
             hitScanTimer = hitScanInterval;
 
             Vector3 centre = transform.position + Vector3.up * 0.95f;
-            Block[] blocks = FindObjectsByType<Block>(FindObjectsSortMode.None);
+            Block[] blocks = FindObjectsByType<Block>();
             for (int i = 0; i < blocks.Length; i++)
             {
                 Block block = blocks[i];

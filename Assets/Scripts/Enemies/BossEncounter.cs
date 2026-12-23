@@ -152,7 +152,7 @@ namespace BlockFall.Enemies
             EnemyDirector director = EnemyDirector.Instance;
             if (director != null) director.ClearAllEnemies(false);
 
-            pausedSpawner = FindFirstObjectByType<BlockSpawner>();
+            pausedSpawner = FindAnyObjectByType<BlockSpawner>();
             if (pausedSpawner != null)
             {
                 spawnerWasEnabled = pausedSpawner.enabled;

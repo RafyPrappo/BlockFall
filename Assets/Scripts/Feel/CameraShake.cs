@@ -60,7 +60,7 @@ namespace BlockFall.Feel
         public static CameraShake Ensure()
         {
             if (Instance != null) return Instance;
-            CameraShake found = FindFirstObjectByType<CameraShake>();
+            CameraShake found = FindAnyObjectByType<CameraShake>();
             if (found != null) return found;
             GameObject go = new GameObject("BF_CameraShake");
             return go.AddComponent<CameraShake>();

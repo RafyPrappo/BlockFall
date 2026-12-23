@@ -60,7 +60,7 @@ namespace BlockFall.Upgrades
         public static UpgradeApplier Ensure()
         {
             if (Instance != null) return Instance;
-            UpgradeApplier found = FindFirstObjectByType<UpgradeApplier>();
+            UpgradeApplier found = FindAnyObjectByType<UpgradeApplier>();
             if (found != null) return found;
             GameObject go = new GameObject("BF_UpgradeApplier");
             return go.AddComponent<UpgradeApplier>();
@@ -231,7 +231,7 @@ namespace BlockFall.Upgrades
             GameObject go = GameObject.FindGameObjectWithTag("Player");
             if (go == null)
             {
-                PlayerController pc = FindFirstObjectByType<PlayerController>();
+                PlayerController pc = FindAnyObjectByType<PlayerController>();
                 if (pc != null) go = pc.gameObject;
             }
             if (go == null) return;
@@ -508,7 +508,7 @@ namespace BlockFall.Upgrades
                 : player.position.y + 1.7f;
             float maxDx = 0.85f + reach;
 
-            Block[] blocks = FindObjectsByType<Block>(FindObjectsSortMode.None);
+            Block[] blocks = FindObjectsByType<Block>();
             for (int i = 0; i < blocks.Length; i++)
             {
                 Block block = blocks[i];
@@ -543,9 +543,9 @@ namespace BlockFall.Upgrades
 
             float chance = level == 1 ? 0.25f : level == 2 ? 0.45f : 0.65f;
             CompanionBase[] companions =
-                FindObjectsByType<CompanionBase>(FindObjectsSortMode.None);
+                FindObjectsByType<CompanionBase>();
             if (companions.Length == 0) return;
-            Block[] blocks = FindObjectsByType<Block>(FindObjectsSortMode.None);
+            Block[] blocks = FindObjectsByType<Block>();
 
             for (int c = 0; c < companions.Length; c++)
             {

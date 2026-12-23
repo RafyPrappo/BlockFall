@@ -60,7 +60,7 @@ namespace BlockFall.Equipment
         public static EquipmentEffects Ensure()
         {
             if (Instance != null) return Instance;
-            EquipmentEffects found = FindFirstObjectByType<EquipmentEffects>();
+            EquipmentEffects found = FindAnyObjectByType<EquipmentEffects>();
             if (found != null) return found;
             GameObject go = new GameObject("BF_EquipmentEffects");
             return go.AddComponent<EquipmentEffects>();
@@ -430,7 +430,7 @@ namespace BlockFall.Equipment
             if (EquipmentState.Count(EquipmentCatalog.EmpGrenadeId) <= 0)
             { Denied("NO EMP GRENADES"); return false; }
 
-            Block[] blocks = FindObjectsByType<Block>(FindObjectsSortMode.None);
+            Block[] blocks = FindObjectsByType<Block>();
             int cleared = 0;
             foreach (Block block in blocks)
             {
@@ -475,7 +475,7 @@ namespace BlockFall.Equipment
             { Denied("NO REPAIR KITS"); return false; }
 
             CompanionBase[] companions =
-                FindObjectsByType<CompanionBase>(FindObjectsSortMode.None);
+                FindObjectsByType<CompanionBase>();
             int rebooted = 0;
             foreach (CompanionBase companion in companions)
             {

@@ -113,7 +113,7 @@ namespace BlockFall.Gameplay
         public static CoopManager Ensure()
         {
             if (Instance != null) return Instance;
-            CoopManager found = FindFirstObjectByType<CoopManager>();
+            CoopManager found = FindAnyObjectByType<CoopManager>();
             if (found != null) return found;
             GameObject go = new GameObject("BF_CoopManager");
             return go.AddComponent<CoopManager>();
@@ -190,7 +190,7 @@ namespace BlockFall.Gameplay
             if (rusty == null || bolts == null)
             {
                 CompanionBase[] all =
-                    FindObjectsByType<CompanionBase>(FindObjectsSortMode.None);
+                    FindObjectsByType<CompanionBase>();
                 for (int i = 0; i < all.Length; i++)
                 {
                     if (all[i].Side == CompanionSide.Left) rusty = all[i];
@@ -415,7 +415,7 @@ namespace BlockFall.Gameplay
             catchScanTimer = 0.05f;
 
             Vector3 centre = controlled.transform.position;
-            Block[] blocks = FindObjectsByType<Block>(FindObjectsSortMode.None);
+            Block[] blocks = FindObjectsByType<Block>();
             for (int i = 0; i < blocks.Length; i++)
             {
                 Block block = blocks[i];

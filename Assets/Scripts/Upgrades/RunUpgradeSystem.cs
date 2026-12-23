@@ -138,7 +138,7 @@ namespace BlockFall.Upgrades
         public static RunUpgradeSystem Ensure()
         {
             if (Instance != null) return Instance;
-            RunUpgradeSystem found = FindFirstObjectByType<RunUpgradeSystem>();
+            RunUpgradeSystem found = FindAnyObjectByType<RunUpgradeSystem>();
             if (found != null) return found;
             GameObject go = new GameObject("BF_RunUpgradeSystem");
             return go.AddComponent<RunUpgradeSystem>();

@@ -83,7 +83,7 @@ namespace BlockFall.Equipment
         public static EquipmentShopUI Ensure()
         {
             if (Instance != null) return Instance;
-            EquipmentShopUI found = FindFirstObjectByType<EquipmentShopUI>();
+            EquipmentShopUI found = FindAnyObjectByType<EquipmentShopUI>();
             if (found != null) return found;
             GameObject go = new GameObject("BF_EquipmentShop");
             return go.AddComponent<EquipmentShopUI>();

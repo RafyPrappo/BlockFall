@@ -42,8 +42,8 @@ namespace BlockFall.UI
 
         void Update()
         {
-            if (Input.GetButtonDown("Cancel")
-                || Input.GetKeyDown(KeyCode.JoystickButton1))
+            if (UnityEngine.Input.GetButtonDown("Cancel")
+                || UnityEngine.Input.GetKeyDown(KeyCode.JoystickButton1))
             {
                 if (recordsPanel != null && recordsPanel.activeSelf)
                     recordsPanel.SetActive(false);

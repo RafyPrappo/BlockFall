@@ -71,7 +71,7 @@ namespace BlockFall.Feel
         public static ComboTracker Ensure()
         {
             if (Instance != null) return Instance;
-            ComboTracker found = FindFirstObjectByType<ComboTracker>();
+            ComboTracker found = FindAnyObjectByType<ComboTracker>();
             if (found != null) return found;
             GameObject go = new GameObject("BF_ComboTracker");
             return go.AddComponent<ComboTracker>();

@@ -77,7 +77,7 @@ namespace BlockFall.Equipment
         /// </summary>
         public static void ApplyCameraFraming()
         {
-            CameraFitter fitter = UnityEngine.Object.FindFirstObjectByType<CameraFitter>();
+            CameraFitter fitter = UnityEngine.Object.FindAnyObjectByType<CameraFitter>();
             if (fitter == null) return;
             fitter.designWidth = DesignWidth;
             try

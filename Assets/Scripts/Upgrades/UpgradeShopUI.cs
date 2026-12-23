@@ -120,8 +120,8 @@ namespace BlockFall.Upgrades
             // In-run Esc is GameManager's pause toggle; only treat
             // Cancel as "close shop" when no run is live (menu).
             if (GameManager.Instance == null
-                && (Input.GetButtonDown("Cancel")
-                    || Input.GetKeyDown(KeyCode.JoystickButton1)))
+                && (UnityEngine.Input.GetButtonDown("Cancel")
+                    || UnityEngine.Input.GetKeyDown(KeyCode.JoystickButton1)))
                 Close();
         }
 

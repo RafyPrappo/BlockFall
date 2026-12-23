@@ -133,7 +133,7 @@ namespace BlockFall.Gameplay
             // HitStop re-applies any active dip next frame after unpause;
             // while paused it leaves this 0 alone.
             Time.timeScale = paused ? 0f : 1f;
-            GameHUD hud = FindFirstObjectByType<GameHUD>();
+            GameHUD hud = FindAnyObjectByType<GameHUD>();
             if (hud != null) hud.RefreshPanels();
         }
 
@@ -144,7 +144,7 @@ namespace BlockFall.Gameplay
             IsPaused = false;
             Time.timeScale = 0f;
             FeelDirector.Ensure().OnGameOver(); // sting, shake, stats snapshot
-            GameHUD hud = FindFirstObjectByType<GameHUD>();
+            GameHUD hud = FindAnyObjectByType<GameHUD>();
             if (hud != null) hud.RefreshPanels();
             else { Time.timeScale = 1f; SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex); }
         }

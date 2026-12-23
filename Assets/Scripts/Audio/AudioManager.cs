@@ -103,7 +103,7 @@ namespace BlockFall.Audio
         public static AudioManager Ensure()
         {
             if (Instance != null) return Instance;
-            AudioManager found = FindFirstObjectByType<AudioManager>();
+            AudioManager found = FindAnyObjectByType<AudioManager>();
             if (found != null) return found;
             GameObject go = new GameObject("BF_AudioManager");
             return go.AddComponent<AudioManager>();

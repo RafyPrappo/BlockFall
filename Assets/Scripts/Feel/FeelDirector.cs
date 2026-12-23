@@ -93,7 +93,7 @@ namespace BlockFall.Feel
         public static FeelDirector Ensure()
         {
             if (Instance != null) return Instance;
-            FeelDirector found = FindFirstObjectByType<FeelDirector>();
+            FeelDirector found = FindAnyObjectByType<FeelDirector>();
             if (found != null) return found;
             GameObject go = new GameObject("BF_FeelDirector");
             return go.AddComponent<FeelDirector>();

@@ -215,7 +215,7 @@ namespace BlockFall.Enemies
         {
             if (Time.time < nextRefresh) return;
             nextRefresh = Time.time + 0.2f;
-            cached = Object.FindObjectsByType<Block>(FindObjectsSortMode.None);
+            cached = Object.FindObjectsByType<Block>();
         }
 
         public static bool IsLaunched(Block block)
