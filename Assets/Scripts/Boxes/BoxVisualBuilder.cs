@@ -6,11 +6,11 @@ using UnityEngine;
 ///   GameObject visual = BoxVisualBuilder.Build(BoxType.Fire, blockTransform);
 /// The visual is a child named "BoxVisual" so BoxFallAnimator can wobble/squash
 /// it without touching the block's physics/position. Front face looks toward
-/// -Z (the camera). Default size 0.7 matches the current grid cell.
+/// -Z (the camera). Default size 1.14 matches the 1.2 grid cell.
 /// </summary>
 public static class BoxVisualBuilder
 {
-    public const float DefaultSize = 0.7f;
+    public const float DefaultSize = 1.14f; // columnWidth 1.2 minus small gap
 
     public static GameObject Build(BoxType type, Transform parent, float size = DefaultSize)
     {

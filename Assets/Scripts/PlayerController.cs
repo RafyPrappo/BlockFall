@@ -9,7 +9,7 @@ public class PlayerController : MonoBehaviour
     public float crouchSpeed = 2.5f;
 
     [Header("Jump")]
-    public float jumpForce = 9f;
+    public float jumpForce = 7.6f; // ~2.9u jump: clears 2 blocks (2.4u)
     public float groundCheckDistance = 0.75f;
 
     [Header("Crouch")]
@@ -25,10 +25,16 @@ public class PlayerController : MonoBehaviour
     private bool isGrounded;
     private bool isCrouching;
     private bool isRunning;
+    private PlayerStatus status;
+
+    public bool IsGrounded { get { return isGrounded; } }
+    public float HorizontalInput { get { return horizontalInput; } }
+    public bool IsCrouching { get { return isCrouching; } }
 
     private void Awake()
     {
         rb = GetComponent<Rigidbody>();
+        status = GetComponent<PlayerStatus>();
         capsule = GetComponent<CapsuleCollider>();
         originalHeight = capsule.height;
         originalCenter = capsule.center;
@@ -48,8 +54,9 @@ public class PlayerController : MonoBehaviour
                    || Input.GetKey(KeyCode.S)
                    || Input.GetAxisRaw("Vertical") < -0.5f;
 
-        // Can't jump while crouched
-        if (Input.GetButtonDown("Jump") && !isCrouching)
+        // Can't jump while crouched or stunned
+        if (Input.GetButtonDown("Jump") && !isCrouching
+            && (status == null || !status.IsStunned))
             jumpQueued = true;
 
         UpdateCrouchCollider();
@@ -85,6 +92,7 @@ public class PlayerController : MonoBehaviour
         float speed = isCrouching ? crouchSpeed
                     : isRunning   ? runSpeed
                     : walkSpeed;
+        if (status != null) speed *= status.SpeedMultiplier;
 
         Vector3 vel = rb.linearVelocity;
         vel.x = horizontalInput * speed;
@@ -94,5 +102,11 @@ public class PlayerController : MonoBehaviour
 
         jumpQueued = false;
         rb.linearVelocity = vel;
+
+        // Stay inside the 16-wide playfield (zones end at +/-7.4).
+        Vector3 pos = rb.position;
+        pos.x = Mathf.Clamp(pos.x, -7.4f, 7.4f);
+        pos.z = 0f;
+        rb.position = pos;
     }
 }
