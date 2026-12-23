@@ -169,3 +169,6 @@ Packages/packages-lock.json linguist-generated
 
 # Exceptions for .asset files such as lightning pre-baking
 LightingData.asset     binary
+
+# Sprite PNGs are binary (Unity reimport must never text-merge them)
+Assets/Resources/Sprites/**/*.png binary filter=lfs
