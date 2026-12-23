@@ -118,6 +118,20 @@ namespace BlockFall.Gameplay
             return true;
         }
 
+        /// <summary>
+        /// Enemy hook (magnet crane / boss): take the carried box away
+        /// without delivering it. Returns false when hands are empty.
+        /// The caller owns whatever happens to the stolen box next.
+        /// </summary>
+        public bool TryStealCarried(out BoxType stolen)
+        {
+            stolen = carriedType.HasValue ? carriedType.Value : BoxType.Medium;
+            if (!IsCarrying) return false;
+            ClearCarried();
+            if (animator != null) animator.SetCarrying(false);
+            return true;
+        }
+
         void ClearCarried()
         {
             carriedType = null;
