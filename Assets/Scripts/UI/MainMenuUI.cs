@@ -104,23 +104,13 @@ namespace BlockFall.UI
             // Daily gets its own pill/card band below the buttons —
             // it can no longer sit on top of Settings/Quit.
             BlockFallUI.Card(mainPanel.transform, "DailyPill", centre,
-                new Vector2(0f, -323f), new Vector2(820f, 56f),
+                new Vector2(0f, -310f), new Vector2(820f, 56f),
                 new Color(0.16f, 0.14f, 0.07f, 0.95f), BlockFallUI.Gold);
             BlockFallUI.WrappedLabel(mainPanel.transform, "DailyHint",
                 DailyChallenge.Today.SummaryLine,
-                26, BlockFallUI.Gold, centre, new Vector2(0f, -323f),
+                26, BlockFallUI.Gold, centre, new Vector2(0f, -310f),
                 new Vector2(780f, 48f), TextAnchor.MiddleCenter,
                 FontStyle.Bold);
-
-            BlockFallUI.WrappedLabel(mainPanel.transform, "ControlsHint",
-                "Move A/D · Run Shift · Jump Space · Climb Up+Toward · Headbutt J · Catch E · EMP Q · Repair G · Pause Esc  |  Pad: Stick · X · A · Y · RB · Start",
-                23, BlockFallUI.Dim, centre, new Vector2(0f, -403f),
-                new Vector2(1760f, 36f), TextAnchor.MiddleCenter,
-                FontStyle.Normal);
-            BlockFallUI.Label(mainPanel.transform, "Footer",
-                "BLOCK FALL  |  Prappo & Pretom  |  v0.1",
-                24, BlockFallUI.Dim, centre, new Vector2(0f, -451f),
-                new Vector2(900f, 32f), TextAnchor.MiddleCenter, FontStyle.Normal);
 
             BuildSettings(root);
             settingsPanel.SetActive(false);

@@ -50,7 +50,10 @@ namespace BlockFall.Gameplay
         public float pickupRangeY = 1.75f;
 
         [Header("Carry-throw")]
-        public float throwSpeed = 11.5f;
+        public float throwSpeed = 11.5f; // legacy mid-charge reference
+        public float throwMinSpeed = 6.5f;   // tap: short lob
+        public float throwMaxSpeed = 17.5f;  // full hold: far throw
+        public float throwChargeTime = 1.1f; // seconds hold to full
         public float throwMinAngle = 12f;   // degrees above horizon
         public float throwMaxAngle = 78f;
         public float throwAimRate = 65f;    // degrees per second of aim input
@@ -71,6 +74,8 @@ namespace BlockFall.Gameplay
             }
         }
         public float AimFacing { get { return aimFacing; } }
+        /// <summary>FIFA-style hold charge 0..1 while aiming.</summary>
+        public float ThrowCharge01 { get { return aiming ? charge01 : 0f; } }
 
         BoxType? carriedType;
         GameObject carriedVisual;
@@ -88,6 +93,8 @@ namespace BlockFall.Gameplay
         float aimAngle = 45f;
         float aimFacing = 1f;
         TrajectoryPreview trajectory;
+        float charge01;
+        GameObject powerMeter; Transform powerFill; Material powerMat;
 
         void Awake()
         {
@@ -370,6 +377,10 @@ namespace BlockFall.Gameplay
                 return;
             }
 
+            // FIFA charge: longer hold = farther throw, capped full.
+            charge01 = Mathf.Clamp01(charge01
+                + Time.deltaTime / Mathf.Max(0.1f, throwChargeTime));
+            UpdatePowerMeter();
             // Steer: move input flips the aim side, aim-Y raises/lowers.
             if (Mathf.Abs(input.MoveX) > 0.35f)
                 aimFacing = Mathf.Sign(input.MoveX);
@@ -395,6 +406,7 @@ namespace BlockFall.Gameplay
         void StartAiming(bool viaCatch)
         {
             aiming = true;
+            charge01 = 0f;
             aimViaCatch = viaCatch;
             aimFacing = controller != null ? controller.Facing : 1f;
             aimAngle = 45f;
@@ -407,6 +419,8 @@ namespace BlockFall.Gameplay
         void StopAiming()
         {
             aiming = false;
+            charge01 = 0f;
+            if (powerMeter != null) powerMeter.SetActive(false);
             if (trajectory != null) trajectory.Hide();
             if (carriedVisual != null)
                 carriedVisual.transform.localPosition =
@@ -422,7 +436,45 @@ namespace BlockFall.Gameplay
 
         Vector3 AimVelocity()
         {
-            return ThrownBox.AimVelocity(aimFacing, aimAngle, throwSpeed);
+            float speed = Mathf.Lerp(throwMinSpeed, throwMaxSpeed,
+                Mathf.Sqrt(charge01)); // early hold still useful
+            return ThrownBox.AimVelocity(aimFacing, aimAngle, speed);
+        }
+
+
+        // World-space power bar above the hat while charging:
+        // dark track + fill green -> amber -> red at full.
+        void UpdatePowerMeter()
+        {
+            if (powerMeter == null)
+            {
+                powerMeter = new GameObject("BF_ThrowPower");
+                var track = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                track.name = "Track"; track.transform.SetParent(powerMeter.transform, false);
+                track.transform.localScale = new Vector3(1.5f, 0.16f, 0.05f);
+                Destroy(track.GetComponent<Collider>());
+                track.GetComponent<Renderer>().sharedMaterial =
+                    BlockFallMaterials.MakeTransparentUnique(new Color(0.05f,0.06f,0.09f,0.85f));
+                track.GetComponent<Renderer>().sortingOrder = 120;
+                var fill = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                fill.name = "Fill"; fill.transform.SetParent(powerMeter.transform, false);
+                Destroy(fill.GetComponent<Collider>());
+                powerMat = BlockFallMaterials.MakeTransparentUnique(Color.green);
+                fill.GetComponent<Renderer>().sharedMaterial = powerMat;
+                fill.GetComponent<Renderer>().sortingOrder = 121;
+                powerFill = fill.transform;
+            }
+            powerMeter.SetActive(true);
+            powerMeter.transform.position = transform.position
+                + new Vector3(0f, 2.55f, -0.6f);
+            float w = Mathf.Max(0.02f, 1.42f * charge01);
+            powerFill.localScale = new Vector3(w, 0.11f, 0.06f);
+            powerFill.localPosition = new Vector3(-0.71f + w * 0.5f, 0f, -0.01f);
+            Color c = charge01 < 0.5f
+                ? Color.Lerp(new Color(0.18f,0.77f,0.71f), new Color(1f,0.62f,0.11f), charge01*2f)
+                : Color.Lerp(new Color(1f,0.62f,0.11f), new Color(0.91f,0.11f,0.21f), (charge01-0.5f)*2f);
+            powerMat.color = c;
+            if (powerMat.HasProperty("_BaseColor")) powerMat.SetColor("_BaseColor", c);
         }
 
         void ThrowCarried()

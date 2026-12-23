@@ -55,6 +55,7 @@ namespace BlockFall.Character
         float dampedRun;    // SmoothDamp swing amount: no snap to idle
         float dampedRunVel;
         const float StrideLength = 1.6f;
+        Vector3 prevPos; bool hasPrevPos; float measuredSpeedX;
 
         // One-shot timers: <0 = inactive, else seconds elapsed.
         float headbuttT = -1f;
@@ -212,11 +213,23 @@ namespace BlockFall.Character
             if (blinkTimer <= 0f) { blinkTimer = blinkInterval * Random.Range(0.7f, 1.3f); blinkAmount = 1f; }
             blinkAmount = Mathf.Max(0f, blinkAmount - dt * 8f);
 
-            float speedX = Mathf.Abs(vel.x);
+            // Measured displacement is ground truth: rb velocity can
+            // read ~0 in LateUpdate after collision resolution while
+            // the body visibly moves (legs frozen, position stutters).
+            float dx = hasPrevPos ? transform.position.x - prevPos.x : 0f;
+            prevPos = transform.position; hasPrevPos = true;
+            measuredSpeedX = dt > 0f ? Mathf.Abs(dx) / dt : 0f;
+            float inputSpeed = controller != null
+                ? Mathf.Abs(controller.HorizontalInput) * controller.walkSpeed : 0f;
+            float speedX = Mathf.Max(Mathf.Abs(vel.x), measuredSpeedX);
+            if (grounded && speedX < 0.1f) speedX = inputSpeed;
             float runAmount = grounded ? Mathf.Clamp01(speedX / 5f) : 0f;
-            // Distance-driven stride: phase from displacement, not time.
+            // Advance by actual metres travelled; input fallback
+            // guarantees frames advance whenever he walks.
             if (grounded && speedX > 0.1f)
-                stridePhase = (stridePhase + speedX / StrideLength * dt) % 1f;
+                stridePhase = (stridePhase
+                    + Mathf.Max(Mathf.Abs(dx), speedX * dt * 0.5f)
+                      / StrideLength) % 1f;
             runPhase = stridePhase * 2f * Mathf.PI;
             // Damp swing to 0 over ~0.08s on stop instead of snapping.
             dampedRun = Mathf.SmoothDamp(dampedRun,
