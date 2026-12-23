@@ -155,13 +155,25 @@ namespace BlockFall.Character
         {
             get
             {
-                float upgrades = Mathf.Clamp(
-                    PlayerPrefs.GetFloat(DashMultUpgradesKey, 1f), 0.3f, 1f);
-                float equipment = Mathf.Clamp(
-                    PlayerPrefs.GetFloat(DashMultEquipmentKey, 1f), 0.3f, 1f);
-                float mult = Mathf.Clamp(upgrades * equipment, 0.3f, 1f);
+                float mult = CombineDashCooldownMult(
+                    PlayerPrefs.GetFloat(DashMultUpgradesKey, 1f),
+                    PlayerPrefs.GetFloat(DashMultEquipmentKey, 1f));
                 return dashCooldown * mult;
             }
+        }
+
+        /// <summary>
+        /// Pure dash-multiplier combine (EditMode-testable): each
+        /// source clamped 0.3..1, product clamped 0.3..1, so Oiled
+        /// Boots (0.55 at max) + Dash Boots (0.70) stack to 0.385 and
+        /// a corrupt pref can never zero or lengthen the cooldown.
+        /// </summary>
+        public static float CombineDashCooldownMult(float upgrades,
+                                                    float equipment)
+        {
+            float up = Mathf.Clamp(upgrades, 0.3f, 1f);
+            float eq = Mathf.Clamp(equipment, 0.3f, 1f);
+            return Mathf.Clamp(up * eq, 0.3f, 1f);
         }
 
         /// <summary>1 = dash ready, 0 = just used. Drives the HUD pip.</summary>
