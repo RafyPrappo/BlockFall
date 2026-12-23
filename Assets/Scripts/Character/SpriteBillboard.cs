@@ -43,7 +43,7 @@ namespace BlockFall.Character
             Collider col = quadGo.GetComponent<Collider>();
             if (col != null) Destroy(col);
             bb.quad = quadGo.transform;
-            bb.mat = BlockFallMaterials.MakeTransparentUnique(Color.white);
+            bb.mat = BlockFallMaterials.MakeTransparentUnique(new Color(0.93f, 0.89f, 0.85f)); // warm-dim: sit in scene light, not pasted
             if (bb.mat.HasProperty("_Cull")) bb.mat.SetFloat("_Cull", 0f);
             Renderer r = quadGo.GetComponent<Renderer>();
             r.sharedMaterial = bb.mat;

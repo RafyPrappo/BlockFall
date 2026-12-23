@@ -105,8 +105,18 @@ namespace BlockFall.Environment
 
         public void SetVisible(bool visible) { gameObject.SetActive(visible); }
 
+        float purgeTimer;
         void Update()
         {
+            // Dotted teal guide dashes kept reappearing from objects
+            // created after Awake by other systems; sweep the first
+            // seconds by name AND by geometry+colour (thin, tall,
+            // bright-cyan, near arena edges) so source doesn't matter.
+            if (purgeTimer < 3f)
+            {
+                purgeTimer += Time.deltaTime;
+                PurgeCyanDashes();
+            }
             float px = player != null ? player.position.x : 0f;
             float py = player != null ? player.position.y : 1f;
             // Gentle parallax: far layers drift least, foreground most.
@@ -210,12 +220,26 @@ namespace BlockFall.Environment
         {
             Texture2D tex = BlockFallMaterials.LoadTexture("warehouse_backdrop");
             if (tex == null) return false;
+            // Warm-dim tint so the photo sits behind gameplay instead
+            // of reading as a pasted image at full brightness.
             Material mat = BlockFallMaterials.MakeTextured(
-                "warehouse_backdrop", Color.white, WallLow, 0.1f);
+                "warehouse_backdrop", new Color(0.78f, 0.74f, 0.70f),
+                WallLow, 0.1f);
+            // Quad, not cube: cube -Z face UVs render the texture
+            // upside down (lamps at floor). Quad UVs are upright.
             // Oversized vs the 16x9 design rect so parallax/camera
             // director moves never expose an edge: no dead margins.
-            Box(farLayer, "WarehouseBackdrop", new Vector3(0f, 4.6f, 1.5f),
-                new Vector3(21f, 11.8f, 0.1f), mat);
+            GameObject quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            quad.name = "WarehouseBackdrop";
+            quad.transform.SetParent(farLayer, false);
+            quad.transform.localPosition = new Vector3(0f, 4.6f, 1.5f);
+            quad.transform.localScale = new Vector3(21f, 11.8f, 1f);
+            Collider qc = quad.GetComponent<Collider>();
+            if (qc != null) Destroy(qc);
+            Renderer qr = quad.GetComponent<Renderer>();
+            qr.sharedMaterial = mat;
+            qr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            qr.receiveShadows = false;
             // Darken lower band so gameplay/boxes pop over the photo floor.
             Box(farLayer, "BackdropFloorShade", new Vector3(0f, 0.55f, 1.2f),
                 new Vector3(21f, 1.5f, 0.05f),
@@ -226,6 +250,36 @@ namespace BlockFall.Environment
         // Kill guide/zone visuals persisted in the scene by older builds
         // (dotted teal zone-edge line, white ground band) at runtime too,
         // not only in editor Apply — colliders stay, renderers go.
+        static void PurgeCyanDashes()
+        {
+            foreach (Renderer r in FindObjectsByType<Renderer>(
+                         FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                if (r == null || !r.enabled) continue;
+                string n = r.gameObject.name;
+                bool named = n.Contains("Dash") || n.Contains("Guide")
+                    || n.Contains("LaneLine") || n.Contains("PadPost");
+                Vector3 sz = r.bounds.size;
+                Vector3 c = r.bounds.center;
+                bool thinTall = sz.x < 0.22f && sz.y > 0.12f && sz.y < 6f;
+                bool edge = Mathf.Abs(c.x) > 6.2f;
+                bool cyan = false;
+                Material m = r.sharedMaterial;
+                if (m != null)
+                {
+                    Color col = m.HasProperty("_BaseColor")
+                        ? m.GetColor("_BaseColor") : m.color;
+                    cyan = col.g > 0.75f && col.b > 0.75f && col.r < 0.45f;
+                    if (!cyan && m.HasProperty("_EmissionColor"))
+                    {
+                        Color e = m.GetColor("_EmissionColor");
+                        cyan = e.g > 0.5f && e.b > 0.5f && e.r < 0.35f;
+                    }
+                }
+                if (named || (thinTall && edge && cyan)) r.enabled = false;
+            }
+        }
+
         static void PurgePersistedGuides()
         {
             string[] names = { "ZoneVisual", "Ground", "LaneLine", "LaneDash",

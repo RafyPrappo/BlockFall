@@ -34,7 +34,7 @@ namespace BlockFall.Boxes
     /// </summary>
     public static class BoxVisualBuilder
     {
-        public const float DefaultSize = 0.88f; // columnWidth 0.95 minus small gap
+        public const float DefaultSize = 0.78f; // columnWidth 0.95 minus small gap
 
         public static GameObject Build(BoxType type, Transform parent, float size = DefaultSize)
         {
