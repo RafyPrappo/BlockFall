@@ -493,6 +493,7 @@ namespace BlockFall.Character
             visual.EyeL.localScale = new Vector3(1f, eyeScaleY, 1f);
             visual.EyeR.localScale = new Vector3(1f, eyeScaleY, 1f);
 
+            DriveBillboard(vel, grounded, speedX, time);
             ApplyFlashes();
         }
 
@@ -501,6 +502,31 @@ namespace BlockFall.Character
             if (t < 0f) return -1f;
             t += dt;
             return t >= duration ? -1f : t;
+        }
+
+        void DriveBillboard(Vector3 vel, bool grounded, float speedX, float time)
+        {
+            SpriteBillboard bb = visual.Billboard;
+            if (bb == null) return;
+            int frame;
+            if (headbuttT >= 0f)
+                frame = 17 + Mathf.Min(3, (int)(headbuttT / HeadbuttDuration * 4f));
+            else if (!grounded)
+                frame = vel.y > 2f ? 13 : (vel.y > -1f ? 14 : 15);
+            else if (carrying || (interactor != null && interactor.IsCarrying))
+                frame = speedX > 0.4f
+                    ? 21 + ((int)(time * 7f) % 4) : 21;
+            else if (speedX > 0.4f)
+                frame = 4 + ((int)(runPhase * 1.6f) % 8 + 8) % 8;
+            else
+                frame = (int)(time * 2f) % 4;
+            bb.SetFrame(frame, facing);
+            Color tint = Color.white;
+            if (flashAmount > 0f)
+                tint = Color.Lerp(tint, new Color(1f, 0.35f, 0.3f), flashAmount * 0.7f);
+            if (dashFlashAmount > 0f)
+                tint = Color.Lerp(tint, new Color(0.55f, 0.9f, 1f), dashFlashAmount * 0.5f);
+            bb.SetTint(tint);
         }
 
         void ApplyFlashes()

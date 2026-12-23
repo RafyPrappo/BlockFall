@@ -178,14 +178,19 @@ namespace BlockFall.Environment
             floorLayer = Group("BF_BG_Floor", 1.6f);
             foreLayer = Group("BF_BG_Foreground", -2.2f);
 
-            BuildSkyline();
-            BuildBackWall();
-            BuildSideWallsAndRacking();
+            PurgePersistedGuides();
+            bool backdrop = BuildBackdrop();
+            if (!backdrop)
+            {
+                BuildSkyline();
+                BuildBackWall();
+                BuildSideWallsAndRacking();
+                BuildWindowsAndShafts();
+                BuildCeilingAndConveyor();
+                BuildHangingSigns();
+                BuildLamps();
+            }
             if (showOptimizerEye) BuildOptimizerScreen();
-            BuildWindowsAndShafts();
-            BuildCeilingAndConveyor();
-            BuildHangingSigns();
-            BuildLamps();
             BuildFloor();
             if (showZonePads)
             {
@@ -196,6 +201,49 @@ namespace BlockFall.Environment
             BuildForeground();
         }
 
+
+        // Detailed generated warehouse backdrop filling the whole frame.
+        // Primitive architecture (racking uprights etc.) is skipped when
+        // it loads — those uprights/edge posts were the stray dotted
+        // teal lines at the arena edges.
+        bool BuildBackdrop()
+        {
+            Texture2D tex = BlockFallMaterials.LoadTexture("warehouse_backdrop");
+            if (tex == null) return false;
+            Material mat = BlockFallMaterials.MakeTextured(
+                "warehouse_backdrop", Color.white, WallLow, 0.1f);
+            // Oversized vs the 16x9 design rect so parallax/camera
+            // director moves never expose an edge: no dead margins.
+            Box(farLayer, "WarehouseBackdrop", new Vector3(0f, 4.6f, 1.5f),
+                new Vector3(21f, 11.8f, 0.1f), mat);
+            // Darken lower band so gameplay/boxes pop over the photo floor.
+            Box(farLayer, "BackdropFloorShade", new Vector3(0f, 0.55f, 1.2f),
+                new Vector3(21f, 1.5f, 0.05f),
+                BlockFallMaterials.MakeTransparent(new Color(0.03f, 0.04f, 0.07f, 0.45f)));
+            return true;
+        }
+
+        // Kill guide/zone visuals persisted in the scene by older builds
+        // (dotted teal zone-edge line, white ground band) at runtime too,
+        // not only in editor Apply — colliders stay, renderers go.
+        static void PurgePersistedGuides()
+        {
+            string[] names = { "ZoneVisual", "Ground", "LaneLine", "LaneDash",
+                "WalkwayLine", "FloorEdgePlate", "RustyPadPost", "BoltsPadPost",
+                "RustyPadEdgeL", "RustyPadEdgeR", "BoltsPadEdgeL", "BoltsPadEdgeR" };
+            foreach (GameObject go in FindObjectsByType<GameObject>(
+                         FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                if (go == null) continue;
+                foreach (string n in names)
+                {
+                    if (go.name != n) continue;
+                    foreach (Renderer r in go.GetComponentsInChildren<Renderer>(true))
+                        r.enabled = false;
+                    break;
+                }
+            }
+        }
 
         // ---------- far skyline (through the skylight) ----------
 

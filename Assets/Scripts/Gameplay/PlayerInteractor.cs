@@ -125,6 +125,10 @@ namespace BlockFall.Gameplay
             carriedVisual = BoxVisualBuilder.Build(type, transform, 0.80f);
             carriedVisual.name = "BF_CarriedBox";
             carriedVisual.transform.localPosition = new Vector3(0f, 1.75f, 0f);
+            // Carry sprite frames already hold a box; hide the overhead
+            // primitive so it does not double up.
+            foreach (Renderer r in carriedVisual.GetComponentsInChildren<Renderer>())
+                r.enabled = false;
             if (animator != null) animator.SetCarrying(true);
             AudioManager.SfxAt(SfxId.CatchPop, transform.position, 0.95f);
             CameraShake.AddTrauma(0.05f);

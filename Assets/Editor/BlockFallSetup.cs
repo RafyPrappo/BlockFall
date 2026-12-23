@@ -152,8 +152,8 @@ namespace BlockFall.Editor
             if (cam != null)
             {
                 cam.orthographic = true;
-                cam.orthographicSize = 5.0625f; // 18.0x10.125 arena framing, matches GameScene
-                cam.transform.position = new Vector3(0f, 4.8125f, -10f);
+                cam.orthographicSize = 4.5f; // 16x9 arena framing, matches GameScene
+                cam.transform.position = new Vector3(0f, 4.35f, -10f);
                 cam.backgroundColor = new Color(0.10f, 0.13f, 0.19f);
                 SharpenCamera(cam);
             }
@@ -192,9 +192,9 @@ namespace BlockFall.Editor
             CameraFitter fitter = Object.FindFirstObjectByType<CameraFitter>();
             if (fitter != null)
             {
-                fitter.designWidth = 18.0f;
-                fitter.designHeight = 10.125f;
-                fitter.focusPoint = new Vector2(0f, 4.8125f);
+                fitter.designWidth = 16.0f;
+                fitter.designHeight = 9.0f;
+                fitter.focusPoint = new Vector2(0f, 4.35f);
                 EditorUtility.SetDirty(fitter);
             }
             Camera cam = Camera.main;

@@ -65,6 +65,14 @@ namespace BlockFall.Companions
             BuildHead();
 
             Parts.AllRenderers = Parts.Root.GetComponentsInChildren<Renderer>(true);
+            // Generated sprite billboard replaces the primitive rig.
+            SpriteBillboard bb = SpriteBillboard.Create(transform,
+                "Bolts", "bolts", 4, 1.95f, 0f, -0.35f, 60);
+            if (bb != null)
+            {
+                foreach (Renderer r in Parts.AllRenderers) r.enabled = false;
+                bb.gameObject.AddComponent<CompanionSpriteIdle>();
+            }
         }
 
         void BuildLegs()

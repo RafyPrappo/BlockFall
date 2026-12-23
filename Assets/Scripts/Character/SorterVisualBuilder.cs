@@ -59,6 +59,7 @@ namespace BlockFall.Character
         public Transform LegL { get; private set; }        // pivot at hip
         public Transform LegR { get; private set; }
         public Renderer[] AllRenderers { get; private set; }
+        public SpriteBillboard Billboard { get; private set; }
 
         // Palette: deepened for contrast against the blue-grey warehouse
         // (all channels capped below white by BlockFallMaterials).
@@ -136,6 +137,14 @@ namespace BlockFall.Character
 
             AllRenderers = VisualRoot.GetComponentsInChildren<Renderer>();
             foreach (Renderer r in AllRenderers) r.sortingOrder = 100;
+
+            // Generated sprite billboard replaces the primitive rig
+            // (devastated look). Rig stays as fallback + animator target;
+            // shadow blobs live outside VisualRoot and stay visible.
+            Billboard = SpriteBillboard.Create(transform, "Sorter", "sorter",
+                25, 2.45f, -1f, -1.15f, 101);
+            if (Billboard != null)
+                foreach (Renderer r in AllRenderers) r.enabled = false;
         }
 
         // Dark backing silhouette: same body plan, ~10% larger, pushed
