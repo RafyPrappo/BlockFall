@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using BlockFall.Boxes;
+using BlockFall.Equipment;
 using UnityEngine;
 
 namespace BlockFall.Sectors
@@ -53,6 +54,10 @@ namespace BlockFall.Sectors
                 }
                 if (def == null) def = BuiltIn(id);
                 def.sectorId = id; // order is the catalog's, not the asset's
+                // Assets saved before playfieldColumns existed may
+                // deserialize it as 0; that means the base width.
+                if (def.playfieldColumns <= 0)
+                    def.playfieldColumns = PlayfieldWidthConfig.BaseColumns;
                 list.Add(def);
             }
             return list;
@@ -161,6 +166,10 @@ namespace BlockFall.Sectors
                     def.gearsReward = 75;
                     break;
             }
+            // First expansion pass: every sector stays at the settled
+            // base width. Widening a later sector is a catalog change
+            // here plus moving the fixed delivery zones/companions.
+            def.playfieldColumns = PlayfieldWidthConfig.BaseColumns;
             return def;
         }
     }

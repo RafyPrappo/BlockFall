@@ -2,6 +2,8 @@ using System.Collections.Generic;
 using BlockFall.Boxes;
 using BlockFall.Character;
 using BlockFall.Companions;
+using BlockFall.Enemies;
+using BlockFall.Equipment;
 using BlockFall.Feel;
 using BlockFall.Gameplay;
 using BlockFall.UI;
@@ -20,8 +22,13 @@ namespace BlockFall.Sectors
     ///
     /// Wiring: none needed. A RuntimeInitializeOnLoadMethod hook
     /// spawns this in GameScene on every load, so the campaign works
-    /// without editor setup and without editing GameManager,
-    /// PlayerController, Block or BlockSpawner:
+    /// without editor setup:
+    ///  - Sector 1's goal starts the Construct Conductor boss instead
+    ///    of completing instantly; the sector completes when the boss
+    ///    falls (OnBossDefeated), or immediately if it cannot start,
+    ///  - equipped counters are honoured directly: Ice Cleats skip
+    ///    ice drift, Magnet-Proof Boots skip conveyor push and soften
+    ///    magnet pull, the Headlamp thins the blackout overlay,
     ///  - tuning goes through GameManager's public fields,
     ///  - deliveries/spawns come from CompanionEvents,
     ///  - combo from ComboTracker, game over from FeelDirector,
@@ -37,6 +44,10 @@ namespace BlockFall.Sectors
     public class SectorRuntime : MonoBehaviour
     {
         public static SectorRuntime Instance { get; private set; }
+
+        /// <summary>Complete screen is up (GameManager suppresses
+        /// Esc-pause while this is true; the screen owns the freeze).</summary>
+        public bool IsCompleteShowing { get { return finished; } }
 
         // ---- bootstrap ----
 
@@ -80,6 +91,8 @@ namespace BlockFall.Sectors
         int deliveries;
         bool finished;             // goal met, complete screen up
         bool recorded;             // run written to save already
+        bool bossStarted;          // Sector 1: Conductor summoned
+        bool bossDefeated;         // Sector 1: Conductor down
         float slideVelocity;       // ice floor state
         float ventClock;
         readonly bool[] ventBlasted = new bool[8];
@@ -137,10 +150,15 @@ namespace BlockFall.Sectors
             props = SectorProps.Build(def != null ? def : SectorCatalog.Get(1));
             if (player != null) props.SetPlayer(player.transform);
 
+            EnemyDirector.SuppressSpawns = false;
             if (def != null && def.hazard == SectorHazardKind.Blackout)
             {
+                // Headlamp: thinner darkness overlay + brighter ambient.
+                bool headlamp = EquipmentState.HeadlampEquipped;
+                props.SetHeadlampEquipped(headlamp);
                 savedAmbient = RenderSettings.ambientLight;
-                RenderSettings.ambientLight = savedAmbient * 0.35f;
+                RenderSettings.ambientLight =
+                    savedAmbient * (headlamp ? 0.65f : 0.35f);
                 ambientChanged = true;
             }
 
@@ -149,6 +167,7 @@ namespace BlockFall.Sectors
             CompanionEvents.OnBoxReleased += OnBoxReleased;
             combo.ComboChanged += OnComboChanged;
             feel.GameOverStatsReady += OnGameOverStats;
+            BossEncounter.OnBossDefeated += OnBossDefeated;
 
             BuildGoalUi();
             ShowBanner();
@@ -162,6 +181,8 @@ namespace BlockFall.Sectors
             if (combo != null) combo.ComboChanged -= OnComboChanged;
             FeelDirector feel = FeelDirector.Instance;
             if (feel != null) feel.GameOverStatsReady -= OnGameOverStats;
+            BossEncounter.OnBossDefeated -= OnBossDefeated;
+            EnemyDirector.SuppressSpawns = false;
             SectorEffects.Clear();
             if (ambientChanged) RenderSettings.ambientLight = savedAmbient;
             if (Instance == this) Instance = null;
@@ -287,6 +308,12 @@ namespace BlockFall.Sectors
         void Update()
         {
             UpdateBanner();
+            // No fresh enemy machines behind the complete screen or a
+            // shop modal. SectorRuntime owns this flag in GameScene;
+            // the boss pauses spawns separately via BossModeActive.
+            EnemyDirector.SuppressSpawns = finished
+                || EquipmentShopUI.IsOpen
+                || UpgradeShopUI.IsOpen;
             if (gm == null) return;
 
             if (finished)
@@ -327,7 +354,7 @@ namespace BlockFall.Sectors
             }
 
             Vector3 vel = playerRb.linearVelocity;
-            if (SectorEffects.IceFloor)
+            if (SectorEffects.IceFloor && !EquipmentState.IceCleatsEquipped)
             {
                 // PlayerController already set vel.x from input this
                 // step; ease toward it instead of snapping, and decay
@@ -339,7 +366,8 @@ namespace BlockFall.Sectors
                 vel.x = slideVelocity;
                 playerRb.linearVelocity = vel;
             }
-            else if (SectorEffects.ConveyorFloor)
+            else if (SectorEffects.ConveyorFloor
+                     && !EquipmentState.ConveyorResist)
             {
                 float x = playerRb.position.x;
                 if (Mathf.Abs(x) >= 1.6f && Mathf.Abs(x) <= 4.8f)
@@ -397,6 +425,9 @@ namespace BlockFall.Sectors
                 float dx = magnet.x - pos.x;
                 float accel = Mathf.Clamp(dx, -1f, 1f) * 4.2f
                     * (1f - Mathf.Min(Mathf.Abs(dx) / 4.8f, 0.7f));
+                // Magnet-Proof Boots: the curve is still readable but
+                // far weaker, so drops stay close to their column.
+                if (EquipmentState.MagnetPullResist) accel *= 0.4f;
 
                 Rigidbody rb = block.GetComponent<Rigidbody>();
                 if (rb != null && !rb.isKinematic)
@@ -527,7 +558,15 @@ namespace BlockFall.Sectors
 
         void UpdateGoal()
         {
-            if (goalText != null && (def != null || daily != null))
+            if (goalText != null && bossStarted && !bossDefeated)
+            {
+                if (lastGoalText != "BOSS")
+                {
+                    lastGoalText = "BOSS";
+                    goalText.text = "BOSS - CONSTRUCT CONDUCTOR";
+                }
+            }
+            else if (goalText != null && (def != null || daily != null))
             {
                 string label = (daily != null
                         ? "DAILY " + daily.Name.ToUpper() + "  "
@@ -551,7 +590,21 @@ namespace BlockFall.Sectors
             if ((def != null || daily != null)
                 && GoalProgress >= GoalTarget)
             {
-                if (def != null) CompleteSector();
+                if (def != null && def.sectorId == 1 && !bossDefeated)
+                {
+                    // Sector 1 finale: reaching the goal summons the
+                    // Construct Conductor; the sector completes when
+                    // it falls. If the boss cannot start (already
+                    // active somehow), complete normally rather than
+                    // stranding the player past the goal.
+                    if (!bossStarted)
+                    {
+                        bossStarted = true;
+                        if (!BossEncounter.StartBoss())
+                            CompleteSector();
+                    }
+                }
+                else if (def != null) CompleteSector();
                 else CompleteDaily();
             }
             if (def == null && daily == null && gm != null)
@@ -597,6 +650,18 @@ namespace BlockFall.Sectors
             };
         }
 
+        void OnBossDefeated()
+        {
+            if (finished) return;
+            Achievements.ReportBossKill();
+            Achievements.ReportGearsEarned();
+            if (def != null && def.sectorId == 1 && bossStarted)
+            {
+                bossDefeated = true;
+                CompleteSector();
+            }
+        }
+
         void CompleteSector()
         {
             finished = true;
@@ -616,6 +681,9 @@ namespace BlockFall.Sectors
                 "sector " + def.sectorId + " clear");
             Achievements.ReportSectorClear(def.sectorId, fullHp);
             Achievements.ReportGearsEarned();
+            // Boss defeat already fired the SectorClear taunt via
+            // TauntSystem's own subscription; don't double it.
+            if (!bossDefeated) TauntSystem.NotifySectorClear();
             if (!recorded)
             {
                 recorded = true;

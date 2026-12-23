@@ -11,18 +11,17 @@ namespace BlockFall.Equipment
     /// zone than the settled base: 8 columns x 1.2 = 9.6 units, column
     /// centres at -4.2..+4.2, camera design rect 16 wide.
     ///
-    /// This branch has no SectorDefinition (sectors stream), so the
-    /// coordinator hook is: add a playfieldColumns field to
-    /// SectorDefinition and call PlayfieldWidthConfig.SetWidth(columns)
-    /// BEFORE loading the game scene for that sector (and SetWidth(8)
-    /// for base sectors). GridManager.Awake reads Columns from here, so
-    /// the grid arrays are sized correctly; calling SetWidth mid-run
-    /// only re-frames the camera and clamps, it cannot resize a live
-    /// grid. EquipmentEffects re-applies camera framing on scene load.
+    /// SectorSession applies the width BEFORE loading GameScene
+    /// (SectorDefinition.playfieldColumns for sector runs, base 8 for
+    /// Endless/Daily), because GridManager.Awake reads Columns from
+    /// here to size its arrays; calling SetWidth mid-run only
+    /// re-frames the camera and clamps, it cannot resize a live grid.
+    /// EquipmentEffects re-applies camera framing on scene load.
+    /// Every shipped sector is 8 columns for now.
     ///
-    /// Wider than 8 columns also needs the coordinator to move the
-    /// delivery zones / companions (base x = +/-6.3 / +/-6.55) outward,
-    /// or the outer columns will overlap them.
+    /// Wider than 8 columns also needs the delivery zones /
+    /// companions (fixed at x = +/-6.3 / +/-6.55) moved outward, or
+    /// the outer columns will overlap them — see docs/EXPANSION.md.
     /// </summary>
     public static class PlayfieldWidthConfig
     {

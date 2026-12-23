@@ -20,9 +20,9 @@ namespace BlockFall.Upgrades
     /// it can resume the sector flow. If a run is live (GameManager
     /// present, not game over) the shop pauses it and restores the
     /// previous pause state on close, hiding the HUD pause panel
-    /// underneath. Cancel/Esc closes only when no run is live —
-    /// in-run, Esc belongs to GameManager's pause toggle, so the
-    /// Close button is the way out there.
+    /// underneath. GameManager suppresses its Esc-pause while this
+    /// shop is open; Cancel/Esc closes the shop only when no run is
+    /// live — in-run the Close button is the way out.
     /// </summary>
     public class UpgradeShopUI : MonoBehaviour
     {

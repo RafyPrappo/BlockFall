@@ -28,9 +28,13 @@ namespace BlockFall.Sectors
     /// setup. Create assets via BlockFall > Sector Definition only to
     /// override tuning; field defaults here mirror Sector 1.
     ///
-    /// Geometry note: every sector keeps the settled drop zone,
-    /// 8 columns x 1.2 = 9.6 units. Sectors change rules and dressing,
-    /// never the playfield width.
+    /// Geometry note: every shipped sector keeps the settled drop
+    /// zone, 8 columns x 1.2 = 9.6 units (playfieldColumns defaults
+    /// to 8 and the catalog sets 8 for all five). The field exists so
+    /// a later sector can go wider via catalog data alone, but wider
+    /// than 8 also needs the delivery zones/companions (fixed at
+    /// x = +/-6.3 / +/-6.55) moved outward first — see
+    /// docs/EXPANSION.md.
     /// </summary>
     [CreateAssetMenu(fileName = "SectorDefinition",
                      menuName = "BlockFall/Sector Definition")]
@@ -72,6 +76,12 @@ namespace BlockFall.Sectors
         public Color paletteTint = new Color(1f, 0.85f, 0.60f, 0.08f);
         [Tooltip("Accent for sector cards, goal pill and props.")]
         public Color accent = new Color(1f, 0.62f, 0.16f);
+
+        [Header("Layout")]
+        [Tooltip("Drop-zone columns for this sector (x 1.2 units each). " +
+                 "8 = the settled 9.6-wide base every shipped sector " +
+                 "uses. Applied by SectorSession before the scene loads.")]
+        public int playfieldColumns = 8;
 
         [Header("Reward")]
         [Tooltip("Meta Gears clear bonus on first clear, plus 5 per " +

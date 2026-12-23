@@ -1,3 +1,4 @@
+using BlockFall.Equipment;
 using UnityEngine.SceneManagement;
 
 namespace BlockFall.Sectors
@@ -17,6 +18,12 @@ namespace BlockFall.Sectors
     /// on scene load; nothing else needs wiring. Defaults to Endless
     /// so pressing Play (or launching GameScene directly) keeps the
     /// original open-ended loop, now with bests/history recorded.
+    ///
+    /// Playfield width is applied here, before the scene loads,
+    /// because GridManager sizes its arrays from PlayfieldWidthConfig
+    /// in Awake: sector runs use SectorDefinition.playfieldColumns
+    /// (8 for every shipped sector), Endless/Daily reset to the
+    /// 8-column / 9.6-unit base.
     /// </summary>
     public static class SectorSession
     {
@@ -59,6 +66,7 @@ namespace BlockFall.Sectors
         public static void StartEndless()
         {
             Mode = RunMode.Endless;
+            PlayfieldWidthConfig.ResetToBase();
             LoadGame();
         }
 
@@ -68,18 +76,26 @@ namespace BlockFall.Sectors
             SectorId = sectorId < 1 ? 1
                 : sectorId > SectorCatalog.SectorCount
                     ? SectorCatalog.SectorCount : sectorId;
+            PlayfieldWidthConfig.SetWidth(CurrentSector.playfieldColumns);
             LoadGame();
         }
 
         public static void StartDaily()
         {
             Mode = RunMode.Daily;
+            PlayfieldWidthConfig.ResetToBase();
             LoadGame();
         }
 
-        /// <summary>Replay whatever mode/sector is current.</summary>
+        /// <summary>Replay whatever mode/sector is current, re-applying
+        /// its playfield width before the reload.</summary>
         public static void RestartCurrent()
         {
+            if (Mode == RunMode.Sector)
+                PlayfieldWidthConfig.SetWidth(
+                    CurrentSector.playfieldColumns);
+            else
+                PlayfieldWidthConfig.ResetToBase();
             LoadGame();
         }
 

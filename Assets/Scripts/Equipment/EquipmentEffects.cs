@@ -7,6 +7,7 @@ using BlockFall.Effects;
 using BlockFall.Feel;
 using BlockFall.Gameplay;
 using BlockFall.Input;
+using BlockFall.Sectors;
 using BlockFall.UI;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -29,12 +30,11 @@ namespace BlockFall.Equipment
     ///   Companion Repair   G        / gamepad D-pad Left
     /// (Pad North/West are Headbutt/Run, so the D-pad carries consumables.)
     ///
-    /// Sector-stream hooks are read by reflection so this branch compiles
-    /// standalone: a static SectorEffects type with bool IceFloor /
-    /// ConveyorFloor / Blackout / MagneticPull members, if present after
-    /// the merge, drives cleat/conveyor damping and headlamp brightness.
-    /// Without it, cleats still damp slide when no input is held and the
-    /// headlamp burns at its low always-on level.
+    /// Sector flags come straight from SectorEffects (IceFloor /
+    /// ConveyorFloor / Blackout): they drive cleat/conveyor damping
+    /// here and headlamp brightness, while SectorRuntime itself skips
+    /// ice drift / conveyor push / magnet pull for equipped counters
+    /// and thins the blackout overlay for the Headlamp.
     /// </summary>
     [DefaultExecutionOrder(100)] // after PlayerController's FixedUpdate
     public class EquipmentEffects : MonoBehaviour
@@ -147,15 +147,13 @@ namespace BlockFall.Equipment
             // when the player is not steering. PlayerController writes
             // velocity from input each step, so sector ice/conveyor code
             // must be adding drift on top; damping after it (execution
-            // order 100) is what restores grip. Coordinator hook: sector
-            // friction/drag code should ALSO read
-            // EquipmentState.IceCleatsEquipped / ConveyorResist and skip
-            // applying drift at all for a cleaner feel.
+            // order 100) is what restores grip. SectorRuntime also
+            // reads IceCleatsEquipped / ConveyorResist and skips
+            // applying the drift at all; this damping is the backstop.
             if (playerRb == null || controller == null || !controller.IsGrounded) return;
             if (Mathf.Abs(controller.HorizontalInput) > 0.1f) return;
             bool resist = (EquipmentState.IceCleatsEquipped && sectorIceFloor)
-                       || (EquipmentState.MagnetProofBootsEquipped && sectorConveyorFloor)
-                       || (EquipmentState.IceCleatsEquipped && !SectorBridgePresent);
+                       || (EquipmentState.MagnetProofBootsEquipped && sectorConveyorFloor);
             if (!resist) return;
             Vector3 vel = playerRb.linearVelocity;
             vel.x *= 0.55f;
@@ -384,70 +382,13 @@ namespace BlockFall.Equipment
             catch (Exception) { catchRadiusMember = null; }
         }
 
-        // ---------- sector flags (reflection bridge) ----------
-
-        static bool sectorBridgeResolved;
-        static MemberInfo sectorIceMember, sectorConveyorMember, sectorBlackoutMember;
-        static bool SectorBridgePresent
-        {
-            get { ResolveSectorBridge(); return sectorIceMember != null
-                        || sectorConveyorMember != null || sectorBlackoutMember != null; }
-        }
-
-        static void ResolveSectorBridge()
-        {
-            if (sectorBridgeResolved) return;
-            sectorBridgeResolved = true;
-            try
-            {
-                foreach (Assembly asm in AppDomain.CurrentDomain.GetAssemblies())
-                {
-                    Type[] types;
-                    try { types = asm.GetTypes(); }
-                    catch (Exception) { continue; }
-                    foreach (Type t in types)
-                    {
-                        if (t.Name != "SectorEffects") continue;
-                        sectorIceMember = StaticBoolMember(t, "IceFloor");
-                        sectorConveyorMember = StaticBoolMember(t, "ConveyorFloor");
-                        sectorBlackoutMember = StaticBoolMember(t, "Blackout");
-                        return;
-                    }
-                }
-            }
-            catch (Exception) { /* standalone: no sector flags */ }
-        }
-
-        static MemberInfo StaticBoolMember(Type t, string name)
-        {
-            PropertyInfo p = t.GetProperty(name,
-                BindingFlags.Public | BindingFlags.Static);
-            if (p != null && p.PropertyType == typeof(bool)) return p;
-            FieldInfo f = t.GetField(name, BindingFlags.Public | BindingFlags.Static);
-            if (f != null && f.FieldType == typeof(bool)) return f;
-            return null;
-        }
-
-        static bool ReadStaticBool(MemberInfo member)
-        {
-            if (member == null) return false;
-            try
-            {
-                PropertyInfo p = member as PropertyInfo;
-                if (p != null) return (bool)p.GetValue(null, null);
-                FieldInfo f = member as FieldInfo;
-                if (f != null) return (bool)f.GetValue(null);
-            }
-            catch (Exception) { /* treat as off */ }
-            return false;
-        }
+        // ---------- sector flags ----------
 
         void PollSectorFlags()
         {
-            ResolveSectorBridge();
-            sectorIceFloor = ReadStaticBool(sectorIceMember);
-            sectorConveyorFloor = ReadStaticBool(sectorConveyorMember);
-            sectorBlackout = ReadStaticBool(sectorBlackoutMember);
+            sectorIceFloor = SectorEffects.IceFloor;
+            sectorConveyorFloor = SectorEffects.ConveyorFloor;
+            sectorBlackout = SectorEffects.Blackout;
         }
 
         // ---------- consumables ----------
@@ -455,7 +396,7 @@ namespace BlockFall.Equipment
         void PollConsumableInput()
         {
             if (player == null) return;
-            if (EquipmentShopUI.Instance != null && EquipmentShopUI.Instance.IsOpen) return;
+            if (EquipmentShopUI.IsOpen) return;
             GameManager gm = GameManager.Instance;
             if (gm != null && (gm.IsPaused || gm.IsGameOver)) return;
             if (Time.timeScale <= 0f) return;
@@ -606,8 +547,7 @@ namespace BlockFall.Equipment
         void RefreshHud()
         {
             if (hudRoot == null) return;
-            bool shopOpen = EquipmentShopUI.Instance != null
-                            && EquipmentShopUI.Instance.IsOpen;
+            bool shopOpen = EquipmentShopUI.IsOpen;
             bool show = player != null && !shopOpen;
             if (hudRoot.activeSelf != show) hudRoot.SetActive(show);
             if (!show) return;

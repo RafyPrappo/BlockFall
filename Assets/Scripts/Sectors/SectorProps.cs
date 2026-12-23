@@ -32,6 +32,11 @@ namespace BlockFall.Sectors
         Transform player;
         Transform playerGlow;
         Transform telegraph;
+        Material blackoutMaterial; // unique: alpha is equipment-driven
+
+        /// <summary>Blackout darkness alpha, bare vs Headlamp.</summary>
+        public const float BlackoutOverlayAlpha = 0.58f;
+        public const float HeadlampOverlayAlpha = 0.30f;
         readonly List<Transform> spotCones = new List<Transform>();
         readonly List<Transform> emergencyLights = new List<Transform>();
         readonly List<Transform> magnetRings = new List<Transform>();
@@ -49,6 +54,27 @@ namespace BlockFall.Sectors
         public void SetPlayer(Transform playerTransform)
         {
             player = playerTransform;
+        }
+
+        /// <summary>
+        /// Headlamp counter for Blackout Depot: thins the darkness
+        /// overlay so the depot is dim instead of near-blind. Called
+        /// by SectorRuntime at run start (equipment only changes
+        /// between sectors). No-op outside the blackout sector.
+        /// </summary>
+        public void SetHeadlampEquipped(bool equipped)
+        {
+            if (blackoutMaterial == null) return;
+            Color c = blackoutMaterial.color;
+            c.a = equipped ? HeadlampOverlayAlpha : BlackoutOverlayAlpha;
+            blackoutMaterial.color = c;
+            if (blackoutMaterial.HasProperty("_BaseColor"))
+                blackoutMaterial.SetColor("_BaseColor", c);
+        }
+
+        void OnDestroy()
+        {
+            if (blackoutMaterial != null) Destroy(blackoutMaterial);
         }
 
         // ---- blackout telegraph boost ----
@@ -322,10 +348,13 @@ namespace BlockFall.Sectors
         {
             // Darkness in FRONT of gameplay (z -1.3) so the whole depot
             // dims; HUD canvas is screen-space and stays readable.
+            // Unique material: the Headlamp thins this alpha, and the
+            // shared material cache must never be mutated.
+            blackoutMaterial = BlockFallMaterials.MakeTransparentUnique(
+                new Color(0.02f, 0.03f, 0.09f, BlackoutOverlayAlpha));
             Prim(PrimitiveType.Cube, root, "BlackoutOverlay",
                 new Vector3(0f, 4.65f, -1.3f), new Vector3(17f, 10.3f, 0.05f),
-                BlockFallMaterials.MakeTransparent(
-                    new Color(0.02f, 0.03f, 0.09f, 0.58f)));
+                blackoutMaterial);
 
             // Emergency lights on the side walls.
             Material emergency = BlockFallMaterials.MakeEmissive(

@@ -1,8 +1,11 @@
 using BlockFall.Audio;
 using BlockFall.Config;
+using BlockFall.Equipment;
 using BlockFall.Feel;
 using BlockFall.Input;
+using BlockFall.Sectors;
 using BlockFall.UI;
+using BlockFall.Upgrades;
 using UnityEngine.SceneManagement;
 using UnityEngine;
 
@@ -96,8 +99,16 @@ namespace BlockFall.Gameplay
 
             // Pause comes through the Input System reader (Esc/P/Start);
             // it also auto-pauses if the active gamepad disconnects.
+            // Suppressed while a modal owns Esc/the freeze: either shop
+            // (Esc closes it / it paused us itself) or the sector
+            // complete screen (it holds timeScale at 0 directly).
+            bool modalOpen = EquipmentShopUI.IsOpen
+                || UpgradeShopUI.IsOpen
+                || (SectorRuntime.Instance != null
+                    && SectorRuntime.Instance.IsCompleteShowing);
             PlayerInputReader reader = PlayerInputReader.Instance;
-            if (reader != null && reader.PausePressed && !IsGameOver) TogglePause();
+            if (reader != null && reader.PausePressed && !IsGameOver
+                && !modalOpen) TogglePause();
         }
 
         public void AddScore(int amount, Vector3? at = null)

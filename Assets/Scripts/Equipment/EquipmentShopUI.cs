@@ -23,14 +23,23 @@ namespace BlockFall.Equipment
     /// Open it from the main menu (EQUIPMENT button) or between sectors:
     ///   EquipmentShopUI.Open(() => { /* resume sector flow */ });
     /// Show freezes Time.timeScale and Hide restores the previous value,
-    /// so it is safe over a paused between-sector state. Note: Esc also
-    /// toggles GameManager pause in-run; the coordinator should suppress
-    /// pause handling while IsOpen (see README_Equipment.md).
+    /// so it is safe over a paused between-sector state. Esc/B closes
+    /// the shop; GameManager suppresses its own Esc-pause while
+    /// EquipmentShopUI.IsOpen, so the two never fight over the key.
     /// </summary>
     public class EquipmentShopUI : MonoBehaviour
     {
         public static EquipmentShopUI Instance { get; private set; }
-        public bool IsOpen { get; private set; }
+
+        bool isOpen;
+
+        /// <summary>True while the shop is showing (static, like
+        /// UpgradeShopUI.IsOpen, so pause/input code can check it
+        /// without holding the instance).</summary>
+        public static bool IsOpen
+        {
+            get { return Instance != null && Instance.isOpen; }
+        }
 
         Action onClose;
         float previousTimeScale = 1f;
@@ -97,8 +106,8 @@ namespace BlockFall.Equipment
 
         public void Show(Action onCloseCallback = null)
         {
-            if (IsOpen) return;
-            IsOpen = true;
+            if (isOpen) return;
+            isOpen = true;
             onClose = onCloseCallback;
             previousTimeScale = Time.timeScale;
             Time.timeScale = 0f;
@@ -111,8 +120,8 @@ namespace BlockFall.Equipment
 
         public void Hide()
         {
-            if (!IsOpen) return;
-            IsOpen = false;
+            if (!isOpen) return;
+            isOpen = false;
             root.SetActive(false);
             Time.timeScale = previousTimeScale;
             Action callback = onClose;
@@ -122,7 +131,7 @@ namespace BlockFall.Equipment
 
         void Update()
         {
-            if (!IsOpen) return;
+            if (!isOpen) return;
             bool cancel = false;
 #if ENABLE_INPUT_SYSTEM
             if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
