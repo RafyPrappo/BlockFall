@@ -1,61 +1,250 @@
 using UnityEngine;
 
+/// <summary>
+/// A falling/stacked box. Owns the fall, type damage, and the contact
+/// decision: headbutt (player rising into it from below) vs catch
+/// (catchable box landing on the hat while grounded) vs damage.
+/// Grid bookkeeping (collapse after removal) lives in GridManager.
+/// Playfield sizing (single source = GridManager): 8 cols x 1.2 wide,
+/// blockHeight 1.2, maxRows 7, block visual ~1.14.
+/// </summary>
 public class Block : MonoBehaviour
 {
     [HideInInspector] public int column;
     [HideInInspector] public int row;
     [HideInInspector] public bool isLanded = false;
+    [HideInInspector] public BoxType boxType = BoxType.Medium;
 
-    public int damageToPlayer = 1;
+    public int damageToPlayer = 1; // kept for Inspector compatibility; type data wins
 
-    private float fallSpeed = 5f;
-    private float targetY;
-    private bool hasDealtDamage = false;
+    enum State { Falling, Landed, Launched, Sliding, Gone }
+    State state = State.Falling;
+
+    float fallSpeed = 5.5f;
+    float targetY;
+    bool hasDealtDamage = false;
+    Vector3 launchVelocity;
+    float launchAge;
+    Vector3 slideFrom, slideTo;
+    float slideT = 1f;
+    Transform visual;
+
+    public BoxTypeData Data { get { return BoxTypes.Get(boxType); } }
 
     public void Initialize(int col, int r, float targetYPos)
+    {
+        Initialize(col, r, targetYPos, BoxType.Medium);
+    }
+
+    public void Initialize(int col, int r, float targetYPos, BoxType type)
     {
         column = col;
         row = r;
         targetY = targetYPos;
+        boxType = type;
+        damageToPlayer = Data.fallingDamage;
+        state = State.Falling;
+        isLanded = false;
 
         Vector3 pos = transform.position;
         pos.x = GridManager.Instance.GetColumnX(col);
         transform.position = pos;
+        // Register immediately so collapse/push see falling blocks too.
+        GridManager.Instance.RegisterBlock(column, row, this);
     }
 
-    private void Update()
+    void Start()
     {
-        if (isLanded) return;
+        foreach (Transform child in transform)
+            if (child.name.StartsWith("BoxVisual")) visual = child;
+    }
 
-        transform.position += Vector3.down * fallSpeed * Time.deltaTime;
-
-        if (transform.position.y <= targetY)
+    void Update()
+    {
+        switch (state)
         {
-            Vector3 pos = transform.position;
-            pos.y = targetY;
-            transform.position = pos;
-            isLanded = true;
+            case State.Falling:
+                transform.position += Vector3.down * fallSpeed * Time.deltaTime;
+                if (transform.position.y <= targetY)
+                {
+                    Vector3 pos = transform.position;
+                    pos.y = targetY;
+                    transform.position = pos;
+                    isLanded = true;
+                    state = State.Landed;
+                    GridManager.Instance.RegisterBlock(column, row, this);
+                }
+                break;
 
-            GridManager.Instance.RegisterBlock(column, row, this);
+            case State.Launched:
+                launchAge += Time.deltaTime;
+                launchVelocity += Vector3.down * 14f * Time.deltaTime;
+                transform.position += launchVelocity * Time.deltaTime;
+                if (visual != null) visual.Rotate(0f, 0f, -420f * Time.deltaTime);
+                if (launchAge > 3f || Mathf.Abs(transform.position.x) > 12f
+                    || transform.position.y < -2f)
+                    Destroy(gameObject);
+                break;
+
+            case State.Sliding:
+                slideT += Time.deltaTime / 0.22f;
+                float t = Mathf.Clamp01(slideT);
+                transform.position = Vector3.Lerp(slideFrom, slideTo,
+                    t * t * (3f - 2f * t)); // smoothstep
+                if (t >= 1f) { state = State.Landed; isLanded = true; }
+                break;
         }
     }
 
-   private void OnTriggerEnter(Collider other)
+    // ---------- grid callbacks ----------
+
+    /// <summary>A block below was removed: drop one row.</summary>
+    public void OnRowShifted(int newRow, float newTargetY)
     {
-        if (hasDealtDamage) return;
-        if (isLanded) return;
+        row = newRow;
+        targetY = newTargetY;
+        if (state == State.Sliding) slideTo.y = newTargetY;
+        if (state == State.Landed)
+        {
+            state = State.Falling;
+            isLanded = false;
+            hasDealtDamage = false;
+        }
+    }
+
+    /// <summary>Pushed sideways into another column.</summary>
+    public void OnPushed(int newColumn, int newRow, float targetX, float newTargetY)
+    {
+        column = newColumn;
+        row = newRow;
+        targetY = newTargetY;
+        slideFrom = transform.position;
+        slideTo = new Vector3(targetX, newTargetY, transform.position.z);
+        slideT = 0f;
+        state = State.Sliding;
+        isLanded = false;
+    }
+
+    // ---------- removal paths ----------
+
+    void RemoveFromGrid()
+    {
+        if (GridManager.Instance != null)
+            GridManager.Instance.RemoveBlockAndCollapse(this);
+    }
+
+    public void BreakBlock(bool awardScore)
+    {
+        if (state == State.Gone) return;
+        state = State.Gone;
+        RemoveFromGrid();
+        BlockFallEffects.HeadbuttBurst(transform.position);
+        BlockFallEffects.LandingDust(transform.position);
+        if (awardScore)
+        {
+            GameManager.Ensure().AddScore(5, transform.position);
+            BlockFallEffects.FloatingText(transform.position + Vector3.up * 0.8f,
+                "+5", new Color(1f, 0.85f, 0.25f), 1f);
+        }
+        Destroy(gameObject);
+    }
+
+    public void Launch(Vector3 velocity)
+    {
+        if (state == State.Gone || state == State.Launched) return;
+        RemoveFromGrid();
+        state = State.Launched;
+        isLanded = false;
+        launchVelocity = velocity;
+        launchAge = 0f;
+        Collider col = GetComponent<Collider>();
+        if (col != null) col.enabled = false;
+        BoxFallAnimator anim = GetComponent<BoxFallAnimator>();
+        if (anim != null) anim.PlayLand(); // kills telegraph/speed lines
+    }
+
+    // ---------- contact decision ----------
+
+    void OnTriggerEnter(Collider other)
+    {
+        if (state == State.Gone || state == State.Launched || state == State.Sliding) return;
         if (!other.CompareTag("Player")) return;
 
-        float blockBottom = GetComponent<Collider>().bounds.min.y;
+        Collider myCol = GetComponent<Collider>();
+        float blockBottom = myCol != null ? myCol.bounds.min.y : transform.position.y - 0.57f;
         float playerCenter = other.bounds.center.y;
+        float playerTop = other.bounds.max.y;
+        if (blockBottom < playerCenter) return; // sideways brush: nothing
 
-        if (blockBottom < playerCenter) return;
+        Rigidbody rb = other.GetComponent<Rigidbody>();
+        float playerVelY = rb != null ? rb.linearVelocity.y : 0f;
+        PlayerController controller = other.GetComponent<PlayerController>();
+        bool grounded = controller != null && controller.IsGrounded;
+        SorterAnimator animator = other.GetComponent<SorterAnimator>();
+        PlayerHealth health = other.GetComponent<PlayerHealth>();
+        PlayerStatus status = other.GetComponent<PlayerStatus>();
+        PlayerInteractor interactor = other.GetComponent<PlayerInteractor>();
+        BoxTypeData data = Data;
 
-        PlayerHealth ph = other.GetComponent<PlayerHealth>();
-        if (ph != null)
+        // HEADBUTT: player rising, hat meets the underside.
+        if (playerVelY > 1.2f && blockBottom > playerTop - 0.55f)
         {
-            ph.TakeDamage(damageToPlayer);
-            hasDealtDamage = true;
+            if (animator != null) animator.PlayHeadbutt();
+            BlockFallEffects.HeadbuttBurst(
+                new Vector3(transform.position.x, blockBottom, transform.position.z - 0.2f));
+            float input = controller != null ? controller.HorizontalInput : 0f;
+            float dir = Mathf.Abs(input) > 0.2f ? Mathf.Sign(input)
+                : (transform.position.x >= other.transform.position.x ? 1f : -1f);
+
+            if (data.headbuttSelfDamage > 0 && health != null)
+                health.TakeDamage(data.headbuttSelfDamage);
+
+            if (data.headbutt == HeadbuttResult.Break)
+            {
+                BreakBlock(true);
+            }
+            else
+            {
+                GameManager.Ensure().AddScore(3, transform.position);
+                BlockFallEffects.FloatingText(transform.position + Vector3.up * 0.8f,
+                    "+3", new Color(1f, 0.85f, 0.25f), 0.9f);
+                Launch(new Vector3(dir * 6.5f, 8.5f, 0f));
+            }
+            if (rb != null)
+            {
+                Vector3 v = rb.linearVelocity;
+                v.y = Mathf.Min(v.y, -1.5f); // bonk recoil
+                rb.linearVelocity = v;
+            }
+            return;
         }
+
+        if (state != State.Falling) return; // landed blocks don't hurt/catch
+
+        // CATCH: grounded, not already carrying. Useful/Light safe;
+        // hazards catchable for Gears but bite while carried;
+        // Heavy Iron cannot be caught (stun + full damage below).
+        bool catchable = boxType != BoxType.HeavyIron;
+        if (catchable && grounded && interactor != null && !interactor.IsCarrying
+            && playerVelY < 1f)
+        {
+            if (interactor.TryCatch(boxType))
+            {
+                state = State.Gone;
+                RemoveFromGrid();
+                Destroy(gameObject);
+                return;
+            }
+        }
+
+        // DAMAGE: it lands on the Sorter.
+        if (hasDealtDamage) return;
+        hasDealtDamage = true;
+        if (data.fallingDamage > 0 && health != null)
+            health.TakeDamage(data.fallingDamage);
+        if (status != null) status.ApplyCatchEffect(boxType);
+        if (data.fallingDamage == 0 && interactor != null && interactor.IsCarrying)
+            BlockFallEffects.FloatingText(transform.position + Vector3.up * 0.8f,
+                "HANDS FULL!", new Color(1f, 0.8f, 0.4f), 0.8f);
     }
 }

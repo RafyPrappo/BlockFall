@@ -19,9 +19,14 @@ public class PlayerHealth : MonoBehaviour
 
     public void TakeDamage(int amount)
     {
+        if (amount <= 0 || currentHP <= 0) return;
         currentHP = Mathf.Max(0, currentHP - amount);
         UpdateHUD();
-
+        SorterAnimator anim = GetComponent<SorterAnimator>();
+        if (anim != null) anim.PlayHurt();
+        BlockFallEffects.HurtBurst(transform.position + Vector3.up * 0.8f);
+        BlockFallEffects.FloatingText(transform.position + Vector3.up * 1.5f,
+            "-" + amount, new Color(1f, 0.4f, 0.35f), 1f);
         if (currentHP <= 0)
             Die();
     }
@@ -34,6 +39,7 @@ public class PlayerHealth : MonoBehaviour
 
     private void UpdateHUD()
     {
+        if (hpBoxes == null) return;
         for (int i = 0; i < hpBoxes.Length; i++)
         {
             hpBoxes[i].color = (i < currentHP) ? fullColor : emptyColor;
@@ -43,8 +49,9 @@ public class PlayerHealth : MonoBehaviour
     private void Die()
     {
         Debug.Log("Player died");
-        UnityEngine.SceneManagement.SceneManager.LoadScene(
-            UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex
-        );
+        GameManager gm = GameManager.Instance;
+        if (gm != null) gm.GameOver(); // panel with Restart/Menu (GameHUD)
+        else UnityEngine.SceneManagement.SceneManager.LoadScene(
+            UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex);
     }
 }

@@ -1,0 +1,115 @@
+# BlockFall — gameplay, background, menu/HUD: setup guide
+
+## Quick start (2 minutes)
+
+1. Pull branch **`feature/sorter-character`** and open the project in Unity.
+2. In the top menu bar click **BlockFall → Apply Everything (Menu+Game)**.
+   Click **Save** if Unity asks about unsaved scenes.
+3. It leaves **MainMenu** open. Press **Play** (top centre).
+4. Play is already selected — press **Enter** or gamepad **A** to start.
+
+Apply Everything is **idempotent**: run it again any time, it cleans up its
+own `BF_` objects and reapplies. It hides the old hand-built menu/HUD
+canvases (they stay in the scenes, just inactive), attaches the Sorter +
+gameplay components to Player, adds GameManager/HUD/background, retunes
+the playfield sizing, and sets Build Settings to MainMenu → GameScene
+(SampleScene removed from build).
+
+If you never run it, the game still runs the old way — but boxes, scoring
+and difficulty only fully come alive after Apply Everything.
+
+## Controls
+
+| Action | Keyboard / Mouse | Gamepad |
+|---|---|---|
+| Move | A/D or ←/→ | Left stick |
+| Run | Shift | X or B |
+| Jump / Headbutt | Space (jump into a box from below) | A (bottom button) |
+| Crouch | Ctrl or S | Left stick down |
+| Catch | Automatic: stand under a falling Useful/Light box | same |
+| Deliver | Walk into Rusty's orange pad (left) / Bolts' blue pad (right) | same |
+| Push | Walk into a landed top box to shove it sideways | same |
+| Pause | Esc or P, or click ❚❚ | Start |
+| Menu navigate | Mouse, or arrows + Enter | Left stick + A, B = back |
+
+## How a shift plays
+
+- Boxes fall into the **drop zone** with a warning telegraph on the
+  landing cell. Dodge, headbutt (Light/Ice break for +5, others launch
+  for +3, Heavy Iron launches but hurts you 1), or catch.
+- **Useful** boxes → deliver left to **Rusty** for Score.
+  **Hazard** boxes (Fire/Ice/Radiation/Magnetic) → deliver right to
+  **Bolts** for Gears. Wrong robot still accepts, small reward.
+  Hazards bite while carried (burn/slow/disrupt). Heavy Iron can't be
+  caught — it stuns and deals 3.
+- Score fills the **stage meter**; spawns get faster and more hazardous
+  over ~3 minutes. Death shows the SHIFT OVER panel (Retry / Menu).
+- The red eye on the back wall is **The Optimizer**. It watches you.
+
+## Playfield sizing (tuning)
+
+Single source of truth: **GridManager** fields in the Inspector
+(select `GridManager` in GameScene). Apply Everything sets:
+
+| Setting | Value | Why |
+|---|---|---|
+| columns | 8 | drop zone 8 × 1.2 = **9.6 units** of the 16-wide screen |
+| columnWidth | 1.2 | block visual 1.14 → small gap between columns |
+| blockHeight | 1.2 | matches columnWidth, stacks stay square |
+| maxRows | 7 | stack top ≈ 8.4, just under the spawn point |
+| groundY | 0.15 | top face of the ground slab |
+| BlockSpawner.spawnY | 8.2 | inside camera design height 9.6 (focus y 4.8), boxes visible from release |
+| CameraFitter | 16 × 9.6, focus (0, 4.8) | whole field + zones visible at 16:9 |
+| Zones | x = ±6.3, ~2.2 wide | inside the 16 width with margin; drop zone ends at ±4.8 |
+| Player jumpForce | 7.6 | ≈2.9-unit jump, clears 2 blocks (2.4) |
+
+To retune: change GridManager `columns`/`columnWidth`/`maxRows`, then
+keep `dropZoneHalfWidth` on `BF_Background` (= columns × columnWidth / 2),
+zone positions, and `spawnY` consistent. Re-running Apply Everything
+resets these to the table above.
+
+## Settings
+
+Menu → Settings: Music volume, Sound FX volume (drives AudioListener
+until audio clips land), Quality (cycles Unity quality levels),
+Fullscreen, Vibration (stored for when rumble is wired). All saved in
+PlayerPrefs.
+
+## Test checklist (first Play)
+
+- [ ] Menu: crate-tile title, Play selected, gamepad navigates, Settings sliders move
+- [ ] Game: Sorter visible (no capsule), warehouse + Optimizer eye tracking you
+- [ ] Boxes fall with telegraphs, land, stack in 8 columns
+- [ ] Catch a Useful box → carry pose → left pad → +Score, sparkle
+- [ ] Headbutt a Light box → breaks +5; Heavy Iron → launches, you take 1
+- [ ] Push a landed top box sideways
+- [ ] Esc/Start pauses; death → SHIFT OVER → Retry works with gamepad
+
+## Failsafe — back to the exact checkpoint
+
+Pre-character state is tagged **`checkpoint-2026-12-23-pre-character`**
+(commit `7a65b97`). This work is on **`feature/sorter-character`**, not pushed.
+
+- Look at old state: `git checkout checkpoint-2026-12-23-pre-character`
+- Back to this work: `git checkout feature/sorter-character`
+- Undo Apply Everything scene changes only:
+  `git checkout feature/sorter-character -- Assets/Scenes/ ProjectSettings/EditorBuildSettings.asset`
+  (then re-run Apply Everything when ready)
+
+## Known risks / unverified
+
+- Written without Unity available: first compile is on your desktop.
+  Built-in APIs only (Unity 6 `rb.linearVelocity`, old Input Manager).
+  Red Console error → screenshot it, quick fix.
+- UI text uses the built-in font (TMP font assets weren't guaranteed);
+  glyphs ♥ ★ ⚙ ❚❚ ▶ may render as boxes on some fonts — tell me and
+  I'll swap them for drawn shapes.
+- No audio clips yet: SFX slider drives AudioListener.volume, music
+  volume is stored for later. Vibration toggle is stored, no rumble yet.
+- Companions Rusty/Bolts are Pretom's — delivery pads/glow are ready for
+  his prefabs at x=±6.3.
+- Before a player build: materials are created in code via `Shader.Find`,
+  which Unity strips from builds if nothing references the shader. Add
+  **Universal Render Pipeline/Unlit** and **Particles/Unlit** to
+  **Project Settings → Graphics → Always Included Shaders** first,
+  or boxes/character/effects can render magenta in the build.

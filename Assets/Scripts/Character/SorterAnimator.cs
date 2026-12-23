@@ -1,0 +1,331 @@
+using UnityEngine;
+
+/// <summary>
+/// Procedural animation for The Sorter — no Animator Controller, no clips.
+/// Reads the Rigidbody velocity + a ground raycast (same approach as
+/// PlayerController) and poses the parts built by SorterVisualBuilder.
+///
+/// Attach to the Player next to SorterVisualBuilder.
+/// Public triggers for gameplay code:
+///   PlayHeadbutt()  - anticipation dip, hat thrust up, recover (+ hat flash)
+///   PlayHurt()      - red flash, knockback tilt, hat wobble
+///   SetCarrying(b)  - arms-up catch/carry pose
+///   PlayDeliver()   - toss gesture toward a companion
+/// Idle breathe + blink, run cycle, jump stretch, fall pose, land squash and
+/// crouch squash happen automatically.
+/// </summary>
+[RequireComponent(typeof(SorterVisualBuilder))]
+public class SorterAnimator : MonoBehaviour
+{
+    [Header("Ground check (match PlayerController)")]
+    public float groundCheckDistance = 0.9f;
+
+    [Header("Feel")]
+    public float runLeanDegrees = 10f;
+    public float limbSwingDegrees = 55f;
+    public float blinkInterval = 3.2f;
+
+    SorterVisualBuilder visual;
+    Rigidbody rb;
+
+    float runPhase;
+    float facing = 1f;              // +1 right, -1 left
+    bool wasGrounded = true;
+    float prevVelocityY;
+    float landSquash;               // 1 -> 0 after landing
+    float blinkTimer;
+    float blinkAmount;              // 0 open, 1 closed
+    bool carrying;
+
+    // One-shot timers: <0 = inactive, else seconds elapsed.
+    float headbuttT = -1f;
+    float hurtT = -1f;
+    float deliverT = -1f;
+    const float HeadbuttDuration = 0.38f;
+    const float HurtDuration = 0.45f;
+    const float DeliverDuration = 0.40f;
+
+    // Flash state via MaterialPropertyBlock so shared materials are untouched.
+    MaterialPropertyBlock mpb;
+    Color[] baseColors;
+    float flashAmount;              // 0..1 red flash
+    float hatFlashAmount;           // 0..1 white/yellow hat flash
+
+    void Awake()
+    {
+        visual = GetComponent<SorterVisualBuilder>();
+        rb = GetComponent<Rigidbody>();
+        mpb = new MaterialPropertyBlock();
+    }
+
+    void Start()
+    {
+        // Builder runs in its own Awake; cache base colours after it built.
+        if (visual.AllRenderers != null)
+        {
+            baseColors = new Color[visual.AllRenderers.Length];
+            for (int i = 0; i < baseColors.Length; i++)
+                baseColors[i] = visual.AllRenderers[i].sharedMaterial != null
+                    ? visual.AllRenderers[i].sharedMaterial.color
+                    : Color.white;
+        }
+        blinkTimer = blinkInterval;
+    }
+
+    // ---------- public triggers ----------
+
+    public void PlayHeadbutt()
+    {
+        headbuttT = 0f;
+        hatFlashAmount = 1f;
+    }
+
+    public void PlayHurt()
+    {
+        hurtT = 0f;
+        flashAmount = 1f;
+    }
+
+    public void SetCarrying(bool isCarrying)
+    {
+        carrying = isCarrying;
+    }
+
+    public void PlayDeliver()
+    {
+        deliverT = 0f;
+        carrying = false;
+    }
+
+    // ---------- per-frame pose ----------
+
+    void Update()
+    {
+        if (visual.VisualRoot == null) return;
+        float dt = Time.deltaTime;
+        float time = Time.time;
+
+        Vector3 vel = rb != null ? rb.linearVelocity : Vector3.zero;
+        bool grounded = Physics.Raycast(transform.position, Vector3.down, groundCheckDistance);
+        bool crouching = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.S)
+                         || Input.GetAxisRaw("Vertical") < -0.5f;
+
+        if (Mathf.Abs(vel.x) > 0.4f) facing = Mathf.Sign(vel.x);
+
+        // Landing detection -> squash.
+        if (grounded && !wasGrounded && prevVelocityY < -2f) landSquash = 1f;
+        wasGrounded = grounded;
+        prevVelocityY = vel.y;
+        landSquash = Mathf.Max(0f, landSquash - dt * 5f);
+
+        // Advance one-shot timers.
+        headbuttT = Advance(headbuttT, HeadbuttDuration, dt);
+        hurtT = Advance(hurtT, HurtDuration, dt);
+        deliverT = Advance(deliverT, DeliverDuration, dt);
+        flashAmount = Mathf.Max(0f, flashAmount - dt * 3.5f);
+        hatFlashAmount = Mathf.Max(0f, hatFlashAmount - dt * 4f);
+
+        // Blink.
+        blinkTimer -= dt;
+        if (blinkTimer <= 0f) { blinkTimer = blinkInterval * Random.Range(0.7f, 1.3f); blinkAmount = 1f; }
+        blinkAmount = Mathf.Max(0f, blinkAmount - dt * 8f);
+
+        float speedX = Mathf.Abs(vel.x);
+        float runAmount = grounded ? Mathf.Clamp01(speedX / 5f) : 0f;
+        runPhase += dt * (4f + speedX * 1.6f) * runAmount;
+
+        // ---- compose pose ----
+        float bodySquashY = 1f;
+        float bodyStretchX = 1f;
+        float bodyBobY = 0f;
+        float leanZ = 0f;
+        float armSwing = 0f;
+        float legSwing = 0f;
+        float headTiltZ = 0f;
+        float headOffsetY = 0f;
+        float armPoseZ = 8f; // relaxed arms slightly out
+
+        if (grounded && runAmount > 0.05f)
+        {
+            // Run cycle: opposite arm/leg swing, bob twice per stride, lean in.
+            legSwing = Mathf.Sin(runPhase) * limbSwingDegrees * runAmount;
+            armSwing = Mathf.Sin(runPhase) * limbSwingDegrees * 0.8f * runAmount;
+            bodyBobY = Mathf.Abs(Mathf.Sin(runPhase)) * 0.07f * runAmount;
+            leanZ = -runLeanDegrees * runAmount; // lean toward facing (flipped by root scale)
+            headTiltZ = Mathf.Sin(runPhase * 2f) * 3f * runAmount;
+        }
+        else if (grounded)
+        {
+            // Idle: breathe + tiny sway.
+            float breathe = Mathf.Sin(time * 2.2f);
+            bodySquashY = 1f + breathe * 0.015f;
+            bodyBobY = breathe * 0.012f;
+            armPoseZ = 8f + breathe * 2f;
+            headTiltZ = Mathf.Sin(time * 0.9f) * 2.5f;
+        }
+
+        if (!grounded)
+        {
+            if (vel.y > 1f)
+            {
+                // Rising: stretch, arms up, legs trail.
+                bodySquashY = 1.10f;
+                bodyStretchX = 0.94f;
+                armPoseZ = 150f;
+                legSwing = 18f;
+            }
+            else
+            {
+                // Falling: arms windmill out, legs split, slight crouch anticipation.
+                bodySquashY = 0.97f;
+                armPoseZ = 95f + Mathf.Sin(time * 14f) * 18f;
+                legSwing = 30f;
+                headOffsetY = -0.03f;
+            }
+        }
+
+        if (crouching && grounded)
+        {
+            bodySquashY = 0.68f;
+            bodyStretchX = 1.12f;
+            headOffsetY = -0.06f;
+            armPoseZ = 28f;
+        }
+
+        // Land squash (elastic-ish decay).
+        if (landSquash > 0f)
+        {
+            float s = Mathf.Sin(landSquash * Mathf.PI) * landSquash;
+            bodySquashY *= 1f - 0.22f * s;
+            bodyStretchX *= 1f + 0.14f * s;
+        }
+
+        // Carry pose overrides arm swing: both arms up holding the box.
+        float armLz, armRz;
+        if (carrying)
+        {
+            float wobble = Mathf.Sin(time * 6f) * 4f;
+            armLz = 168f + wobble;
+            armRz = -168f - wobble;
+            headOffsetY += 0.02f;
+        }
+        else
+        {
+            armLz = armPoseZ + armSwing;
+            armRz = -armPoseZ + armSwing;
+        }
+
+        float legLz = legSwing;
+        float legRz = -legSwing;
+        if (!grounded) { legLz = legSwing; legRz = -legSwing * 0.6f; }
+
+        // ---- one-shots (additive on top) ----
+        float hatWobbleZ = 0f;
+        float hatOffsetY = 0f;
+
+        if (headbuttT >= 0f)
+        {
+            float t = headbuttT / HeadbuttDuration;
+            if (t < 0.30f)
+            {
+                // Anticipation dip.
+                float k = t / 0.30f;
+                bodySquashY *= 1f - 0.18f * k;
+                headOffsetY -= 0.10f * k;
+            }
+            else if (t < 0.55f)
+            {
+                // Thrust: whole body stretches up, head/hat punch upward.
+                float k = (t - 0.30f) / 0.25f;
+                float ease = 1f - (1f - k) * (1f - k);
+                bodySquashY *= 0.82f + 0.38f * ease;   // dip -> stretch past 1
+                headOffsetY += -0.10f + 0.30f * ease;
+                armLz = Mathf.Lerp(armLz, 40f, ease);
+                armRz = Mathf.Lerp(armRz, -40f, ease);
+            }
+            else
+            {
+                // Recover with a little overshoot settle.
+                float k = (t - 0.55f) / 0.45f;
+                float settle = Mathf.Sin(k * Mathf.PI) * (1f - k);
+                bodySquashY *= 1.20f - 0.20f * k - 0.05f * settle;
+                headOffsetY += 0.20f * (1f - k);
+                hatWobbleZ = Mathf.Sin(k * Mathf.PI * 3f) * 6f * (1f - k);
+            }
+        }
+
+        if (hurtT >= 0f)
+        {
+            float t = hurtT / HurtDuration;
+            float k = 1f - t;
+            leanZ += 16f * k;                       // knockback tilt (away from facing)
+            headTiltZ += -12f * k;
+            hatWobbleZ += Mathf.Sin(t * Mathf.PI * 5f) * 14f * k;
+            hatOffsetY += Mathf.Sin(t * Mathf.PI) * 0.08f; // hat pops up, settles back
+            armLz = Mathf.Lerp(armLz, 120f, k);
+            armRz = Mathf.Lerp(armRz, -120f, k);
+        }
+
+        if (deliverT >= 0f)
+        {
+            float t = deliverT / DeliverDuration;
+            // Arms sweep from carry-up to toss-forward, body leans into it.
+            float sweep = Mathf.Sin(Mathf.Clamp01(t) * Mathf.PI);
+            armLz = Mathf.Lerp(168f, 70f, t);
+            armRz = Mathf.Lerp(-168f, -70f, t);
+            leanZ -= 12f * sweep;
+            bodyBobY += 0.05f * sweep;
+        }
+
+        // ---- apply ----
+        Transform root = visual.VisualRoot;
+        root.localScale = new Vector3(facing * visual.visualScale, visual.visualScale, visual.visualScale);
+
+        Transform body = visual.Body;
+        body.localScale = new Vector3(bodyStretchX, bodySquashY, 1f);
+        body.localPosition = new Vector3(0f, -1f + bodyBobY, 0f);
+        body.localRotation = Quaternion.Euler(0f, 0f, leanZ);
+
+        visual.HeadGroup.localRotation = Quaternion.Euler(0f, 0f, headTiltZ);
+        visual.HeadGroup.localPosition = new Vector3(0f, 1.24f + headOffsetY, 0f);
+
+        visual.Hat.localRotation = Quaternion.Euler(0f, 0f, hatWobbleZ);
+        visual.Hat.localPosition = new Vector3(0f, 0.46f + hatOffsetY, 0f);
+
+        visual.ArmL.localRotation = Quaternion.Euler(0f, 0f, armLz);
+        visual.ArmR.localRotation = Quaternion.Euler(0f, 0f, armRz);
+        visual.LegL.localRotation = Quaternion.Euler(0f, 0f, legLz);
+        visual.LegR.localRotation = Quaternion.Euler(0f, 0f, legRz);
+
+        float eyeScaleY = 1f - blinkAmount * 0.9f;
+        visual.EyeL.localScale = new Vector3(1f, eyeScaleY, 1f);
+        visual.EyeR.localScale = new Vector3(1f, eyeScaleY, 1f);
+
+        ApplyFlashes();
+    }
+
+    static float Advance(float t, float duration, float dt)
+    {
+        if (t < 0f) return -1f;
+        t += dt;
+        return t >= duration ? -1f : t;
+    }
+
+    void ApplyFlashes()
+    {
+        if (visual.AllRenderers == null || baseColors == null) return;
+        for (int i = 0; i < visual.AllRenderers.Length; i++)
+        {
+            Renderer r = visual.AllRenderers[i];
+            if (r == null) continue;
+            Color c = baseColors[i];
+            if (flashAmount > 0f) c = Color.Lerp(c, new Color(1f, 0.25f, 0.2f), flashAmount * 0.75f);
+            if (hatFlashAmount > 0f && r == visual.HatRenderer)
+                c = Color.Lerp(c, Color.white, hatFlashAmount * 0.8f);
+            mpb.Clear();
+            mpb.SetColor("_BaseColor", c);
+            mpb.SetColor("_Color", c);
+            r.SetPropertyBlock(mpb);
+        }
+    }
+}
