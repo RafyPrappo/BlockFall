@@ -22,6 +22,11 @@ namespace BlockFall.UI
         public static readonly Color AccentBlue = new Color(0.30f, 0.65f, 1f);  // Bolts blue
         public static readonly Color Cream = new Color(0.98f, 0.95f, 0.88f);
         public static readonly Color Dim = new Color(0.75f, 0.80f, 0.88f);
+        // Shared modern palette: secondary buttons, card fill/border, gold.
+        public static readonly Color Secondary = new Color(0.20f, 0.26f, 0.36f);
+        public static readonly Color CardBg = new Color(0.14f, 0.18f, 0.25f, 0.97f);
+        public static readonly Color CardBorder = new Color(0.38f, 0.46f, 0.58f, 0.55f);
+        public static readonly Color Gold = new Color(1f, 0.82f, 0.20f);
 
         static Font font;
         static Sprite roundedSprite;
@@ -68,7 +73,11 @@ namespace BlockFall.UI
             CanvasScaler scaler = go.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920f, 1080f);
-            scaler.matchWidthOrHeight = 0f; // width-fit: HUD never clips sides in Free Aspect
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+            // Balanced fit: neither axis is sacrificed, so the 1920x1080
+            // layout stays fully on-screen in wide AND narrow Free Aspect
+            // (width-only fit clipped the title top/bottom in wide views).
+            scaler.matchWidthOrHeight = 0.5f;
             go.AddComponent<GraphicRaycaster>();
             EnsureEventSystem();
             return canvas;
@@ -120,10 +129,95 @@ namespace BlockFall.UI
             t.alignment = align;
             t.horizontalOverflow = HorizontalWrapMode.Overflow;
             t.verticalOverflow = VerticalWrapMode.Overflow;
+            t.raycastTarget = false; // labels never swallow button clicks
             Shadow shadow = rt.gameObject.AddComponent<Shadow>();
             shadow.effectColor = new Color(0f, 0f, 0f, 0.55f);
             shadow.effectDistance = new Vector2(2f, -3f);
             return t;
+        }
+
+        /// <summary>Letter-spaced text (legacy Text has no tracking):
+        /// "DAILY" -&gt; "D A I L Y". Short eyebrow/section labels only.</summary>
+        public static string Spaced(string text)
+        {
+            System.Text.StringBuilder sb = new System.Text.StringBuilder();
+            for (int i = 0; i < text.Length; i++)
+            {
+                if (i > 0) sb.Append(' ');
+                sb.Append(text[i]);
+            }
+            return sb.ToString();
+        }
+
+        /// <summary>Label that wraps inside its box and truncates instead
+        /// of spilling over neighbours. Use for any dynamic/long text.</summary>
+        public static Text WrappedLabel(Transform parent, string name, string text,
+            int fontSize, Color color, Vector2 anchor, Vector2 pos, Vector2 size,
+            TextAnchor align = TextAnchor.MiddleCenter,
+            FontStyle style = FontStyle.Normal)
+        {
+            Text t = Label(parent, name, text, fontSize, color, anchor, pos,
+                size, align, style);
+            t.horizontalOverflow = HorizontalWrapMode.Wrap;
+            t.verticalOverflow = VerticalWrapMode.Truncate;
+            return t;
+        }
+
+        /// <summary>Full-bleed dim, oversized (2560x1440) so it still
+        /// covers the corners at extreme Free Aspect ratios.</summary>
+        public static Image DimOverlay(Transform parent, string name, float alpha)
+        {
+            Image dim = PanelImage(parent, name,
+                new Color(0.04f, 0.06f, 0.09f, alpha),
+                new Vector2(0.5f, 0.5f), Vector2.zero,
+                new Vector2(2560f, 1440f));
+            dim.raycastTarget = true;
+            return dim;
+        }
+
+        /// <summary>Modern card: subtle 2px border peeking around a
+        /// rounded panel, plus a short accent bar along the top edge.
+        /// Returns the panel Image; add content as siblings positioned
+        /// in the parent's coordinates (or as children, centred).</summary>
+        public static Image Card(Transform parent, string name, Vector2 anchor,
+            Vector2 pos, Vector2 size, Color fill, Color accent)
+        {
+            Image border = PanelImage(parent, name + "Border", CardBorder,
+                anchor, pos, size + new Vector2(4f, 4f));
+            border.raycastTarget = false;
+            Image card = PanelImage(parent, name, fill, anchor, pos, size);
+            card.raycastTarget = false;
+            Image bar = PanelImage(card.transform, "TopAccent", accent,
+                new Vector2(0.5f, 0.5f),
+                new Vector2(0f, size.y * 0.5f - 7f),
+                new Vector2(Mathf.Max(40f, size.x - 72f), 5f));
+            bar.raycastTarget = false;
+            return card;
+        }
+
+        public static Image Card(Transform parent, string name, Vector2 anchor,
+            Vector2 pos, Vector2 size)
+        {
+            return Card(parent, name, anchor, pos, size, CardBg, Accent);
+        }
+
+        /// <summary>Small spaced accent eyebrow above a screen title,
+        /// e.g. SectionTitle(..., "S E T T I N G S") via Spaced().</summary>
+        public static Text SectionTitle(Transform parent, string name, string text,
+            Vector2 anchor, Vector2 pos, Vector2 size,
+            TextAnchor align = TextAnchor.MiddleCenter)
+        {
+            return Label(parent, name, Spaced(text), 26, Accent, anchor, pos,
+                size, align, FontStyle.Bold);
+        }
+
+        /// <summary>Secondary (non-primary) button in the shared colour.</summary>
+        public static Button SecondaryButton(Transform parent, string name,
+            string label, Vector2 anchor, Vector2 pos, Vector2 size,
+            UnityAction onClick, int fontSize = 34)
+        {
+            return ChunkyButton(parent, name, label, anchor, pos, size,
+                Secondary, onClick, fontSize);
         }
 
         /// <summary>Chunky button: hover/select scales up + brightens.</summary>
@@ -146,20 +240,35 @@ namespace BlockFall.UI
             btn.onClick.AddListener(() => BlockFall.Audio.AudioManager.UiClick());
             if (onClick != null) btn.onClick.AddListener(onClick);
 
-            Label(img.transform, "Label", label, fontSize,
-                baseColor == Accent ? Ink : Cream,
-                new Vector2(0.5f, 0.5f), Vector2.zero, size);
+            // Inset + wrapping label: long text can never spill past
+            // the button edge onto a neighbouring control.
+            WrappedLabel(img.transform, "Label", label, fontSize,
+                baseColor == Accent || baseColor == Gold ? Ink : Cream,
+                new Vector2(0.5f, 0.5f), Vector2.zero,
+                new Vector2(size.x - 28f, size.y - 10f),
+                TextAnchor.MiddleCenter, FontStyle.Bold);
 
-            // Scale pop on hover/select (mouse + controller alike).
+            // Focus ring: invisible until hovered/selected, then a
+            // bright accent outline + gentle scale (controller + mouse).
+            Outline outline = img.gameObject.AddComponent<Outline>();
+            outline.effectColor = new Color(Accent.r, Accent.g, Accent.b, 0f);
+            outline.effectDistance = new Vector2(3f, -3f);
+            System.Action<bool> setFocus = focused =>
+            {
+                img.transform.localScale =
+                    Vector3.one * (focused ? 1.045f : 1f);
+                outline.effectColor = new Color(Accent.r, Accent.g, Accent.b,
+                    focused ? 0.95f : 0f);
+            };
             EventTrigger trigger = img.gameObject.AddComponent<EventTrigger>();
             AddTrigger(trigger, EventTriggerType.PointerEnter,
-                () => { img.transform.localScale = Vector3.one * 1.06f; btn.Select(); });
+                () => { setFocus(true); btn.Select(); });
             AddTrigger(trigger, EventTriggerType.PointerExit,
-                () => img.transform.localScale = Vector3.one);
+                () => setFocus(false));
             AddTrigger(trigger, EventTriggerType.Select,
-                () => img.transform.localScale = Vector3.one * 1.06f);
+                () => setFocus(true));
             AddTrigger(trigger, EventTriggerType.Deselect,
-                () => img.transform.localScale = Vector3.one);
+                () => setFocus(false));
             return btn;
         }
 
@@ -173,10 +282,10 @@ namespace BlockFall.UI
         public static Slider LabeledSlider(Transform parent, string name, string label,
             Vector2 anchor, Vector2 pos, float value, UnityAction<float> onChanged)
         {
-            Label(parent, name + "Label", label, 32, Cream, anchor,
-                pos + new Vector2(-330f, 0f), new Vector2(300f, 50f), TextAnchor.MiddleRight);
+            Label(parent, name + "Label", label, 30, Cream, anchor,
+                pos + new Vector2(-260f, 0f), new Vector2(300f, 50f), TextAnchor.MiddleRight);
             RectTransform rt = Rect(parent, name, anchor, anchor,
-                pos + new Vector2(60f, 0f), new Vector2(420f, 36f));
+                pos + new Vector2(160f, 0f), new Vector2(500f, 36f));
             Image bg = rt.gameObject.AddComponent<Image>();
             bg.sprite = Rounded; bg.type = Image.Type.Sliced;
             bg.color = new Color(0.25f, 0.30f, 0.38f);
@@ -207,11 +316,11 @@ namespace BlockFall.UI
         public static Button CycleButton(Transform parent, string name, string label,
             Vector2 anchor, Vector2 pos, System.Func<string> valueText, UnityAction onCycle)
         {
-            Label(parent, name + "Label", label, 32, Cream, anchor,
-                pos + new Vector2(-330f, 0f), new Vector2(300f, 50f), TextAnchor.MiddleRight);
-            Button btn = ChunkyButton(parent, name, valueText(), anchor,
-                pos + new Vector2(60f, 0f), new Vector2(420f, 64f),
-                new Color(0.22f, 0.28f, 0.38f), null, 32);
+            Label(parent, name + "Label", label, 30, Cream, anchor,
+                pos + new Vector2(-260f, 0f), new Vector2(300f, 50f), TextAnchor.MiddleRight);
+            Button btn = SecondaryButton(parent, name, valueText(), anchor,
+                pos + new Vector2(160f, 0f), new Vector2(500f, 60f),
+                null, 30);
             btn.onClick.AddListener(() =>
             {
                 onCycle();

@@ -53,9 +53,7 @@ namespace BlockFall.UI
             Vector2 centre = new Vector2(0.5f, 0.5f);
 
             // Dim overlay so title pops over the warehouse background.
-            Image dim = BlockFallUI.PanelImage(root, "BF_Dim",
-                new Color(0.05f, 0.07f, 0.11f, 0.45f), centre, Vector2.zero,
-                new Vector2(1920f, 1080f));
+            Image dim = BlockFallUI.DimOverlay(root, "BF_Dim", 0.45f);
             dim.raycastTarget = false;
 
             mainPanel = new GameObject("BF_MainPanel");
@@ -64,49 +62,64 @@ namespace BlockFall.UI
             mp.anchorMin = Vector2.zero; mp.anchorMax = Vector2.one;
             mp.offsetMin = Vector2.zero; mp.offsetMax = Vector2.zero;
 
+            // Explicit vertical stack, centre-anchored, fits 1080 with
+            // 73px top/bottom margins (y = centre, height, span):
+            //   BLOCK tiles  421, 92  (375..467)
+            //   FALL tiles   307, 92  (261..353)   gap 22
+            //   Subtitle     217, 44  (195..239)   gap 22
+            //   6 buttons 64 high, 12 gap, centres
+            //     135 / 59 / -17 / -93 / -169 / -245  (bottom -277)
+            //   Daily pill  -323, 56  (-351..-295) gap 18
+            //   Controls    -403, 36  (-421..-385) gap 34
+            //   Footer      -451, 32  (-467..-435) gap 14
+            // Nothing overlaps; Daily/controls/footer each own a band.
             BuildTitle(mainPanel.transform);
             BlockFallUI.Label(mainPanel.transform, "Subtitle", "Survive the shift.",
-                44, BlockFallUI.Dim, centre, new Vector2(0f, 175f),
-                new Vector2(900f, 70f), TextAnchor.MiddleCenter, FontStyle.Italic);
+                38, BlockFallUI.Dim, centre, new Vector2(0f, 217f),
+                new Vector2(900f, 44f), TextAnchor.MiddleCenter, FontStyle.Italic);
 
             // PLAY is the classic open-ended shift (Endless, bests
             // recorded); SECTORS opens the campaign/daily/records.
+            Vector2 btnSize = new Vector2(500f, 64f);
             playButton = BlockFallUI.ChunkyButton(mainPanel.transform, "PlayButton",
-                "PLAY", centre, new Vector2(0f, 98f), new Vector2(460f, 76f),
-                BlockFallUI.Accent, () => SectorSession.StartEndless(), 44);
-            BlockFallUI.ChunkyButton(mainPanel.transform, "SectorsButton",
-                "SECTORS", centre, new Vector2(0f, 16f), new Vector2(460f, 72f),
-                new Color(0.22f, 0.28f, 0.38f), () => SectorSelectUI.Show(), 36);
-            upgradesButton = BlockFallUI.ChunkyButton(mainPanel.transform,
-                "UpgradesButton", "UPGRADES", centre, new Vector2(0f, -64f),
-                new Vector2(460f, 72f), new Color(0.22f, 0.28f, 0.38f),
-                ShowUpgrades, 36);
-            BlockFallUI.ChunkyButton(mainPanel.transform, "EquipmentButton",
-                "EQUIPMENT", centre, new Vector2(0f, -144f), new Vector2(460f, 72f),
-                new Color(0.22f, 0.28f, 0.38f),
+                "PLAY", centre, new Vector2(0f, 135f), btnSize,
+                BlockFallUI.Accent, () => SectorSession.StartEndless(), 40);
+            BlockFallUI.SecondaryButton(mainPanel.transform, "SectorsButton",
+                "SECTORS", centre, new Vector2(0f, 59f), btnSize,
+                () => SectorSelectUI.Show(), 34);
+            upgradesButton = BlockFallUI.SecondaryButton(mainPanel.transform,
+                "UpgradesButton", "UPGRADES", centre, new Vector2(0f, -17f),
+                btnSize, ShowUpgrades, 34);
+            BlockFallUI.SecondaryButton(mainPanel.transform, "EquipmentButton",
+                "EQUIPMENT", centre, new Vector2(0f, -93f), btnSize,
                 () => BlockFall.Equipment.EquipmentShopUI.Open(
-                    () => BlockFallUI.SelectFirst(playButton)), 36);
-            BlockFallUI.ChunkyButton(mainPanel.transform, "SettingsButton",
-                "SETTINGS", centre, new Vector2(0f, -224f), new Vector2(460f, 72f),
-                new Color(0.22f, 0.28f, 0.38f), ShowSettings, 36);
-            BlockFallUI.ChunkyButton(mainPanel.transform, "QuitButton",
-                "QUIT", centre, new Vector2(0f, -304f), new Vector2(460f, 72f),
-                new Color(0.22f, 0.28f, 0.38f), Quit, 40);
+                    () => BlockFallUI.SelectFirst(playButton)), 34);
+            BlockFallUI.SecondaryButton(mainPanel.transform, "SettingsButton",
+                "SETTINGS", centre, new Vector2(0f, -169f), btnSize,
+                ShowSettings, 34);
+            BlockFallUI.SecondaryButton(mainPanel.transform, "QuitButton",
+                "QUIT", centre, new Vector2(0f, -245f), btnSize, Quit, 34);
 
-            BlockFallUI.Label(mainPanel.transform, "DailyHint",
+            // Daily gets its own pill/card band below the buttons —
+            // it can no longer sit on top of Settings/Quit.
+            BlockFallUI.Card(mainPanel.transform, "DailyPill", centre,
+                new Vector2(0f, -323f), new Vector2(820f, 56f),
+                new Color(0.16f, 0.14f, 0.07f, 0.95f), BlockFallUI.Gold);
+            BlockFallUI.WrappedLabel(mainPanel.transform, "DailyHint",
                 DailyChallenge.Today.SummaryLine,
-                28, new Color(1f, 0.82f, 0.20f), new Vector2(0.5f, 0f),
-                new Vector2(0f, 140f), new Vector2(1200f, 44f),
-                TextAnchor.MiddleCenter, FontStyle.Italic);
+                26, BlockFallUI.Gold, centre, new Vector2(0f, -323f),
+                new Vector2(780f, 48f), TextAnchor.MiddleCenter,
+                FontStyle.Bold);
 
-            BlockFallUI.Label(mainPanel.transform, "ControlsHint",
-                "Move: A/D or Left Stick   |   Run: Shift or X/B   |   Jump: Space or A   |   Headbutt: J or Y   |   Catch: E or RB   |   EMP: Q   |   Repair: G   |   Pause: Esc / Start",
-                26, BlockFallUI.Dim, new Vector2(0.5f, 0f), new Vector2(0f, 86f),
-                new Vector2(1800f, 44f), TextAnchor.MiddleCenter, FontStyle.Normal);
+            BlockFallUI.WrappedLabel(mainPanel.transform, "ControlsHint",
+                "Move A/D · Run Shift · Jump Space · Headbutt J · Catch E · EMP Q · Repair G · Pause Esc  |  Pad: Stick · X · A · Y · RB · Start",
+                23, BlockFallUI.Dim, centre, new Vector2(0f, -403f),
+                new Vector2(1760f, 36f), TextAnchor.MiddleCenter,
+                FontStyle.Normal);
             BlockFallUI.Label(mainPanel.transform, "Footer",
                 "BLOCK FALL  |  Prappo & Pretom  |  v0.1",
-                26, BlockFallUI.Dim, new Vector2(0.5f, 0f), new Vector2(0f, 38f),
-                new Vector2(900f, 40f), TextAnchor.MiddleCenter, FontStyle.Normal);
+                24, BlockFallUI.Dim, centre, new Vector2(0f, -451f),
+                new Vector2(900f, 32f), TextAnchor.MiddleCenter, FontStyle.Normal);
 
             BuildSettings(root);
             settingsPanel.SetActive(false);
@@ -125,14 +138,16 @@ namespace BlockFall.UI
                 new Color(0.35f, 0.75f, 0.40f),
             };
             Vector2 centre = new Vector2(0.5f, 0.5f);
-            float tile = 118f, gap = 14f;
+            float tile = 92f, gap = 12f;
             int colorIndex = 0;
             System.Random rng = new System.Random(7);
             for (int r = 0; r < rows.Length; r++)
             {
                 string word = rows[r];
                 float totalW = word.Length * tile + (word.Length - 1) * gap;
-                float y = r == 0 ? 395f : 262f;
+                // Row centres per the stack plan in Build(): top row
+                // spans 375..467, fully below the 40px top safe area.
+                float y = r == 0 ? 421f : 307f;
                 for (int i = 0; i < word.Length; i++)
                 {
                     float x = -totalW * 0.5f + tile * 0.5f + i * (tile + gap);
@@ -145,10 +160,10 @@ namespace BlockFall.UI
                     // Crate frame lines.
                     Image frame = BlockFallUI.PanelImage(tileImg.transform, "Frame",
                         new Color(0f, 0f, 0f, 0.18f), centre, Vector2.zero,
-                        new Vector2(tile - 18f, tile - 18f));
+                        new Vector2(tile - 16f, tile - 16f));
                     frame.raycastTarget = false;
                     BlockFallUI.Label(tileImg.transform, "Letter", word[i].ToString(),
-                        84, BlockFallUI.Cream, centre, new Vector2(0f, 4f),
+                        64, BlockFallUI.Cream, centre, new Vector2(0f, 3f),
                         new Vector2(tile, tile));
                 }
             }
@@ -163,25 +178,32 @@ namespace BlockFall.UI
             sp.anchorMin = Vector2.zero; sp.anchorMax = Vector2.one;
             sp.offsetMin = Vector2.zero; sp.offsetMax = Vector2.zero;
 
-            BlockFallUI.PanelImage(settingsPanel.transform, "SettingsCard",
-                BlockFallUI.Panel, centre, Vector2.zero, new Vector2(1080f, 760f));
+            // Card 980x720 (top 360, bottom -360). Title inside the
+            // card top, five 92-spaced rows, BACK clear at the bottom:
+            // eyebrow 316, title 272, rows 188/96/4/-88/-180,
+            // BACK -288 (64 high, bottom -320, 40px card margin).
+            BlockFallUI.Card(settingsPanel.transform, "SettingsCard",
+                centre, Vector2.zero, new Vector2(980f, 720f));
+            BlockFallUI.SectionTitle(settingsPanel.transform, "SettingsEyebrow",
+                "OPTIONS", centre, new Vector2(0f, 316f),
+                new Vector2(600f, 36f));
             BlockFallUI.Label(settingsPanel.transform, "SettingsTitle", "SETTINGS",
-                56, BlockFallUI.Cream, centre, new Vector2(0f, 300f),
-                new Vector2(800f, 80f));
+                52, BlockFallUI.Cream, centre, new Vector2(0f, 262f),
+                new Vector2(800f, 64f));
 
             Selectable first = BlockFallUI.LabeledSlider(settingsPanel.transform,
-                "MusicSlider", "Music", centre, new Vector2(0f, 195f),
+                "MusicSlider", "Music", centre, new Vector2(0f, 188f),
                 BlockFallSettings.MusicVolume, v => BlockFallSettings.MusicVolume = v);
             BlockFallUI.LabeledSlider(settingsPanel.transform,
-                "SfxSlider", "Sound FX", centre, new Vector2(0f, 105f),
+                "SfxSlider", "Sound FX", centre, new Vector2(0f, 96f),
                 BlockFallSettings.SfxVolume, v => BlockFallSettings.SfxVolume = v);
             BlockFallUI.CycleButton(settingsPanel.transform, "QualityCycle", "Quality",
-                centre, new Vector2(0f, 10f),
+                centre, new Vector2(0f, 4f),
                 () => QualitySettings.names[BlockFallSettings.QualityIndex],
                 () => BlockFallSettings.QualityIndex =
                     (BlockFallSettings.QualityIndex + 1) % QualitySettings.names.Length);
             BlockFallUI.CycleButton(settingsPanel.transform, "FullscreenCycle", "Fullscreen",
-                centre, new Vector2(0f, -85f),
+                centre, new Vector2(0f, -88f),
                 () => BlockFallSettings.Fullscreen ? "ON" : "OFF",
                 () => BlockFallSettings.Fullscreen = !BlockFallSettings.Fullscreen);
             BlockFallUI.CycleButton(settingsPanel.transform, "VibrationCycle", "Vibration",
@@ -190,8 +212,8 @@ namespace BlockFall.UI
                 () => BlockFallSettings.Vibration = !BlockFallSettings.Vibration);
 
             backButton = BlockFallUI.ChunkyButton(settingsPanel.transform, "BackButton",
-                "BACK", centre, new Vector2(0f, -295f), new Vector2(380f, 80f),
-                BlockFallUI.Accent, ShowMain, 40);
+                "BACK", centre, new Vector2(0f, -288f), new Vector2(380f, 64f),
+                BlockFallUI.Accent, ShowMain, 36);
             settingsPanel.SetActive(false);
             // Keep reference so navigation has a starting point.
             _ = first;

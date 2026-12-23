@@ -144,30 +144,32 @@ namespace BlockFall.Upgrades
             Transform parent = canvas.transform;
             Vector2 centre = new Vector2(0.5f, 0.5f);
 
-            Image dim = BlockFallUI.PanelImage(parent, "Dim",
-                new Color(0.04f, 0.06f, 0.09f, 0.78f), centre, Vector2.zero,
-                new Vector2(1920f, 1080f));
+            Image dim = BlockFallUI.DimOverlay(parent, "Dim", 0.78f);
             dim.raycastTarget = true;
 
-            BlockFallUI.PanelImage(parent, "ShopCard", BlockFallUI.Panel,
-                centre, Vector2.zero, new Vector2(1740f, 960f));
-            BlockFallUI.Label(parent, "Title", "UPGRADES", 64,
-                BlockFallUI.Cream, centre, new Vector2(-560f, 405f),
-                new Vector2(560f, 90f), TextAnchor.MiddleLeft);
-            BlockFallUI.Label(parent, "Sub",
+            // Card 1740x960 (90px side / 60px top-bottom screen
+            // margins). Title+balance inside the card top (y=408),
+            // subtitle 344, grid rows 140 / -184 (300 high, 24 gap),
+            // CLOSE -408/68 with 38px bottom card margin.
+            BlockFallUI.Card(parent, "ShopCard", centre, Vector2.zero,
+                new Vector2(1740f, 960f));
+            BlockFallUI.Label(parent, "Title", "UPGRADES", 56,
+                BlockFallUI.Cream, centre, new Vector2(-545f, 408f),
+                new Vector2(590f, 72f), TextAnchor.MiddleLeft);
+            BlockFallUI.WrappedLabel(parent, "Sub",
                 "Permanent. Paid in Gears banked from your shifts.",
-                28, BlockFallUI.Dim, centre, new Vector2(-560f, 345f),
-                new Vector2(760f, 44f), TextAnchor.MiddleLeft,
+                26, BlockFallUI.Dim, centre, new Vector2(-445f, 344f),
+                new Vector2(790f, 40f), TextAnchor.MiddleLeft,
                 FontStyle.Italic);
             balanceText = BlockFallUI.Label(parent, "Balance", "GEARS: 0",
-                44, BlockFallUI.AccentBlue, centre, new Vector2(560f, 390f),
-                new Vector2(520f, 70f), TextAnchor.MiddleRight);
+                42, BlockFallUI.AccentBlue, centre, new Vector2(545f, 408f),
+                new Vector2(590f, 72f), TextAnchor.MiddleRight);
 
             // 4 x 2 card grid.
             const float cardW = 400f, cardH = 300f, gapX = 24f, gapY = 24f;
             float gridW = 4f * cardW + 3f * gapX;
             float startX = -gridW * 0.5f + cardW * 0.5f;
-            float startY = 130f;
+            float startY = 140f;
             IReadOnlyList<UpgradeDef> defs = UpgradeCatalog.All;
             for (int i = 0; i < defs.Count; i++)
             {
@@ -180,8 +182,8 @@ namespace BlockFall.Upgrades
             }
 
             closeButton = BlockFallUI.ChunkyButton(parent, "CloseButton",
-                "CLOSE", centre, new Vector2(0f, -405f),
-                new Vector2(380f, 76f), BlockFallUI.Accent, Close, 38);
+                "CLOSE", centre, new Vector2(0f, -408f),
+                new Vector2(380f, 68f), BlockFallUI.Accent, Close, 36);
 
             WireNavigation();
             root.SetActive(false);
@@ -190,39 +192,41 @@ namespace BlockFall.Upgrades
         Card BuildCard(Transform parent, UpgradeDef def, Vector2 anchor,
                        Vector2 pos, Vector2 size)
         {
-            Image cardImg = BlockFallUI.PanelImage(parent, "Card_" + def.id,
-                new Color(0.18f, 0.23f, 0.32f, 0.98f), anchor, pos, size);
+            // Inner bands (card-local, 300 high): name 112/42,
+            // tagline 70/36, pips 34/38, effect -24/76, buy -108/60.
+            Image cardImg = BlockFallUI.Card(parent, "Card_" + def.id,
+                anchor, pos, size,
+                new Color(0.18f, 0.23f, 0.32f, 0.98f), BlockFallUI.AccentBlue);
             cardImg.raycastTarget = false;
             Transform card = cardImg.transform;
             Vector2 centre = new Vector2(0.5f, 0.5f);
 
-            Text name = BlockFallUI.Label(card, "Name", def.displayName, 32,
+            Text name = BlockFallUI.WrappedLabel(card, "Name", def.displayName, 30,
                 BlockFallUI.Cream, centre, new Vector2(0f, 112f),
-                new Vector2(size.x - 32f, 44f));
+                new Vector2(size.x - 36f, 42f), TextAnchor.MiddleCenter,
+                FontStyle.Bold);
             name.raycastTarget = false;
-            Text tagline = BlockFallUI.Label(card, "Tagline", def.tagline, 24,
-                BlockFallUI.Dim, centre, new Vector2(0f, 72f),
-                new Vector2(size.x - 40f, 36f),
+            Text tagline = BlockFallUI.WrappedLabel(card, "Tagline", def.tagline, 23,
+                BlockFallUI.Dim, centre, new Vector2(0f, 70f),
+                new Vector2(size.x - 44f, 36f),
                 TextAnchor.MiddleCenter, FontStyle.Italic);
             tagline.raycastTarget = false;
 
             Card built = new Card { def = def };
-            built.pipsText = BlockFallUI.Label(card, "Pips", "", 30,
-                BlockFallUI.Accent, centre, new Vector2(0f, 32f),
-                new Vector2(size.x - 32f, 40f));
+            built.pipsText = BlockFallUI.Label(card, "Pips", "", 28,
+                BlockFallUI.Accent, centre, new Vector2(0f, 34f),
+                new Vector2(size.x - 36f, 38f));
             built.pipsText.raycastTarget = false;
-            built.effectText = BlockFallUI.Label(card, "Effect", "", 25,
-                BlockFallUI.Cream, centre, new Vector2(0f, -28f),
-                new Vector2(size.x - 44f, 76f),
+            built.effectText = BlockFallUI.WrappedLabel(card, "Effect", "", 24,
+                BlockFallUI.Cream, centre, new Vector2(0f, -24f),
+                new Vector2(size.x - 48f, 76f),
                 TextAnchor.MiddleCenter, FontStyle.Normal);
             built.effectText.raycastTarget = false;
-            built.effectText.horizontalOverflow = HorizontalWrapMode.Wrap;
-            built.effectText.verticalOverflow = VerticalWrapMode.Truncate;
 
             string id = def.id;
             built.buyButton = BlockFallUI.ChunkyButton(card, "BuyButton", "",
-                centre, new Vector2(0f, -108f), new Vector2(300f, 68f),
-                BlockFallUI.Accent, () => Buy(id), 32);
+                centre, new Vector2(0f, -108f), new Vector2(300f, 60f),
+                BlockFallUI.Accent, () => Buy(id), 30);
             built.buyImage = built.buyButton.GetComponent<Image>();
             built.buyLabel = built.buyButton.GetComponentInChildren<Text>();
             return built;

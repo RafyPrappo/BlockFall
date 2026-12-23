@@ -7,8 +7,9 @@ namespace BlockFall.Character
     /// <summary>
     /// Shared helper: creates simple coloured materials in code so the character,
     /// boxes and effects need no material assets in the project.
-    /// Project uses Renderer2D, so materials must use the 2D lit shader
-    /// (URP Lit would be invisible); falls back to URP Unlit, then Standard.
+    /// Everything is UNLIT with colours capped below white: flat capped
+    /// colour is the art direction (fake shading is painted per-part),
+    /// and nothing can blow out to white under any lighting setup.
     ///
     /// Materials are CACHED by (kind, colour, params) and shared: callers
     /// must treat returned materials as read-only (never mutate colour at
@@ -21,6 +22,22 @@ namespace BlockFall.Character
     {
         static readonly Dictionary<string, Material> Cache =
             new Dictionary<string, Material>();
+
+        /// <summary>Darken (f&lt;1) or lighten (f&gt;1) a colour, capped
+        /// below white. The fake-shading workhorse: top faces Shade(c,1.25),
+        /// side/bottom faces Shade(c,0.7).</summary>
+        public static Color Shade(Color c, float f)
+        {
+            return Clamp(new Color(c.r * f, c.g * f, c.b * f, c.a));
+        }
+
+        /// <summary>Cap every channel at 0.94 so unlit parts never blow
+        /// out to pure white (the old warehouse-white bug).</summary>
+        public static Color Clamp(Color c)
+        {
+            return new Color(Mathf.Min(c.r, 0.94f), Mathf.Min(c.g, 0.94f),
+                             Mathf.Min(c.b, 0.94f), c.a);
+        }
 
         static string Key(string kind, Color c, float a, float b, Color e)
         {
@@ -44,12 +61,13 @@ namespace BlockFall.Character
         static Material MakeUncached(Color color, float smoothness)
         {
             // URP Unlit first: these are MeshRenderers (cubes/spheres).
-            // Sprites/Default ignores material colour on meshes and
-            // rendered the whole warehouse white (desktop 2026-12-23);
+            // NEVER Sprites/Default on meshes: it ignores material colour
+            // there and rendered the whole warehouse white (2026-12-23);
             // 2D-Lit also whites out without correct Light2D setup.
             // Unlit tints by _BaseColor in any renderer, no lighting.
+            color = Clamp(color);
             Shader shader = Shader.Find("Universal Render Pipeline/Unlit");
-            if (shader == null) shader = Shader.Find("Sprites/Default");
+            if (shader == null) shader = Shader.Find("Unlit/Color");
             if (shader == null) shader = Shader.Find("Standard");
             Material mat = new Material(shader);
             mat.color = color;
@@ -70,12 +88,13 @@ namespace BlockFall.Character
             Material mat = MakeUncached(color, 0.4f);
             // 2D/Unlit shaders may have no _EmissionColor: bake the glow into
             // the base colour so emissive parts still read bright.
-            Color boosted = Color.Lerp(color, emission, 0.6f) * Mathf.Min(intensity, 1.15f);
+            Color boosted = Color.Lerp(color, emission, 0.6f) * Mathf.Min(intensity, 1.12f);
+            boosted = Clamp(boosted);
             boosted.a = color.a;
             mat.color = boosted;
             if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", boosted);
             mat.EnableKeyword("_EMISSION");
-            Color e = emission * intensity;
+            Color e = Clamp(emission * Mathf.Min(intensity, 1.3f));
             if (mat.HasProperty("_EmissionColor")) mat.SetColor("_EmissionColor", e);
             Cache[key] = mat;
             return mat;
@@ -102,8 +121,10 @@ namespace BlockFall.Character
 
         static Material MakeTransparentUncached(Color color)
         {
+            color = Clamp(color);
             Shader shader = Shader.Find("Universal Render Pipeline/Unlit");
-            if (shader == null) shader = Shader.Find("Sprites/Default");
+            if (shader == null) shader = Shader.Find("Unlit/Color");
+            if (shader == null) shader = Shader.Find("Standard");
             Material mat = new Material(shader);
             mat.color = color;
             if (mat.HasProperty("_Color")) mat.SetColor("_Color", color);

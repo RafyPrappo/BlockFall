@@ -26,11 +26,13 @@ namespace BlockFall.Enemies
     }
 
     /// <summary>
-    /// The Optimizer talks. Short dry corporate-menace lines in a popup
-    /// under its warehouse screen (top centre, below the boss bar), no
-    /// voice — a soft terminal tick at most. One line at a time, global
+    /// The Optimizer talks. Short dry corporate-menace lines in a small
+    /// toast pill at the top-right, under the Score/Gears pill — never
+    /// a centre banner, never over the playfield centre. No voice, a
+    /// soft terminal tick at most. One line at a time, global
     /// cooldown, high-priority events jump the queue, lines never
-    /// repeat back-to-back within a pool.
+    /// repeat back-to-back within a pool. A queued line expires after
+    /// a few seconds instead of firing stale.
     ///
     /// Hooks (no GameManager/Block edits): polls stage / game-over /
     /// player HP for start, stage-up, hurt and game-over; subscribes to
@@ -112,12 +114,22 @@ namespace BlockFall.Enemies
             "Fine. Take the sector. I have others.",
         };
 
+        // Toast geometry: 400 wide, right edge on the HUD's 32px safe
+        // margin, top edge 12px under the top pill row (which ends at
+        // -100). Height grows with the wrapped line count.
+        const float ToastWidth = 400f;
+        const float ToastRight = -32f;
+        const float ToastTop = -112f;
+        const float PendingTtlSeconds = 6f;
+
         GameObject uiRoot;
         RectTransform panel;
+        CanvasGroup group;
         Text lineLabel;
         float showTimer;
         float cooldownTimer;
         TauntEvent? pending;
+        float pendingUntil;   // unscaled time; stale taunts are dropped
         string lastLine = "";
 
         // Polled state
@@ -205,9 +217,12 @@ namespace BlockFall.Enemies
             }
             if (cooldownTimer > 0f || showTimer > 0f)
             {
-                // Keep only the freshest queued line; stale taunts about
-                // something that happened 10s ago read as bugs.
+                // Keep only the freshest queued line, and only briefly:
+                // a taunt about something 10s ago reads as a bug, so the
+                // pending line expires instead of waiting out the full
+                // cooldown.
                 pending = evt;
+                pendingUntil = Time.unscaledTime + PendingTtlSeconds;
                 return;
             }
             Show(evt);
@@ -219,6 +234,20 @@ namespace BlockFall.Enemies
             if (line == null) return;
             lastLine = line;
             lineLabel.text = line;
+            // Size the pill to the wrapped line (header row + text +
+            // padding); pivot is top-right, so it grows downward and
+            // the top edge stays put under the score pill.
+            // preferredHeight can under-report while the root is still
+            // inactive, so floor it with a chars-per-line estimate
+            // (~30 chars at 23px in the 352px text column).
+            float estimated = Mathf.Ceil(line.Length / 30f) * 30f;
+            float textHeight = Mathf.Clamp(
+                Mathf.Max(lineLabel.preferredHeight, estimated), 30f, 108f);
+            panel.sizeDelta = new Vector2(ToastWidth, 52f + textHeight + 16f);
+            RectTransform lineRt = lineLabel.rectTransform;
+            lineRt.sizeDelta = new Vector2(ToastWidth - 48f, textHeight);
+            lineRt.anchoredPosition = new Vector2(ToastWidth * 0.5f,
+                -(52f + textHeight * 0.5f));
             uiRoot.SetActive(true);
             showTimer = showSeconds;
             cooldownTimer = cooldownSeconds;
@@ -276,7 +305,14 @@ namespace BlockFall.Enemies
             PollGameState();
             AnimatePopup(unscaled);
 
-            if (pending.HasValue && cooldownTimer <= 0f && showTimer <= 0f)
+            if (pending.HasValue && Time.unscaledTime > pendingUntil)
+                pending = null;   // stale; drop it quietly
+            // A queued line may start once the current toast is gone
+            // and most of the cooldown has elapsed, so it lands a beat
+            // after the previous line instead of a full cooldown later
+            // (by which time it would be stale and dropped above).
+            if (pending.HasValue && showTimer <= 0f
+                && cooldownTimer <= Mathf.Min(2.5f, cooldownSeconds))
             {
                 TauntEvent evt = pending.Value;
                 pending = null;
@@ -328,14 +364,14 @@ namespace BlockFall.Enemies
             }
             showTimer -= unscaledDt;
             float age = showSeconds - showTimer;
-            // Slide/pop in over 0.25s, hold, fade out over last 0.5s.
+            // Slide in from the right edge over 0.25s, hold, fade out
+            // over the last 0.5s. Top edge never moves.
             float inT = Mathf.Clamp01(age / 0.25f);
             float outT = Mathf.Clamp01(showTimer / 0.5f);
-            float alpha = Mathf.Min(inT, outT);
-            float y = Mathf.Lerp(-210f, -182f, inT * inT * (3f - 2f * inT));
-            panel.anchoredPosition = new Vector2(0f, y);
-            CanvasGroup group = uiRoot.GetComponent<CanvasGroup>();
-            if (group != null) group.alpha = alpha;
+            float eased = inT * inT * (3f - 2f * inT);
+            float x = Mathf.Lerp(ToastRight + 48f, ToastRight, eased);
+            panel.anchoredPosition = new Vector2(x, ToastTop);
+            if (group != null) group.alpha = Mathf.Min(inT, outT);
         }
 
         // ---------- UI ----------
@@ -344,34 +380,47 @@ namespace BlockFall.Enemies
         {
             Canvas canvas = BlockFallUI.MakeCanvas("BF_TauntCanvas", 17);
             uiRoot = canvas.gameObject;
-            uiRoot.AddComponent<CanvasGroup>();
-            Vector2 topCentre = new Vector2(0.5f, 1f);
+            group = uiRoot.AddComponent<CanvasGroup>();
+            group.blocksRaycasts = false;
+            group.interactable = false;
+            Vector2 topRight = new Vector2(1f, 1f);
+            Vector2 topLeft = new Vector2(0f, 1f);
 
-            // Sits under the Optimizer screen / boss bar, top centre.
+            // Side toast under the Score/Gears pill. Pivot top-right so
+            // anchoredPosition is the pill's top-right corner and the
+            // height set in Show() grows downward only.
             Image bg = BlockFallUI.PanelImage(canvas.transform, "TauntPanel",
-                new Color(0.08f, 0.09f, 0.13f, 0.92f),
-                topCentre, new Vector2(0f, -182f), new Vector2(980f, 92f));
+                new Color(0.09f, 0.08f, 0.11f, 0.88f),
+                topRight, new Vector2(ToastRight, ToastTop),
+                new Vector2(ToastWidth, 98f));
             bg.raycastTarget = false;
             panel = bg.rectTransform;
+            panel.pivot = topRight;
+            panel.anchoredPosition = new Vector2(ToastRight, ToastTop);
 
-            Text who = BlockFallUI.Label(bg.transform, "TauntWho",
-                "OPTIMIZER", 22, new Color(1f, 0.38f, 0.32f),
-                new Vector2(0.5f, 1f), new Vector2(0f, -20f),
-                new Vector2(900f, 30f));
-            who.raycastTarget = false;
-
-            lineLabel = BlockFallUI.Label(bg.transform, "TauntLine",
-                "", 31, BlockFallUI.Cream,
-                new Vector2(0.5f, 0.5f), new Vector2(0f, -14f),
-                new Vector2(920f, 52f));
-            lineLabel.raycastTarget = false;
-
-            // Red eye dot, echoing the screen above.
+            // Red eye dot + speaker tag, one header row.
             Image dot = BlockFallUI.PanelImage(bg.transform, "TauntEye",
                 new Color(0.90f, 0.16f, 0.12f, 1f),
-                new Vector2(0f, 1f), new Vector2(34f, -20f),
-                new Vector2(18f, 18f));
+                topLeft, new Vector2(31f, -27f), new Vector2(14f, 14f));
             dot.raycastTarget = false;
+
+            Text who = BlockFallUI.Label(bg.transform, "TauntWho",
+                "OPTIMIZER", 19, new Color(1f, 0.42f, 0.36f),
+                topLeft, new Vector2(48f + 80f, -27f),
+                new Vector2(160f, 28f), TextAnchor.MiddleLeft);
+            who.raycastTarget = false;
+            Shadow whoShadow = who.GetComponent<Shadow>();
+            if (whoShadow != null) Destroy(whoShadow);
+
+            lineLabel = BlockFallUI.Label(bg.transform, "TauntLine",
+                "", 23, BlockFallUI.Cream,
+                topLeft, new Vector2(ToastWidth * 0.5f, -67f),
+                new Vector2(ToastWidth - 48f, 30f), TextAnchor.UpperLeft);
+            lineLabel.raycastTarget = false;
+            lineLabel.horizontalOverflow = HorizontalWrapMode.Wrap;
+            lineLabel.verticalOverflow = VerticalWrapMode.Overflow;
+            Shadow lineShadow = lineLabel.GetComponent<Shadow>();
+            if (lineShadow != null) Destroy(lineShadow);
         }
     }
 

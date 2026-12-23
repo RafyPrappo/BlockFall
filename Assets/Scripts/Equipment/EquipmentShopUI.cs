@@ -68,7 +68,7 @@ namespace BlockFall.Equipment
         Text consumableText;
 
         static readonly Color CardBg = new Color(0.16f, 0.20f, 0.28f, 0.98f);
-        static readonly Color TabBg = new Color(0.22f, 0.28f, 0.38f);
+        static readonly Color TabBg = BlockFallUI.Secondary;
         static readonly Color OwnedGreen = new Color(0.25f, 0.65f, 0.35f);
         static readonly Color CantAfford = new Color(1f, 0.45f, 0.40f);
 
@@ -155,71 +155,73 @@ namespace BlockFall.Equipment
             Transform rootT = root.transform;
             Vector2 centre = new Vector2(0.5f, 0.5f);
 
-            Image dim = BlockFallUI.PanelImage(rootT, "BF_ShopDim",
-                new Color(0.04f, 0.06f, 0.09f, 0.94f), centre, Vector2.zero,
-                new Vector2(1920f, 1080f));
+            Image dim = BlockFallUI.DimOverlay(rootT, "BF_ShopDim", 0.94f);
             dim.raycastTarget = true;
 
-            BlockFallUI.Label(rootT, "ShopTitle", "EQUIPMENT", 64,
-                BlockFallUI.Cream, centre, new Vector2(-660f, 468f),
-                new Vector2(560f, 84f), TextAnchor.MiddleLeft);
+            // Header band: title/gears/BACK at y=452 (52px top
+            // margin), subtitle 396. Panels y=-38, 800 high
+            // (-438..362); status -478/36, 44px bottom margin.
+            BlockFallUI.Label(rootT, "ShopTitle", "EQUIPMENT", 56,
+                BlockFallUI.Cream, centre, new Vector2(-640f, 452f),
+                new Vector2(560f, 72f), TextAnchor.MiddleLeft);
             BlockFallUI.Label(rootT, "ShopSubtitle", "Gear up between sectors.",
-                28, BlockFallUI.Dim, centre, new Vector2(-660f, 412f),
-                new Vector2(560f, 44f), TextAnchor.MiddleLeft,
+                26, BlockFallUI.Dim, centre, new Vector2(-640f, 396f),
+                new Vector2(560f, 40f), TextAnchor.MiddleLeft,
                 FontStyle.Italic);
-            gearsText = BlockFallUI.Label(rootT, "GearsBalance", "", 44,
-                BlockFallUI.Accent, centre, new Vector2(430f, 468f),
-                new Vector2(480f, 70f), TextAnchor.MiddleRight);
+            gearsText = BlockFallUI.Label(rootT, "GearsBalance", "", 42,
+                BlockFallUI.Accent, centre, new Vector2(430f, 452f),
+                new Vector2(480f, 72f), TextAnchor.MiddleRight);
             backButton = BlockFallUI.ChunkyButton(rootT, "BackButton", "BACK",
-                centre, new Vector2(810f, 468f), new Vector2(200f, 72f),
-                BlockFallUI.Accent, Hide, 36);
+                centre, new Vector2(790f, 452f), new Vector2(200f, 68f),
+                BlockFallUI.Accent, Hide, 34);
 
             BuildPreview(rootT);
             BuildGridPanel(rootT);
 
-            statusText = BlockFallUI.Label(rootT, "ShopStatus", "", 30,
-                BlockFallUI.Dim, centre, new Vector2(0f, -492f),
-                new Vector2(1600f, 48f), TextAnchor.MiddleCenter,
+            statusText = BlockFallUI.WrappedLabel(rootT, "ShopStatus", "", 27,
+                BlockFallUI.Dim, centre, new Vector2(0f, -478f),
+                new Vector2(1700f, 36f), TextAnchor.MiddleCenter,
                 FontStyle.Normal);
         }
 
         void BuildPreview(Transform rootT)
         {
             Vector2 centre = new Vector2(0.5f, 0.5f);
-            BlockFallUI.PanelImage(rootT, "PreviewPanel", BlockFallUI.Panel,
-                centre, new Vector2(-650f, -50f), new Vector2(520f, 800f));
-            BlockFallUI.Label(rootT, "PreviewTitle", "THE SORTER", 36,
-                BlockFallUI.Cream, centre, new Vector2(-650f, 292f),
-                new Vector2(460f, 52f));
+            // Preview card 504x800 at x=-662 (-914..-410); grid card
+            // starts at -350, leaving a 60px gutter between panels.
+            BlockFallUI.Card(rootT, "PreviewPanel", centre,
+                new Vector2(-662f, -38f), new Vector2(504f, 800f));
+            BlockFallUI.SectionTitle(rootT, "PreviewTitle", "THE SORTER",
+                centre, new Vector2(-662f, 308f), new Vector2(460f, 48f));
 
             // Stylised Sorter figure; part colours follow equipped gear.
-            float cx = -650f;
+            float cx = -662f;
             previewHat = BlockFallUI.PanelImage(rootT, "PrevHat",
-                new Color(1f, 0.78f, 0.10f), centre, new Vector2(cx, 228f),
+                new Color(1f, 0.78f, 0.10f), centre, new Vector2(cx, 236f),
                 new Vector2(190f, 46f));
             BlockFallUI.PanelImage(rootT, "PrevHead",
-                new Color(0.85f, 0.58f, 0.40f), centre, new Vector2(cx, 172f),
+                new Color(0.85f, 0.58f, 0.40f), centre, new Vector2(cx, 180f),
                 new Vector2(130f, 72f));
             previewTorso = BlockFallUI.PanelImage(rootT, "PrevTorso",
-                new Color(1f, 0.45f, 0.08f), centre, new Vector2(cx, 62f),
+                new Color(1f, 0.45f, 0.08f), centre, new Vector2(cx, 70f),
                 new Vector2(210f, 150f));
             previewGloveL = BlockFallUI.PanelImage(rootT, "PrevGloveL",
-                new Color(0.55f, 0.38f, 0.20f), centre, new Vector2(cx - 138f, 30f),
+                new Color(0.55f, 0.38f, 0.20f), centre, new Vector2(cx - 138f, 38f),
                 new Vector2(56f, 84f));
             previewGloveR = BlockFallUI.PanelImage(rootT, "PrevGloveR",
-                new Color(0.55f, 0.38f, 0.20f), centre, new Vector2(cx + 138f, 30f),
+                new Color(0.55f, 0.38f, 0.20f), centre, new Vector2(cx + 138f, 38f),
                 new Vector2(56f, 84f));
             BlockFallUI.PanelImage(rootT, "PrevLegL",
-                new Color(0.12f, 0.16f, 0.32f), centre, new Vector2(cx - 52f, -62f),
+                new Color(0.12f, 0.16f, 0.32f), centre, new Vector2(cx - 52f, -54f),
                 new Vector2(84f, 104f));
             BlockFallUI.PanelImage(rootT, "PrevLegR",
-                new Color(0.12f, 0.16f, 0.32f), centre, new Vector2(cx + 52f, -62f),
+                new Color(0.12f, 0.16f, 0.32f), centre, new Vector2(cx + 52f, -54f),
                 new Vector2(84f, 104f));
             previewBootL = BlockFallUI.PanelImage(rootT, "PrevBootL",
-                new Color(0.35f, 0.20f, 0.10f), centre, new Vector2(cx - 52f, -132f),
+                new Color(0.35f, 0.20f, 0.10f), centre, new Vector2(cx - 52f, -124f),
                 new Vector2(96f, 40f));
             previewBootR = BlockFallUI.PanelImage(rootT, "PrevBootR",
-                new Color(0.35f, 0.20f, 0.10f), centre, new Vector2(cx + 52f, -132f),
+                new Color(0.35f, 0.20f, 0.10f), centre, new Vector2(cx + 52f, -124f),
                 new Vector2(96f, 40f));
             foreach (Image img in new[] { previewHat, previewTorso, previewGloveL,
                      previewGloveR, previewBootL, previewBootR })
@@ -230,21 +232,22 @@ namespace BlockFall.Equipment
                                       EquipmentSlot.Boots, EquipmentSlot.Suit };
             for (int i = 0; i < slots.Length; i++)
             {
-                loadoutTexts[slots[i]] = BlockFallUI.Label(rootT,
-                    "Loadout_" + slots[i], "", 30, BlockFallUI.Cream, centre,
-                    new Vector2(cx, -205f - i * 52f), new Vector2(470f, 46f),
+                loadoutTexts[slots[i]] = BlockFallUI.WrappedLabel(rootT,
+                    "Loadout_" + slots[i], "", 27, BlockFallUI.Cream, centre,
+                    new Vector2(cx, -196f - i * 48f), new Vector2(452f, 42f),
                     TextAnchor.MiddleLeft, FontStyle.Normal);
             }
-            consumableText = BlockFallUI.Label(rootT, "LoadoutConsumables", "",
-                28, BlockFallUI.Dim, centre, new Vector2(cx, -420f),
-                new Vector2(470f, 46f), TextAnchor.MiddleLeft, FontStyle.Normal);
+            consumableText = BlockFallUI.WrappedLabel(rootT, "LoadoutConsumables", "",
+                26, BlockFallUI.Dim, centre, new Vector2(cx, -396f),
+                new Vector2(452f, 40f), TextAnchor.MiddleLeft, FontStyle.Normal);
         }
 
         void BuildGridPanel(Transform rootT)
         {
             Vector2 centre = new Vector2(0.5f, 0.5f);
-            BlockFallUI.PanelImage(rootT, "GridPanel", BlockFallUI.Panel,
-                centre, new Vector2(275f, -50f), new Vector2(1230f, 800f));
+            // Grid card 1224x800 at x=262 (-350..874).
+            BlockFallUI.Card(rootT, "GridPanel", centre,
+                new Vector2(262f, -38f), new Vector2(1224f, 800f));
 
             // Slot filter tabs.
             string[] tabNames = { "ALL", "HAT", "GLOVES", "BOOTS", "SUIT", "USE" };
@@ -254,12 +257,14 @@ namespace BlockFall.Equipment
             for (int i = 0; i < tabNames.Length; i++)
             {
                 EquipmentSlot? value = tabValues[i];
+                // Tabs: 182 wide, 195 pitch, y=292/60 — 33px inside
+                // both card edges, 40px below the card top.
                 Button tab = BlockFallUI.ChunkyButton(rootT, "Tab_" + tabNames[i],
                     tabNames[i], centre,
-                    new Vector2(-212f + i * 195f, 292f),
-                    new Vector2(182f, 62f), TabBg,
+                    new Vector2(-226f + i * 195f, 292f),
+                    new Vector2(182f, 60f), TabBg,
                     () => { filter = value; page = 0; RefreshAll(null); SelectFirstCard(); },
-                    30);
+                    28);
                 tabButtons.Add(tab);
                 tabFilters.Add(value);
             }
@@ -272,15 +277,16 @@ namespace BlockFall.Equipment
             grt.sizeDelta = new Vector2(1920f, 1080f);
             gridRoot = gridGo.transform;
 
+            // Paging row y=-396/56, aligned to the card columns.
             prevButton = BlockFallUI.ChunkyButton(rootT, "PrevPage", "< PREV",
-                centre, new Vector2(-60f, -415f), new Vector2(190f, 60f),
-                TabBg, () => { page--; RefreshAll(null); SelectFirstCard(); }, 30);
-            pageText = BlockFallUI.Label(rootT, "PageText", "", 30,
-                BlockFallUI.Dim, centre, new Vector2(275f, -415f),
-                new Vector2(240f, 50f));
+                centre, new Vector2(-128f, -396f), new Vector2(220f, 56f),
+                TabBg, () => { page--; RefreshAll(null); SelectFirstCard(); }, 28);
+            pageText = BlockFallUI.Label(rootT, "PageText", "", 28,
+                BlockFallUI.Dim, centre, new Vector2(262f, -396f),
+                new Vector2(240f, 48f));
             nextButton = BlockFallUI.ChunkyButton(rootT, "NextPage", "NEXT >",
-                centre, new Vector2(610f, -415f), new Vector2(190f, 60f),
-                TabBg, () => { page++; RefreshAll(null); SelectFirstCard(); }, 30);
+                centre, new Vector2(652f, -396f), new Vector2(220f, 56f),
+                TabBg, () => { page++; RefreshAll(null); SelectFirstCard(); }, 28);
         }
 
         // ---------- refresh ----------
@@ -362,8 +368,11 @@ namespace BlockFall.Equipment
             {
                 EquipmentItem item = items[start + i];
                 int col = i % 3, row = i / 3;
-                float x = -115f + col * 390f;
-                float y = 128f - row * 205f;
+                // Cards 370x184, 390/198 pitch, 37px card margins;
+                // rows 144 / -54 / -252, clear of tabs (262) and
+                // paging row top (-368).
+                float x = -128f + col * 390f;
+                float y = 144f - row * 198f;
                 BuildCard(item, centre, new Vector2(x, y));
             }
 
@@ -378,42 +387,41 @@ namespace BlockFall.Equipment
 
         void BuildCard(EquipmentItem item, Vector2 centre, Vector2 pos)
         {
-            Image card = BlockFallUI.PanelImage(gridRoot, "Card_" + item.id,
-                CardBg, centre, pos, new Vector2(370f, 192f));
+            Image card = BlockFallUI.Card(gridRoot, "Card_" + item.id,
+                centre, pos, new Vector2(370f, 184f), CardBg, item.accent);
             Transform cardT = card.transform;
             Vector2 cc = new Vector2(0.5f, 0.5f);
-
-            Image stripe = BlockFallUI.PanelImage(cardT, "Stripe", item.accent,
-                cc, new Vector2(0f, 88f), new Vector2(370f, 16f));
-            stripe.raycastTarget = false;
 
             bool owned = EquipmentState.IsOwned(item.id);
             bool equipped = EquipmentState.IsEquipped(item.id);
             int count = EquipmentState.Count(item.id);
             bool afford = EquipmentState.GearsBalance >= item.priceGears;
 
-            BlockFallUI.Label(cardT, "Name", item.displayName, 31,
-                BlockFallUI.Cream, cc, new Vector2(-8f, 58f),
-                new Vector2(340f, 44f), TextAnchor.MiddleLeft);
-            BlockFallUI.Label(cardT, "Meta",
+            // Inner bands (184 high): name 50/40, meta+price 20/32,
+            // desc -12/48, hint -48/24, action -74/32.
+            BlockFallUI.WrappedLabel(cardT, "Name", item.displayName, 29,
+                BlockFallUI.Cream, cc, new Vector2(0f, 50f),
+                new Vector2(336f, 40f), TextAnchor.MiddleLeft,
+                FontStyle.Bold);
+            BlockFallUI.WrappedLabel(cardT, "Meta",
                 "[" + item.iconTag + "] " + EquipmentCatalog.SlotLabel(item.slot)
                     + (item.IsConsumable ? "  x" + count : owned ? "  OWNED" : ""),
-                23, item.accent, cc, new Vector2(-8f, 26f),
-                new Vector2(220f, 34f), TextAnchor.MiddleLeft);
+                22, item.accent, cc, new Vector2(-73f, 20f),
+                new Vector2(190f, 32f), TextAnchor.MiddleLeft,
+                FontStyle.Bold);
             BlockFallUI.Label(cardT, "Price", item.priceGears + " G",
-                27, afford || owned && !item.IsConsumable
+                26, afford || owned && !item.IsConsumable
                     ? BlockFallUI.Accent : CantAfford,
-                cc, new Vector2(118f, 26f), new Vector2(120f, 36f),
-                TextAnchor.MiddleRight);
+                cc, new Vector2(123f, 20f), new Vector2(90f, 32f),
+                TextAnchor.MiddleRight, FontStyle.Bold);
 
-            Text desc = BlockFallUI.Label(cardT, "Desc", item.description, 21,
-                BlockFallUI.Dim, cc, new Vector2(-8f, -12f),
-                new Vector2(340f, 64f), TextAnchor.UpperLeft, FontStyle.Normal);
-            desc.horizontalOverflow = HorizontalWrapMode.Wrap;
-            desc.verticalOverflow = VerticalWrapMode.Truncate;
-            BlockFallUI.Label(cardT, "Hint", item.stageHint, 21,
-                new Color(0.55f, 0.75f, 0.95f), cc, new Vector2(-8f, -52f),
-                new Vector2(340f, 30f), TextAnchor.MiddleLeft, FontStyle.Italic);
+            Text desc = BlockFallUI.WrappedLabel(cardT, "Desc", item.description, 20,
+                BlockFallUI.Dim, cc, new Vector2(0f, -12f),
+                new Vector2(336f, 48f), TextAnchor.UpperLeft, FontStyle.Normal);
+            _ = desc;
+            BlockFallUI.WrappedLabel(cardT, "Hint", item.stageHint, 20,
+                new Color(0.55f, 0.75f, 0.95f), cc, new Vector2(0f, -48f),
+                new Vector2(336f, 24f), TextAnchor.MiddleLeft, FontStyle.Italic);
 
             string actionLabel;
             Color actionColor;
@@ -434,8 +442,8 @@ namespace BlockFall.Equipment
 
             string id = item.id;
             Button action = BlockFallUI.ChunkyButton(cardT, "Action", actionLabel,
-                cc, new Vector2(0f, -74f), new Vector2(330f, 40f),
-                actionColor, () => OnCardAction(id), 27);
+                cc, new Vector2(0f, -74f), new Vector2(330f, 32f),
+                actionColor, () => OnCardAction(id), 24);
             action.interactable = interactable;
             cardButtons[item.id] = action;
             if (firstCardButton == null && interactable) firstCardButton = action;

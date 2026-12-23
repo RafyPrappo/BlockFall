@@ -6,11 +6,13 @@ using UnityEngine.UI;
 namespace BlockFall.Sectors
 {
     /// <summary>
-    /// Achievement unlock toast: slides in at top-centre, holds, fades.
-    /// Uses unscaled time so it still plays over the sector-complete
-    /// freeze and the pause panel. Queue-backed, so back-to-back
-    /// unlocks show one at a time. Ensure() once (SectorRuntime and
-    /// the sector select screen both call it); survives scene loads.
+    /// Achievement unlock toast: small pill bottom-right (clear of the
+    /// top HUD row, the carried pill and the co-op/equipment corner),
+    /// slides up, holds, fades. Uses unscaled time so it still plays
+    /// over the sector-complete freeze and the pause panel.
+    /// Queue-backed, so back-to-back unlocks show one at a time.
+    /// Ensure() once (SectorRuntime and the sector select screen both
+    /// call it); survives scene loads.
     /// </summary>
     public class AchievementToast : MonoBehaviour
     {
@@ -18,6 +20,7 @@ namespace BlockFall.Sectors
 
         readonly Queue<AchievementDef> queue = new Queue<AchievementDef>();
         RectTransform card;
+        CanvasGroup group;
         Text titleText;
         Text bodyText;
         float showUntil;   // unscaled time
@@ -25,8 +28,10 @@ namespace BlockFall.Sectors
 
         const float HoldSeconds = 3.2f;
         const float SlideSeconds = 0.35f;
-        static readonly Vector2 HiddenPos = new Vector2(0f, 90f);
-        static readonly Vector2 ShownPos = new Vector2(0f, -120f);
+        // Bottom-right corner on the HUD's 32px safe margin; pivot is
+        // bottom-right, so these are the card's corner positions.
+        static readonly Vector2 HiddenPos = new Vector2(-32f, -116f);
+        static readonly Vector2 ShownPos = new Vector2(-32f, 32f);
 
         public static AchievementToast Ensure()
         {
@@ -63,25 +68,40 @@ namespace BlockFall.Sectors
         {
             Canvas canvas = BlockFallUI.MakeCanvas("BF_ToastCanvas", 40);
             canvas.transform.SetParent(transform, false);
-            Vector2 tc = new Vector2(0.5f, 1f);
+            Vector2 br = new Vector2(1f, 0f);
             Image cardImage = BlockFallUI.PanelImage(canvas.transform,
-                "ToastCard", BlockFallUI.Panel, tc, HiddenPos,
-                new Vector2(640f, 130f));
+                "ToastCard", new Color(0.08f, 0.10f, 0.14f, 0.88f), br,
+                HiddenPos, new Vector2(430f, 100f));
             cardImage.raycastTarget = false;
             card = cardImage.rectTransform;
+            card.pivot = br;
+            card.anchoredPosition = HiddenPos;
+            group = card.gameObject.AddComponent<CanvasGroup>();
+            group.blocksRaycasts = false;
+            group.interactable = false;
+            group.alpha = 0f;
             // Gold edge strip so it reads as a reward, not a warning.
             Image strip = BlockFallUI.PanelImage(card, "ToastStrip",
                 new Color(1f, 0.82f, 0.20f), new Vector2(0f, 0.5f),
-                new Vector2(14f, 0f), new Vector2(16f, 104f));
+                new Vector2(12f, 0f), new Vector2(6f, 72f));
             strip.raycastTarget = false;
             titleText = BlockFallUI.Label(card, "ToastTitle",
-                "ACHIEVEMENT UNLOCKED", 26, new Color(1f, 0.82f, 0.20f),
-                new Vector2(0.5f, 0.5f), new Vector2(10f, 38f),
-                new Vector2(560f, 36f));
-            bodyText = BlockFallUI.Label(card, "ToastBody", "", 34,
+                "ACHIEVEMENT UNLOCKED", 20, new Color(1f, 0.82f, 0.20f),
+                new Vector2(0.5f, 0.5f), new Vector2(8f, 30f),
+                new Vector2(372f, 28f), TextAnchor.MiddleLeft);
+            titleText.raycastTarget = false;
+            bodyText = BlockFallUI.Label(card, "ToastBody", "", 25,
                 BlockFallUI.Cream, new Vector2(0.5f, 0.5f),
-                new Vector2(10f, -18f), new Vector2(580f, 52f));
+                new Vector2(8f, -14f), new Vector2(372f, 56f),
+                TextAnchor.UpperLeft);
+            bodyText.raycastTarget = false;
             bodyText.horizontalOverflow = HorizontalWrapMode.Wrap;
+            bodyText.verticalOverflow = VerticalWrapMode.Overflow;
+            foreach (Text t in new[] { titleText, bodyText })
+            {
+                Shadow shadow = t.GetComponent<Shadow>();
+                if (shadow != null) Destroy(shadow);
+            }
             card.gameObject.SetActive(false);
         }
 
@@ -113,6 +133,7 @@ namespace BlockFall.Sectors
             t = Mathf.Clamp01(t);
             float eased = t * t * (3f - 2f * t);
             card.anchoredPosition = Vector2.Lerp(HiddenPos, ShownPos, eased);
+            if (group != null) group.alpha = eased;
         }
     }
 }

@@ -207,6 +207,11 @@ namespace BlockFall.Editor
             {
                 SorterVisualBuilder visual = Ensure<SorterVisualBuilder>(player);
                 visual.hideExistingRenderers = true;
+                // Hero-size visual (feet stay planted, collider unchanged).
+                // Set explicitly: an already-serialized component would
+                // otherwise keep the old scale on re-run.
+                visual.visualScale = 1.35f;
+                EditorUtility.SetDirty(visual);
                 Ensure<SorterAnimator>(player);
                 Ensure<PlayerStatus>(player);
                 Ensure<PlayerInputReader>(player); // Input System actions + rumble

@@ -9,21 +9,34 @@ namespace BlockFall.UI
 {
 
     /// <summary>
-    /// Redesigned in-game HUD, built at runtime:
-    /// HP boxes + heart top-left, dash pip under it, Score/Gears
-    /// top-right, stage meter top-centre, co-op status bottom-left,
-    /// pause button top-right corner, carried-box indicator
-    /// bottom-centre, pause panel and game-over panel (controller-focusable,
-    /// initial selection set when shown). Polls GameManager/PlayerHealth
-    /// but only touches UI elements when a value actually changes
-    /// (cached last values — no per-frame string allocations or mesh
-    /// rebuilds). Text labels instead of glyph icons (heart/star/gear
-    /// glyphs render as boxes in the built-in font on some platforms).
+    /// Minimal in-game HUD, built at runtime. One translucent pill per
+    /// cluster, 32px safe margins, tops aligned:
+    /// top-left HP (slim rectangular segments) with a thin dash bar in
+    /// the same pill, top-centre stage pill (label + thin progress),
+    /// top-right Score/Gears pill (stacked label/value columns, divider
+    /// between) with the pause button separate beside it. Combo is a
+    /// small pill under the stage pill; co-op status is a small pill
+    /// bottom-left stacked above the equipment (EMP) panel; the carried
+    /// pill sits bottom-centre and only shows while carrying.
+    /// Polls GameManager/PlayerHealth but only touches UI elements when
+    /// a value actually changes (cached last values — no per-frame
+    /// string allocations or mesh rebuilds). Text labels instead of
+    /// glyph icons (heart/star/gear glyphs render as boxes in the
+    /// built-in font on some platforms).
     /// Attach to BF_HUD in GameScene (editor setup does this).
     /// </summary>
     public class GameHUD : MonoBehaviour
     {
-        Image[] hpBoxes;
+        // Translucent pill backing shared by every HUD cluster.
+        static readonly Color Pill = new Color(0.08f, 0.10f, 0.14f, 0.78f);
+        static readonly Color Track = new Color(1f, 1f, 1f, 0.14f);
+        static readonly Color HpOn = new Color(0.35f, 0.95f, 0.45f, 0.95f);
+        static readonly Color HpLow = new Color(1f, 0.42f, 0.32f, 0.95f);
+        static readonly Color HpOff = new Color(1f, 1f, 1f, 0.13f);
+        static readonly Color DashReady = new Color(0.45f, 0.90f, 1f);
+        static readonly Color DashCharging = new Color(0.35f, 0.55f, 0.72f);
+
+        Image[] hpSegments;
         Text scoreText, gearsText, stageText, carriedText, comboText;
         Image stageFill;
         GameObject pausePanel, gameOverPanel;
@@ -35,6 +48,8 @@ namespace BlockFall.UI
         Image dashFill;
         Text dashText;
         Text coopText;
+        GameObject coopRoot, carriedRoot, comboRoot;
+        Image comboPill;
         float lastDash01 = -1f;
         bool lastDashReady;
         string lastCoopText;
@@ -48,8 +63,6 @@ namespace BlockFall.UI
         int lastComboStreak = int.MinValue, lastComboMult = int.MinValue;
         bool comboShown;
         float lastComboAlpha = -1f;
-        static readonly Color HpOn = new Color(0.35f, 0.95f, 0.45f);
-        static readonly Color HpOff = new Color(0.20f, 0.22f, 0.26f, 0.7f);
 
         void Awake() { Build(); }
 
@@ -89,11 +102,12 @@ namespace BlockFall.UI
                     stageFill.rectTransform.anchorMax = new Vector2(progress, 1f);
                 }
             }
-            if (hpBoxes != null && health != null && health.currentHP != lastHp)
+            if (hpSegments != null && health != null && health.currentHP != lastHp)
             {
                 lastHp = health.currentHP;
-                for (int i = 0; i < hpBoxes.Length; i++)
-                    hpBoxes[i].color = i < lastHp ? HpOn : HpOff;
+                Color on = lastHp <= 3 ? HpLow : HpOn;
+                for (int i = 0; i < hpSegments.Length; i++)
+                    hpSegments[i].color = i < lastHp ? on : HpOff;
             }
             if (comboText != null)
             {
@@ -102,7 +116,7 @@ namespace BlockFall.UI
                 if (show != comboShown)
                 {
                     comboShown = show;
-                    comboText.gameObject.SetActive(show);
+                    comboRoot.SetActive(show);
                 }
                 if (show)
                 {
@@ -114,7 +128,7 @@ namespace BlockFall.UI
                         comboText.text = "COMBO " + combo.Streak
                             + (combo.Multiplier > 1 ? "  x" + combo.Multiplier : "");
                     }
-                    // Fade as the combo window drains (only on change).
+                    // Fade pill + text as the combo window drains.
                     float alpha = 0.35f + 0.65f * combo.Window01;
                     if (!Mathf.Approximately(alpha, lastComboAlpha))
                     {
@@ -122,6 +136,9 @@ namespace BlockFall.UI
                         Color c = comboText.color;
                         c.a = alpha;
                         comboText.color = c;
+                        Color p = Pill;
+                        p.a = Pill.a * alpha;
+                        comboPill.color = p;
                     }
                 }
             }
@@ -137,11 +154,9 @@ namespace BlockFall.UI
                 if (ready != lastDashReady)
                 {
                     lastDashReady = ready;
-                    dashFill.color = ready
-                        ? new Color(0.45f, 0.90f, 1f)
-                        : new Color(0.30f, 0.45f, 0.60f);
+                    dashFill.color = ready ? DashReady : DashCharging;
                     if (dashText != null)
-                        dashText.text = ready ? "DASH READY" : "DASH";
+                        dashText.color = ready ? DashReady : BlockFallUI.Dim;
                 }
             }
             if (coopText != null)
@@ -152,7 +167,7 @@ namespace BlockFall.UI
                 {
                     lastCoopText = text;
                     coopText.text = text;
-                    coopText.gameObject.SetActive(text.Length > 0);
+                    coopRoot.SetActive(text.Length > 0);
                 }
             }
             if (carriedText != null)
@@ -166,11 +181,12 @@ namespace BlockFall.UI
                     if (carrying)
                     {
                         BoxTypeData d = BoxTypes.Get(carried.Value);
-                        carriedText.text = "CARRYING: " + d.displayName.ToUpper()
-                            + (d.isHazard ? "  ->  BOLTS (right) for Gears"
-                                          : "  ->  RUSTY (left) for Score");
+                        carriedText.text = "CARRYING: "
+                            + d.displayName.ToUpper()
+                            + (d.isHazard ? "  ->  BOLTS  ·  GEARS"
+                                          : "  ->  RUSTY  ·  SCORE");
                     }
-                    carriedText.gameObject.SetActive(carrying);
+                    carriedRoot.SetActive(carrying);
                 }
             }
         }
@@ -197,106 +213,151 @@ namespace BlockFall.UI
             else if (paused) BlockFallUI.SelectFirst(resumeButton);
         }
 
+        // ---------- small building helpers (existing BlockFallUI only) ----------
+
+        // Translucent rounded pill; never blocks clicks.
+        static Image MakePill(Transform parent, string name, Vector2 anchor,
+            Vector2 pos, Vector2 size)
+        {
+            Image pill = BlockFallUI.PanelImage(parent, name, Pill, anchor, pos, size);
+            pill.raycastTarget = false;
+            return pill;
+        }
+
+        // Plain rectangle (no sprite): the rounded sprite at segment
+        // sizes is what turned the old HP boxes into ovals.
+        static Image MakeRect(Transform parent, string name, Color color,
+            Vector2 anchor, Vector2 pos, Vector2 size)
+        {
+            RectTransform rt = BlockFallUI.Rect(parent, name, anchor, anchor, pos, size);
+            Image img = rt.gameObject.AddComponent<Image>();
+            img.color = color;
+            img.raycastTarget = false;
+            return img;
+        }
+
+        // Thin progress bar: track rect + fill rect anchored 0..value.
+        static Image MakeBar(Transform parent, string name, Vector2 anchor,
+            Vector2 pos, Vector2 size, Color fillColor)
+        {
+            Image track = MakeRect(parent, name + "Track", Track, anchor, pos, size);
+            RectTransform fillRt = BlockFallUI.Rect(track.transform, name + "Fill",
+                Vector2.zero, new Vector2(0f, 1f), Vector2.zero, Vector2.zero);
+            Image fill = fillRt.gameObject.AddComponent<Image>();
+            fill.color = fillColor;
+            fill.raycastTarget = false;
+            return fill;
+        }
+
+        static Text MakeLabel(Transform parent, string name, string text,
+            int fontSize, Color color, Vector2 anchor, Vector2 pos, Vector2 size,
+            TextAnchor align = TextAnchor.MiddleCenter)
+        {
+            Text label = BlockFallUI.Label(parent, name, text, fontSize, color,
+                anchor, pos, size, align);
+            label.raycastTarget = false;
+            // The factory shadow muddies small HUD text; keep it only
+            // on the big card titles, which use Label directly.
+            Shadow shadow = label.GetComponent<Shadow>();
+            if (shadow != null) Object.Destroy(shadow);
+            return label;
+        }
+
         void Build()
         {
             Canvas canvas = BlockFallUI.MakeCanvas("BF_HUDCanvas", 15);
             Transform root = canvas.transform;
             Vector2 tl = new Vector2(0f, 1f), tr = new Vector2(1f, 1f),
-                    tc = new Vector2(0.5f, 1f), centre = new Vector2(0.5f, 0.5f);
+                    tc = new Vector2(0.5f, 1f), centre = new Vector2(0.5f, 0.5f),
+                    bl = new Vector2(0f, 0f), bc = new Vector2(0.5f, 0f);
+            // All top pills share a 32px top margin. Positions below are
+            // pill centres (default pivot), children are pill-local.
 
-            // --- HP top-left ---
-            BlockFallUI.PanelImage(root, "HpCard", BlockFallUI.Ink, tl,
-                new Vector2(235f, -58f), new Vector2(390f, 84f));
-            BlockFallUI.Label(root, "HeartIcon", "HP", 40, new Color(1f, 0.35f, 0.40f),
-                tl, new Vector2(78f, -56f), new Vector2(70f, 70f));
-            hpBoxes = new Image[10];
-            for (int i = 0; i < 10; i++)
+            // --- HP + dash, one pill top-left (356x80) ---
+            Image hpPill = MakePill(root, "HpPill", tl,
+                new Vector2(210f, -72f), new Vector2(356f, 80f));
+            MakeLabel(hpPill.transform, "HpLabel", "HP", 22,
+                new Color(1f, 0.45f, 0.45f), centre,
+                new Vector2(-138f, 15f), new Vector2(48f, 32f));
+            hpSegments = new Image[10];
+            for (int i = 0; i < hpSegments.Length; i++)
             {
-                Image box = BlockFallUI.PanelImage(root, "HpBox" + i,
-                    new Color(0.35f, 0.95f, 0.45f), tl,
-                    new Vector2(132f + i * 31f, -58f), new Vector2(24f, 44f));
-                box.raycastTarget = false;
-                hpBoxes[i] = box;
+                // Slim rectangles 22x15, 4px gaps, right edge aligned
+                // with the dash bar below.
+                hpSegments[i] = MakeRect(hpPill.transform, "HpSegment" + i,
+                    HpOn, centre, new Vector2(-87f + i * 26f, 15f),
+                    new Vector2(22f, 15f));
             }
+            dashText = MakeLabel(hpPill.transform, "DashLabel", "DASH", 17,
+                DashReady, centre, new Vector2(-132f, -19f),
+                new Vector2(60f, 28f));
+            dashFill = MakeBar(hpPill.transform, "DashBar", centre,
+                new Vector2(28f, -19f), new Vector2(260f, 6f), DashReady);
+            dashFill.rectTransform.anchorMax = new Vector2(1f, 1f);
 
-            // --- Dash pip under the HP card (fills as it recharges) ---
-            BlockFallUI.PanelImage(root, "DashCard", BlockFallUI.Ink, tl,
-                new Vector2(235f, -128f), new Vector2(390f, 52f));
-            dashText = BlockFallUI.Label(root, "DashText", "DASH READY", 26,
-                new Color(0.45f, 0.90f, 1f), tl,
-                new Vector2(132f, -128f), new Vector2(170f, 44f),
-                TextAnchor.MiddleLeft);
-            Image dashBg = BlockFallUI.PanelImage(root, "DashBarBg",
-                new Color(0.25f, 0.30f, 0.38f), tl,
-                new Vector2(320f, -128f), new Vector2(190f, 22f));
-            dashBg.raycastTarget = false;
-            RectTransform dashRt = BlockFallUI.Rect(dashBg.transform,
-                "DashFill", Vector2.zero, new Vector2(1f, 1f),
-                Vector2.zero, Vector2.zero);
-            dashRt.offsetMin = new Vector2(3f, 3f);
-            dashRt.offsetMax = new Vector2(-3f, -3f);
-            dashFill = dashRt.gameObject.AddComponent<Image>();
-            dashFill.sprite = BlockFallUI.Rounded;
-            dashFill.type = Image.Type.Sliced;
-            dashFill.color = new Color(0.45f, 0.90f, 1f);
-            dashFill.raycastTarget = false;
+            // --- Stage pill top-centre (288x68) ---
+            Image stagePill = MakePill(root, "StagePill", tc,
+                new Vector2(0f, -66f), new Vector2(288f, 68f));
+            stageText = MakeLabel(stagePill.transform, "StageText", "STAGE 1",
+                25, BlockFallUI.Cream, centre, new Vector2(0f, 14f),
+                new Vector2(240f, 34f));
+            stageFill = MakeBar(stagePill.transform, "StageBar", centre,
+                new Vector2(0f, -18f), new Vector2(240f, 6f),
+                BlockFallUI.Accent);
 
-            // --- Co-op status / join prompt, bottom-left ---
-            coopText = BlockFallUI.Label(root, "CoopText", "", 28,
-                new Color(0.55f, 0.95f, 1f), new Vector2(0f, 0f),
-                new Vector2(330f, 52f), new Vector2(620f, 48f),
-                TextAnchor.MiddleLeft);
-            coopText.gameObject.SetActive(false);
+            // Combo pill, small, directly under the stage pill.
+            comboPill = MakePill(root, "ComboPill", tc,
+                new Vector2(0f, -124f), new Vector2(232f, 38f));
+            comboRoot = comboPill.gameObject;
+            comboText = MakeLabel(comboPill.transform, "ComboText", "", 24,
+                new Color(1f, 0.85f, 0.25f), centre, Vector2.zero,
+                new Vector2(216f, 34f));
+            comboRoot.SetActive(false);
 
-            // --- Stage meter top-centre ---
-            BlockFallUI.PanelImage(root, "StageCard", BlockFallUI.Ink, tc,
-                new Vector2(0f, -58f), new Vector2(520f, 84f));
-            stageText = BlockFallUI.Label(root, "StageText", "STAGE 1", 34,
-                BlockFallUI.Cream, tc, new Vector2(0f, -38f), new Vector2(400f, 44f));
-            Image barBg = BlockFallUI.PanelImage(root, "StageBarBg",
-                new Color(0.25f, 0.30f, 0.38f), tc, new Vector2(0f, -78f),
-                new Vector2(440f, 20f));
-            barBg.raycastTarget = false;
-            RectTransform fillRt = BlockFallUI.Rect(barBg.transform, "StageFill",
-                Vector2.zero, new Vector2(0f, 1f), Vector2.zero, Vector2.zero);
-            fillRt.offsetMin = new Vector2(3f, 3f);
-            fillRt.offsetMax = new Vector2(-3f, -3f);
-            stageFill = fillRt.gameObject.AddComponent<Image>();
-            stageFill.sprite = BlockFallUI.Rounded;
-            stageFill.type = Image.Type.Sliced;
-            stageFill.color = BlockFallUI.Accent;
-            stageFill.raycastTarget = false;
+            // --- Score / Gears pill top-right (336x68), two columns ---
+            // Right edge at -112: 16px clear of the pause button.
+            Image scorePill = MakePill(root, "ScorePill", tr,
+                new Vector2(-280f, -66f), new Vector2(336f, 68f));
+            MakeLabel(scorePill.transform, "ScoreLabel", "SCORE", 17,
+                new Color(1f, 0.85f, 0.25f), centre,
+                new Vector2(-84f, 17f), new Vector2(140f, 26f));
+            scoreText = MakeLabel(scorePill.transform, "ScoreText", "0", 31,
+                BlockFallUI.Cream, centre, new Vector2(-84f, -14f),
+                new Vector2(152f, 38f));
+            MakeRect(scorePill.transform, "ScoreDivider", Track, centre,
+                Vector2.zero, new Vector2(2f, 44f));
+            MakeLabel(scorePill.transform, "GearsLabel", "GEARS", 17,
+                BlockFallUI.AccentBlue, centre, new Vector2(84f, 17f),
+                new Vector2(140f, 26f));
+            gearsText = MakeLabel(scorePill.transform, "GearsText", "0", 31,
+                BlockFallUI.Cream, centre, new Vector2(84f, -14f),
+                new Vector2(152f, 38f));
 
-            // --- Score / Gears top-right ---
-            BlockFallUI.PanelImage(root, "ScoreCard", BlockFallUI.Ink, tr,
-                new Vector2(-380f, -58f), new Vector2(480f, 84f));
-            BlockFallUI.Label(root, "ScoreIcon", "SCORE", 26, new Color(1f, 0.85f, 0.25f),
-                tr, new Vector2(-560f, -56f), new Vector2(110f, 60f));
-            scoreText = BlockFallUI.Label(root, "ScoreText", "0", 44, BlockFallUI.Cream,
-                tr, new Vector2(-470f, -56f), new Vector2(120f, 60f), TextAnchor.MiddleLeft);
-            BlockFallUI.Label(root, "GearIcon", "GEARS", 26, BlockFallUI.AccentBlue,
-                tr, new Vector2(-360f, -56f), new Vector2(110f, 60f));
-            gearsText = BlockFallUI.Label(root, "GearsText", "0", 44, BlockFallUI.Cream,
-                tr, new Vector2(-260f, -56f), new Vector2(120f, 60f), TextAnchor.MiddleLeft);
-
-            // Pause button, top-right corner.
+            // Pause button, separate, same height/top as the pills.
             BlockFallUI.ChunkyButton(root, "PauseButton", "II", tr,
-                new Vector2(-52f, -58f), new Vector2(72f, 72f),
-                new Color(0.22f, 0.28f, 0.38f),
+                new Vector2(-66f, -66f), new Vector2(68f, 68f),
+                new Color(0.22f, 0.28f, 0.38f, 0.92f),
                 () => { if (GameManager.Instance != null) GameManager.Instance.TogglePause(); },
-                30);
+                28);
 
-            // Combo streak under the stage meter (hidden below streak 2).
-            comboText = BlockFallUI.Label(root, "ComboText", "", 36,
-                new Color(1f, 0.85f, 0.25f), tc, new Vector2(0f, -128f),
-                new Vector2(520f, 48f));
-            comboText.gameObject.SetActive(false);
+            // --- Co-op status bottom-left, stacked above the equipment
+            // (EMP/repair) panel, which owns the corner itself. ---
+            Image coopPill = MakePill(root, "CoopPill", bl,
+                new Vector2(302f, 186f), new Vector2(540f, 42f));
+            coopRoot = coopPill.gameObject;
+            coopText = MakeLabel(coopPill.transform, "CoopText", "", 19,
+                new Color(0.55f, 0.95f, 1f), centre, Vector2.zero,
+                new Vector2(500f, 36f), TextAnchor.MiddleLeft);
+            coopRoot.SetActive(false);
 
-            // Carried indicator bottom-centre.
-            carriedText = BlockFallUI.Label(root, "CarriedText", "", 34,
-                BlockFallUI.Cream, new Vector2(0.5f, 0f), new Vector2(0f, 64f),
-                new Vector2(1200f, 56f));
-            carriedText.gameObject.SetActive(false);
+            // --- Carried pill bottom-centre, only while carrying ---
+            Image carriedPill = MakePill(root, "CarriedPill", bc,
+                new Vector2(0f, 56f), new Vector2(640f, 48f));
+            carriedRoot = carriedPill.gameObject;
+            carriedText = MakeLabel(carriedPill.transform, "CarriedText", "",
+                24, BlockFallUI.Cream, centre, Vector2.zero,
+                new Vector2(600f, 40f));
+            carriedRoot.SetActive(false);
 
             pausePanel = BuildPanel(root, "BF_PausePanel", "PAUSED", centre, out resumeButton);
             gameOverPanel = BuildGameOver(root, centre);
@@ -304,6 +365,19 @@ namespace BlockFall.UI
             gameOverPanel.SetActive(false);
         }
 
+        // Full-screen dim that stretches with the canvas (a fixed
+        // 1920x1080 rect leaves bare edges on wider aspects).
+        static void MakeDim(Transform parent, Color color)
+        {
+            RectTransform rt = BlockFallUI.Rect(parent, "Dim",
+                Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            Image dim = rt.gameObject.AddComponent<Image>();
+            dim.color = color;
+            dim.raycastTarget = true;
+        }
+
+        // Pause and game-over cards share one grid: 680 wide, 32px
+        // padding, 440x76 buttons with 16px gaps.
         GameObject BuildPanel(Transform root, string name, string title,
             Vector2 centre, out Button firstButton)
         {
@@ -312,26 +386,23 @@ namespace BlockFall.UI
             RectTransform rt = panel.AddComponent<RectTransform>();
             rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one;
             rt.offsetMin = Vector2.zero; rt.offsetMax = Vector2.zero;
-            Image dim = BlockFallUI.PanelImage(panel.transform, "Dim",
-                new Color(0.04f, 0.06f, 0.09f, 0.72f), centre, Vector2.zero,
-                new Vector2(1920f, 1080f));
-            dim.raycastTarget = true;
+            MakeDim(panel.transform, new Color(0.04f, 0.06f, 0.09f, 0.72f));
             BlockFallUI.PanelImage(panel.transform, "Card", BlockFallUI.Panel,
-                centre, Vector2.zero, new Vector2(640f, 560f));
-            BlockFallUI.Label(panel.transform, "Title", title, 60, BlockFallUI.Cream,
-                centre, new Vector2(0f, 195f), new Vector2(560f, 90f));
+                centre, Vector2.zero, new Vector2(680f, 412f));
+            BlockFallUI.Label(panel.transform, "Title", title, 54, BlockFallUI.Cream,
+                centre, new Vector2(0f, 142f), new Vector2(600f, 64f));
             firstButton = BlockFallUI.ChunkyButton(panel.transform, "ResumeButton",
-                "RESUME", centre, new Vector2(0f, 70f), new Vector2(420f, 84f),
+                "RESUME", centre, new Vector2(0f, 48f), new Vector2(440f, 76f),
                 BlockFallUI.Accent,
-                () => { if (GameManager.Instance != null) GameManager.Instance.SetPaused(false); }, 40);
+                () => { if (GameManager.Instance != null) GameManager.Instance.SetPaused(false); }, 38);
             BlockFallUI.ChunkyButton(panel.transform, "RestartButton", "RESTART",
-                centre, new Vector2(0f, -40f), new Vector2(420f, 84f),
+                centre, new Vector2(0f, -44f), new Vector2(440f, 76f),
                 new Color(0.22f, 0.28f, 0.38f),
-                () => { if (GameManager.Instance != null) GameManager.Instance.Restart(); }, 40);
+                () => { if (GameManager.Instance != null) GameManager.Instance.Restart(); }, 38);
             BlockFallUI.ChunkyButton(panel.transform, "MenuButton", "MAIN MENU",
-                centre, new Vector2(0f, -150f), new Vector2(420f, 84f),
+                centre, new Vector2(0f, -136f), new Vector2(440f, 76f),
                 new Color(0.22f, 0.28f, 0.38f),
-                () => { if (GameManager.Instance != null) GameManager.Instance.GoToMenu(); }, 40);
+                () => { if (GameManager.Instance != null) GameManager.Instance.GoToMenu(); }, 38);
             return panel;
         }
 
@@ -342,28 +413,26 @@ namespace BlockFall.UI
             RectTransform rt = panel.AddComponent<RectTransform>();
             rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one;
             rt.offsetMin = Vector2.zero; rt.offsetMax = Vector2.zero;
-            BlockFallUI.PanelImage(panel.transform, "Dim",
-                new Color(0.10f, 0.04f, 0.05f, 0.78f), centre, Vector2.zero,
-                new Vector2(1920f, 1080f));
+            MakeDim(panel.transform, new Color(0.10f, 0.04f, 0.05f, 0.78f));
             BlockFallUI.PanelImage(panel.transform, "Card", BlockFallUI.Panel,
-                centre, Vector2.zero, new Vector2(760f, 620f));
-            BlockFallUI.Label(panel.transform, "Title", "SHIFT OVER", 68,
-                new Color(1f, 0.45f, 0.40f), centre, new Vector2(0f, 225f),
-                new Vector2(680f, 100f));
-            BlockFallUI.Label(panel.transform, "Sub", "The Optimizer wins this round.",
-                32, BlockFallUI.Dim, centre, new Vector2(0f, 150f),
-                new Vector2(680f, 50f), TextAnchor.MiddleCenter, FontStyle.Italic);
-            gameOverStats = BlockFallUI.Label(panel.transform, "Stats", "", 34,
-                BlockFallUI.Cream, centre, new Vector2(0f, 35f),
-                new Vector2(700f, 170f));
+                centre, Vector2.zero, new Vector2(680f, 528f));
+            BlockFallUI.Label(panel.transform, "Title", "SHIFT OVER", 60,
+                new Color(1f, 0.45f, 0.40f), centre, new Vector2(0f, 200f),
+                new Vector2(600f, 64f));
+            MakeLabel(panel.transform, "Sub", "The Optimizer wins this round.",
+                28, BlockFallUI.Dim, centre, new Vector2(0f, 146f),
+                new Vector2(600f, 36f));
+            gameOverStats = MakeLabel(panel.transform, "Stats", "", 26,
+                BlockFallUI.Cream, centre, new Vector2(0f, 36f),
+                new Vector2(620f, 144f));
             restartButton = BlockFallUI.ChunkyButton(panel.transform, "RestartButton",
-                "RETRY SHIFT", centre, new Vector2(0f, -95f), new Vector2(460f, 92f),
+                "RETRY SHIFT", centre, new Vector2(0f, -98f), new Vector2(440f, 76f),
                 BlockFallUI.Accent,
-                () => { if (GameManager.Instance != null) GameManager.Instance.Restart(); }, 42);
+                () => { if (GameManager.Instance != null) GameManager.Instance.Restart(); }, 38);
             BlockFallUI.ChunkyButton(panel.transform, "MenuButton", "MAIN MENU",
-                centre, new Vector2(0f, -210f), new Vector2(460f, 84f),
+                centre, new Vector2(0f, -190f), new Vector2(440f, 76f),
                 new Color(0.22f, 0.28f, 0.38f),
-                () => { if (GameManager.Instance != null) GameManager.Instance.GoToMenu(); }, 40);
+                () => { if (GameManager.Instance != null) GameManager.Instance.GoToMenu(); }, 38);
             return panel;
         }
     }

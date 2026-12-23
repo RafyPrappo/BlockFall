@@ -58,21 +58,22 @@ namespace BlockFall.UI
             Transform root = canvas.transform;
             Vector2 centre = new Vector2(0.5f, 0.5f);
 
-            Image dim = BlockFallUI.PanelImage(root, "Dim",
-                new Color(0.04f, 0.06f, 0.09f, 0.88f), centre, Vector2.zero,
-                new Vector2(1920f, 1080f));
+            Image dim = BlockFallUI.DimOverlay(root, "Dim", 0.88f);
             dim.raycastTarget = true;
 
-            BlockFallUI.Label(root, "Title", "SECTORS", 68, BlockFallUI.Cream,
-                centre, new Vector2(0f, 445f), new Vector2(900f, 90f));
+            // Stack (centre y, height): title 452/72 (top margin 52),
+            // progress 386/40, cards 36/580 (-254..326), bottom row
+            // -330/88, daily desc -408/40, back hint -472/32.
+            BlockFallUI.Label(root, "Title", "SECTORS", 60, BlockFallUI.Cream,
+                centre, new Vector2(0f, 452f), new Vector2(900f, 72f));
             BlockFallUI.Label(root, "Progress",
                 "Stars " + SaveSystem.TotalStars + " / "
                 + (SectorCatalog.SectorCount * 3)
                 + "      Gears " + GearsWallet.Balance
                 + "      Achievements " + Achievements.UnlockedCount
                 + " / " + Achievements.All.Length,
-                32, BlockFallUI.Dim, centre, new Vector2(0f, 378f),
-                new Vector2(1200f, 48f));
+                30, BlockFallUI.Dim, centre, new Vector2(0f, 386f),
+                new Vector2(1400f, 40f));
 
             var sectors = SectorCatalog.All;
             for (int i = 0; i < sectors.Count; i++)
@@ -90,26 +91,27 @@ namespace BlockFall.UI
             bool unlocked = SaveSystem.IsUnlocked(def.sectorId);
             int stars = SaveSystem.StarsFor(def.sectorId);
 
-            Image card = BlockFallUI.PanelImage(root,
-                "SectorCard" + def.sectorId,
-                unlocked ? BlockFallUI.Panel
+            // Card 340x580 at y=36; five across, 368 pitch, 28 gaps,
+            // 64px side margins. Inner bands (card-local y):
+            // number 238, name 182/88, stars 108, goal 52,
+            // hazard -52/132, play -222/76 (bottom margin 30).
+            Image card = BlockFallUI.Card(root,
+                "SectorCard" + def.sectorId, centre, new Vector2(x, 36f),
+                new Vector2(340f, 580f),
+                unlocked ? BlockFallUI.CardBg
                          : new Color(0.09f, 0.11f, 0.15f, 0.95f),
-                centre, new Vector2(x, 30f), new Vector2(340f, 580f));
+                unlocked ? def.accent : new Color(0.30f, 0.34f, 0.40f));
             Transform cardT = card.transform;
 
-            Image strip = BlockFallUI.PanelImage(cardT, "AccentStrip",
-                unlocked ? def.accent : new Color(0.30f, 0.34f, 0.40f),
-                centre, new Vector2(0f, 268f), new Vector2(340f, 22f));
-            strip.raycastTarget = false;
-
             BlockFallUI.Label(cardT, "SectorNumber",
-                "SECTOR " + def.sectorId, 28, BlockFallUI.Dim,
-                centre, new Vector2(0f, 222f), new Vector2(300f, 40f));
-            Text name = BlockFallUI.Label(cardT, "SectorName",
-                def.displayName.ToUpper(), 40,
+                BlockFallUI.Spaced("SECTOR") + " " + def.sectorId, 25,
+                BlockFallUI.Dim, centre, new Vector2(0f, 238f),
+                new Vector2(300f, 36f));
+            Text name = BlockFallUI.WrappedLabel(cardT, "SectorName",
+                def.displayName.ToUpper(), 36,
                 unlocked ? def.accent : BlockFallUI.Dim,
-                centre, new Vector2(0f, 172f), new Vector2(320f, 96f));
-            name.horizontalOverflow = HorizontalWrapMode.Wrap;
+                centre, new Vector2(0f, 182f), new Vector2(304f, 88f),
+                TextAnchor.MiddleCenter, FontStyle.Bold);
 
             // Star squares, same treatment as the complete screen.
             for (int i = 0; i < 3; i++)
@@ -117,36 +119,35 @@ namespace BlockFall.UI
                 Image star = BlockFallUI.PanelImage(cardT, "Star" + i,
                     i < stars ? new Color(1f, 0.82f, 0.20f)
                               : new Color(0.25f, 0.30f, 0.38f),
-                    centre, new Vector2((i - 1) * 62f, 102f),
-                    new Vector2(40f, 40f));
+                    centre, new Vector2((i - 1) * 58f, 108f),
+                    new Vector2(36f, 36f));
                 star.raycastTarget = false;
                 star.transform.localRotation = Quaternion.Euler(0f, 0f, 45f);
             }
 
-            BlockFallUI.Label(cardT, "Goal", def.GoalText, 34,
-                BlockFallUI.Cream, centre, new Vector2(0f, 48f),
-                new Vector2(320f, 48f));
-            Text hazard = BlockFallUI.Label(cardT, "Hazard",
+            BlockFallUI.WrappedLabel(cardT, "Goal", def.GoalText, 30,
+                BlockFallUI.Cream, centre, new Vector2(0f, 52f),
+                new Vector2(304f, 44f), TextAnchor.MiddleCenter,
+                FontStyle.Bold);
+            Text hazard = BlockFallUI.WrappedLabel(cardT, "Hazard",
                 unlocked ? def.hazardDescription
                          : "Clear Sector " + (def.sectorId - 1)
                            + " to unlock.",
-                26, BlockFallUI.Dim, centre, new Vector2(0f, -78f),
-                new Vector2(296f, 190f), TextAnchor.UpperCenter,
+                24, BlockFallUI.Dim, centre, new Vector2(0f, -52f),
+                new Vector2(292f, 132f), TextAnchor.UpperCenter,
                 FontStyle.Normal);
-            hazard.horizontalOverflow = HorizontalWrapMode.Wrap;
-            hazard.verticalOverflow = VerticalWrapMode.Truncate;
+            _ = hazard;
 
             int sectorId = def.sectorId;
             Button play = BlockFallUI.ChunkyButton(cardT, "PlayButton",
                 unlocked ? (stars > 0 ? "PLAY AGAIN" : "PLAY") : "LOCKED",
-                centre, new Vector2(0f, -232f), new Vector2(272f, 80f),
-                unlocked ? BlockFallUI.Accent
-                         : new Color(0.22f, 0.28f, 0.38f),
+                centre, new Vector2(0f, -222f), new Vector2(272f, 76f),
+                unlocked ? BlockFallUI.Accent : BlockFallUI.Secondary,
                 unlocked
                     ? (UnityEngine.Events.UnityAction)(
                         () => SectorSession.StartSector(sectorId))
                     : null,
-                34);
+                32);
             play.interactable = unlocked;
             if (unlocked && firstButton == null) firstButton = play;
         }
@@ -156,33 +157,37 @@ namespace BlockFall.UI
             Vector2 centre = new Vector2(0.5f, 0.5f);
             DailyChallenge daily = DailyChallenge.Today;
 
+            // Row y=-330, 88 high; widths 600/380/380/300, 24 gaps,
+            // 94px side margins (centres -566/-52/352/716).
             BlockFallUI.ChunkyButton(root, "DailyButton",
-                daily.SummaryLine, centre, new Vector2(-580f, -345f),
-                new Vector2(600f, 92f), new Color(0.45f, 0.35f, 0.10f),
-                () => SectorSession.StartDaily(), 30);
-            BlockFallUI.Label(root, "DailyDesc", daily.Description, 26,
-                BlockFallUI.Dim, centre, new Vector2(-580f, -422f),
-                new Vector2(620f, 44f), TextAnchor.MiddleCenter,
+                daily.SummaryLine, centre, new Vector2(-566f, -330f),
+                new Vector2(600f, 88f), new Color(0.45f, 0.35f, 0.10f),
+                () => SectorSession.StartDaily(), 28);
+            BlockFallUI.WrappedLabel(root, "DailyDesc", daily.Description, 24,
+                BlockFallUI.Dim, centre, new Vector2(-566f, -408f),
+                new Vector2(600f, 40f), TextAnchor.MiddleCenter,
                 FontStyle.Italic);
+            BlockFallUI.Label(root, "BackHint", "Esc / B — back", 23,
+                BlockFallUI.Dim, centre, new Vector2(0f, -472f),
+                new Vector2(600f, 32f), TextAnchor.MiddleCenter,
+                FontStyle.Normal);
 
             string endlessLabel = "ENDLESS"
                 + (SaveSystem.Data.endlessBestScore > 0
                     ? "  best " + SaveSystem.Data.endlessBestScore : "");
-            BlockFallUI.ChunkyButton(root, "EndlessButton", endlessLabel,
-                centre, new Vector2(-66f, -345f), new Vector2(380f, 92f),
-                new Color(0.22f, 0.28f, 0.38f),
-                () => SectorSession.StartEndless(), 32);
-            BlockFallUI.ChunkyButton(root, "RecordsButton", "RECORDS",
-                centre, new Vector2(338f, -345f), new Vector2(380f, 92f),
-                new Color(0.22f, 0.28f, 0.38f),
+            BlockFallUI.SecondaryButton(root, "EndlessButton", endlessLabel,
+                centre, new Vector2(-52f, -330f), new Vector2(380f, 88f),
+                () => SectorSession.StartEndless(), 30);
+            BlockFallUI.SecondaryButton(root, "RecordsButton", "RECORDS",
+                centre, new Vector2(352f, -330f), new Vector2(380f, 88f),
                 () =>
                 {
                     recordsPanel.SetActive(true);
                     BlockFallUI.SelectFirst(recordsCloseButton);
-                }, 32);
-            BlockFallUI.ChunkyButton(root, "BackButton", "BACK",
-                centre, new Vector2(702f, -345f), new Vector2(300f, 92f),
-                new Color(0.22f, 0.28f, 0.38f), Hide, 32);
+                }, 30);
+            BlockFallUI.SecondaryButton(root, "BackButton", "BACK",
+                centre, new Vector2(716f, -330f), new Vector2(300f, 88f),
+                Hide, 30);
         }
 
         void BuildRecordsPanel(Transform root)
@@ -196,16 +201,16 @@ namespace BlockFall.UI
             rt.offsetMin = Vector2.zero;
             rt.offsetMax = Vector2.zero;
 
-            Image dim = BlockFallUI.PanelImage(recordsPanel.transform, "Dim",
-                new Color(0.04f, 0.06f, 0.09f, 0.92f), centre, Vector2.zero,
-                new Vector2(1920f, 1080f));
+            Image dim = BlockFallUI.DimOverlay(recordsPanel.transform,
+                "Dim", 0.92f);
             dim.raycastTarget = true;
-            BlockFallUI.PanelImage(recordsPanel.transform, "Card",
-                BlockFallUI.Panel, centre, Vector2.zero,
-                new Vector2(1560f, 820f));
+            // Card 1560x860; title inside top (356), columns 10/560,
+            // CLOSE -348/72, 46px bottom card margin.
+            BlockFallUI.Card(recordsPanel.transform, "Card",
+                centre, Vector2.zero, new Vector2(1560f, 860f));
             BlockFallUI.Label(recordsPanel.transform, "Title", "RECORDS",
-                56, BlockFallUI.Cream, centre, new Vector2(0f, 340f),
-                new Vector2(800f, 80f));
+                52, BlockFallUI.Cream, centre, new Vector2(0f, 356f),
+                new Vector2(800f, 64f));
 
             // Left: endless bests + last 10 runs.
             var history = new StringBuilder();
@@ -225,12 +230,11 @@ namespace BlockFall.UI
                     + run.deliveries + " deliveries, "
                     + FormatTime(run.seconds));
             }
-            Text historyText = BlockFallUI.Label(recordsPanel.transform,
-                "History", history.ToString(), 25, BlockFallUI.Cream,
-                centre, new Vector2(-390f, 0f), new Vector2(720f, 580f),
+            Text historyText = BlockFallUI.WrappedLabel(recordsPanel.transform,
+                "History", history.ToString(), 24, BlockFallUI.Cream,
+                centre, new Vector2(-390f, 10f), new Vector2(700f, 560f),
                 TextAnchor.UpperLeft, FontStyle.Normal);
-            historyText.horizontalOverflow = HorizontalWrapMode.Wrap;
-            historyText.verticalOverflow = VerticalWrapMode.Truncate;
+            _ = historyText;
 
             // Right: achievements checklist.
             var achievements = new StringBuilder();
@@ -244,23 +248,22 @@ namespace BlockFall.UI
                 achievements.AppendLine((unlocked ? "[x] " : "[ ] ")
                     + def.Name + " - " + def.Description);
             }
-            Text achievementsText = BlockFallUI.Label(recordsPanel.transform,
-                "Achievements", achievements.ToString(), 25,
-                BlockFallUI.Cream, centre, new Vector2(390f, 0f),
-                new Vector2(720f, 580f), TextAnchor.UpperLeft,
-                FontStyle.Normal);
-            achievementsText.horizontalOverflow = HorizontalWrapMode.Wrap;
-            achievementsText.verticalOverflow = VerticalWrapMode.Truncate;
+            Text achievementsText = BlockFallUI.WrappedLabel(
+                recordsPanel.transform, "Achievements",
+                achievements.ToString(), 24, BlockFallUI.Cream,
+                centre, new Vector2(390f, 10f), new Vector2(700f, 560f),
+                TextAnchor.UpperLeft, FontStyle.Normal);
+            _ = achievementsText;
 
             recordsCloseButton = BlockFallUI.ChunkyButton(
                 recordsPanel.transform, "CloseButton", "CLOSE",
-                centre, new Vector2(0f, -345f), new Vector2(360f, 80f),
+                centre, new Vector2(0f, -348f), new Vector2(360f, 72f),
                 BlockFallUI.Accent,
                 () =>
                 {
                     recordsPanel.SetActive(false);
                     BlockFallUI.SelectFirst(firstButton);
-                }, 36);
+                }, 34);
         }
 
         static string FormatTime(float seconds)
