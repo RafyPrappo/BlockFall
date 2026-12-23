@@ -51,6 +51,10 @@ namespace BlockFall.Character
         bool aiming;
         float climbPhase;   // alternating reach cycle while climbing
         float runDistance;  // metres travelled: run frames keyed to ground speed, feet never slide
+        float stridePhase;  // 0..1 distance-driven cycle (strideLength 1.6m)
+        float dampedRun;    // SmoothDamp swing amount: no snap to idle
+        float dampedRunVel;
+        const float StrideLength = 1.6f;
 
         // One-shot timers: <0 = inactive, else seconds elapsed.
         float headbuttT = -1f;
@@ -152,7 +156,8 @@ namespace BlockFall.Character
 
         // ---------- per-frame pose ----------
 
-        void Update()
+        // LateUpdate: torso+legs posed together after physics, waist never shears.
+        void LateUpdate()
         {
             if (visual.VisualRoot == null) return;
             float dt = Time.deltaTime;
@@ -209,7 +214,14 @@ namespace BlockFall.Character
 
             float speedX = Mathf.Abs(vel.x);
             float runAmount = grounded ? Mathf.Clamp01(speedX / 5f) : 0f;
-            runPhase += dt * (4f + speedX * 1.6f) * runAmount;
+            // Distance-driven stride: phase from displacement, not time.
+            if (grounded && speedX > 0.1f)
+                stridePhase = (stridePhase + speedX / StrideLength * dt) % 1f;
+            runPhase = stridePhase * 2f * Mathf.PI;
+            // Damp swing to 0 over ~0.08s on stop instead of snapping.
+            dampedRun = Mathf.SmoothDamp(dampedRun,
+                grounded && speedX > 0.1f ? runAmount : 0f,
+                ref dampedRunVel, 0.08f);
 
             // ---- compose pose ----
             float bodySquashY = 1f;
@@ -222,14 +234,15 @@ namespace BlockFall.Character
             float headOffsetY = 0f;
             float armPoseZ = 8f; // relaxed arms slightly out
 
-            if (grounded && runAmount > 0.05f)
+            if (grounded && dampedRun > 0.02f)
             {
-                // Run cycle: opposite arm/leg swing, bob twice per stride, lean in.
-                legSwing = Mathf.Sin(runPhase) * limbSwingDegrees * runAmount;
-                armSwing = Mathf.Sin(runPhase) * limbSwingDegrees * 0.8f * runAmount;
-                bodyBobY = Mathf.Abs(Mathf.Sin(runPhase)) * 0.07f * runAmount;
-                leanZ = -runLeanDegrees * runAmount; // lean toward facing (flipped by root scale)
-                headTiltZ = Mathf.Sin(runPhase * 2f) * 3f * runAmount;
+                // Pelvis bob 2x stride, lean -8deg unloaded / -4deg carrying.
+                legSwing = Mathf.Sin(runPhase) * limbSwingDegrees * dampedRun;
+                armSwing = Mathf.Sin(runPhase) * limbSwingDegrees * 0.8f * dampedRun;
+                bodyBobY = Mathf.Abs(Mathf.Sin(runPhase)) * 0.08f * dampedRun;
+                bool isCarrying = carrying || (interactor != null && interactor.IsCarrying);
+                leanZ = -(isCarrying ? 4f : 8f) * dampedRun;
+                headTiltZ = Mathf.Sin(runPhase * 2f) * 3f * dampedRun;
             }
             else if (grounded)
             {
@@ -518,12 +531,11 @@ namespace BlockFall.Character
             else if (carrying || (interactor != null && interactor.IsCarrying))
                 // Carry-walk frames 25-32: carry upper body + run-cycle
                 // legs, distance-keyed like the run so legs move.
-                frame = speedX > 0.15f
-                    ? 25 + ((int)(runDistance / 0.20f) % 8 + 8) % 8 : 21;
-            else if (speedX > 0.15f)
-                // 8-frame cycle per 1.6m stride, same threshold/step
-                // as carry-walk: no idle<->walk stutter at low speed.
-                frame = 4 + ((int)(runDistance / 0.20f) % 8 + 8) % 8;
+                frame = speedX > 0.1f
+                    ? 25 + (int)(stridePhase * 8f) % 8 : 21;
+            else if (speedX > 0.1f)
+                // 8 frames per 1.6m stridePhase, same as carry-walk.
+                frame = 4 + (int)(stridePhase * 8f) % 8;
             else
                 frame = (int)(time * 2f) % 4;
             bb.SetFrame(frame, facing);

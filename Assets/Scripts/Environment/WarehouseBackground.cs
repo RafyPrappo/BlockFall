@@ -108,6 +108,7 @@ namespace BlockFall.Environment
         int lampFlickerIx;
 
         // Muted blue-grey warehouse palette (all channels well under 1).
+        // Steel ramp: night #2B3345 -> dawn #4A5568 -> day #718096
         static readonly Color WallLow = new Color(0.07f, 0.10f, 0.15f);
         static readonly Color WallHigh = new Color(0.24f, 0.30f, 0.40f);
         static readonly Color Seam = new Color(0.04f, 0.06f, 0.09f);

@@ -76,30 +76,30 @@ namespace BlockFall.UI
             // Nothing overlaps; Daily/controls/footer each own a band.
             BuildTitle(mainPanel.transform);
             BlockFallUI.Label(mainPanel.transform, "Subtitle", "Survive the shift.",
-                38, BlockFallUI.Dim, centre, new Vector2(0f, 217f),
-                new Vector2(900f, 44f), TextAnchor.MiddleCenter, FontStyle.Italic);
+                38, BlockFallUI.Dim, centre, new Vector2(-520f, 217f),
+                new Vector2(560f, 44f), TextAnchor.MiddleCenter, FontStyle.Italic);
 
             // PLAY is the classic open-ended shift (Endless, bests
             // recorded); SECTORS opens the campaign/daily/records.
             Vector2 btnSize = new Vector2(500f, 64f);
             playButton = BlockFallUI.ChunkyButton(mainPanel.transform, "PlayButton",
-                "PLAY", centre, new Vector2(0f, 135f), new Vector2(560f, 64f),
+                "PLAY", centre, new Vector2(-520f, 135f), new Vector2(560f, 64f),
                 BlockFallUI.Accent, () => SectorSession.StartEndless(), 44);
             BlockFallUI.SecondaryButton(mainPanel.transform, "SectorsButton",
-                "SECTORS", centre, new Vector2(0f, 59f), btnSize,
+                "SECTORS", centre, new Vector2(-520f, 59f), btnSize,
                 () => SectorSelectUI.Show(), 34);
             upgradesButton = BlockFallUI.SecondaryButton(mainPanel.transform,
-                "UpgradesButton", "UPGRADES", centre, new Vector2(0f, -17f),
+                "UpgradesButton", "UPGRADES", centre, new Vector2(-520f, -17f),
                 btnSize, ShowUpgrades, 34);
             BlockFallUI.SecondaryButton(mainPanel.transform, "EquipmentButton",
-                "EQUIPMENT", centre, new Vector2(0f, -93f), btnSize,
+                "EQUIPMENT", centre, new Vector2(-520f, -93f), btnSize,
                 () => BlockFall.Equipment.EquipmentShopUI.Open(
                     () => BlockFallUI.SelectFirst(playButton)), 34);
             BlockFallUI.SecondaryButton(mainPanel.transform, "SettingsButton",
-                "SETTINGS", centre, new Vector2(0f, -169f), btnSize,
+                "SETTINGS", centre, new Vector2(-520f, -169f), btnSize,
                 ShowSettings, 34);
             BlockFallUI.SecondaryButton(mainPanel.transform, "QuitButton",
-                "QUIT", centre, new Vector2(0f, -245f), btnSize, Quit, 34);
+                "QUIT", centre, new Vector2(-520f, -245f), btnSize, Quit, 34);
 
             // Daily gets its own pill/card band below the buttons —
             // it can no longer sit on top of Settings/Quit.

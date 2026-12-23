@@ -16,17 +16,24 @@ namespace BlockFall.UI
     /// </summary>
     public static class BlockFallUI
     {
-        public static readonly Color Ink = new Color(0.10f, 0.12f, 0.16f, 0.92f);
-        public static readonly Color Panel = new Color(0.07f, 0.09f, 0.13f, 0.96f);
-        public static readonly Color Accent = new Color(1f, 0.62f, 0.16f);      // hi-vis orange
-        public static readonly Color AccentBlue = new Color(0.30f, 0.65f, 1f);  // Bolts blue
-        public static readonly Color Cream = new Color(0.98f, 0.95f, 0.88f);
-        public static readonly Color Dim = new Color(0.75f, 0.80f, 0.88f);
-        // Shared modern palette: secondary buttons, card fill/border, gold.
-        public static readonly Color Secondary = new Color(0.13f, 0.17f, 0.24f);
-        public static readonly Color CardBg = new Color(0.08f, 0.11f, 0.16f, 0.97f);
-        public static readonly Color CardBorder = new Color(1f, 0.62f, 0.16f, 0.35f);
-        public static readonly Color Gold = new Color(1f, 0.82f, 0.20f);
+        // Industrial Toybox palette (exact hex, Gemini spec 2026-12-23).
+        static Color Hex(string h, float a = 1f)
+        {
+            ColorUtility.TryParseHtmlString(h, out Color c); c.a = a; return c;
+        }
+        public static readonly Color Ink = Hex("#141824");          // outlines/shadow, never pure black
+        public static readonly Color Panel = Hex("#1B2232", 0.92f);
+        public static readonly Color Accent = Hex("#FF9F1C");       // safety amber, primary focus
+        public static readonly Color Teal = Hex("#2EC4B6");         // interactive/confirm
+        public static readonly Color Danger = Hex("#E71D36");       // hazard crimson
+        public static readonly Color Border = Hex("#3A4660");
+        public static readonly Color AccentBlue = Teal;
+        public static readonly Color Cream = Hex("#F7F9FC");        // primary text
+        public static readonly Color Dim = Hex("#A0AEC0");          // secondary text
+        public static readonly Color Secondary = Hex("#232C42");
+        public static readonly Color CardBg = Panel;
+        public static readonly Color CardBorder = Border;
+        public static readonly Color Gold = Accent;
 
         static Font font;
         static Sprite roundedSprite;
@@ -45,15 +52,30 @@ namespace BlockFall.UI
             get
             {
                 if (roundedSprite != null) return roundedSprite;
-                const int size = 64, radius = 7; // sharp industrial corners, not chunky kid UI
+                // Chamfered industrial plate: 8px bevel top-left +
+                // bottom-right, 6px radius on the other corners.
+                const int size = 64, radius = 6, chamfer = 8;
                 Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
                 for (int y = 0; y < size; y++)
                     for (int x = 0; x < size; x++)
                     {
+                        // texture y=0 is bottom: TL chamfer = high y, low x
+                        float a = 1f;
+                        int tl = (chamfer - x) + (y - (size - 1 - chamfer));
+                        if (x < chamfer && y > size - 1 - chamfer)
+                            a = Mathf.Clamp01(chamfer - tl + 0.5f);
+                        int br = (x - (size - 1 - chamfer)) + (chamfer - y);
+                        if (x > size - 1 - chamfer && y < chamfer)
+                            a = Mathf.Min(a, Mathf.Clamp01(chamfer - br + 0.5f));
                         int dx = Mathf.Max(radius - x, x - (size - 1 - radius), 0);
                         int dy = Mathf.Max(radius - y, y - (size - 1 - radius), 0);
-                        float d = Mathf.Sqrt(dx * dx + dy * dy);
-                        float a = Mathf.Clamp01(radius - d + 0.5f);
+                        // only round TR/BL corners
+                        if ((x > size - 1 - radius && y > size - 1 - radius) ||
+                            (x < radius && y < radius))
+                        {
+                            float d = Mathf.Sqrt(dx * dx + dy * dy);
+                            a = Mathf.Min(a, Mathf.Clamp01(radius - d + 0.5f));
+                        }
                         tex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
                     }
                 tex.Apply();
@@ -131,8 +153,8 @@ namespace BlockFall.UI
             t.verticalOverflow = VerticalWrapMode.Overflow;
             t.raycastTarget = false; // labels never swallow button clicks
             Shadow shadow = rt.gameObject.AddComponent<Shadow>();
-            shadow.effectColor = new Color(0f, 0f, 0f, 0.55f);
-            shadow.effectDistance = new Vector2(2f, -3f);
+            shadow.effectColor = new Color(Ink.r, Ink.g, Ink.b, 0.9f);
+            shadow.effectDistance = new Vector2(0f, -2f);
             return t;
         }
 
@@ -269,7 +291,7 @@ namespace BlockFall.UI
             {
                 bool focused = hovered || selected;
                 img.transform.localScale =
-                    Vector3.one * (focused ? 1.02f : 1f);
+                    Vector3.one * (focused ? 1.06f : 1f); // spec focus spring scale
                 outline.effectColor = new Color(Accent.r, Accent.g, Accent.b,
                     focused ? 0.95f : 0f);
             };
