@@ -45,6 +45,8 @@ namespace BlockFall.Character
             bb.quad = quadGo.transform;
             bb.mat = BlockFallMaterials.MakeTransparentUnique(new Color(0.93f, 0.89f, 0.85f)); // warm-dim: sit in scene light, not pasted
             if (bb.mat.HasProperty("_Cull")) bb.mat.SetFloat("_Cull", 0f);
+            if (bb.mat.HasProperty("_Cutoff")) bb.mat.SetFloat("_Cutoff", 0.35f);
+            bb.mat.EnableKeyword("_ALPHATEST_ON");
             Renderer r = quadGo.GetComponent<Renderer>();
             r.sharedMaterial = bb.mat;
             r.sortingOrder = sortingOrder;
@@ -69,7 +71,10 @@ namespace BlockFall.Character
                 if (mat.HasProperty("_MainTex")) mat.SetTexture("_MainTex", tex);
                 mat.mainTexture = tex;
             }
-            float aspect = (float)tex.width / Mathf.Max(1, tex.height);
+            // Aspect locked to frame 0: all frames share one canvas,
+            // so per-frame aspect changes can never stretch/thin-fat.
+            Texture2D refTex = frames[0] != null ? frames[0] : tex;
+            float aspect = (float)refTex.width / Mathf.Max(1, refTex.height);
             float w = height * aspect;
             quad.localScale = new Vector3(w * Mathf.Sign(facing == 0f ? 1f : facing),
                 height, 1f);

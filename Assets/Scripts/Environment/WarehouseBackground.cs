@@ -208,7 +208,9 @@ namespace BlockFall.Environment
                 BuildZonePad(zoneCenterX, new Color(0.24f, 0.55f, 0.90f), "BoltsPad");
             }
             BuildDust();
-            BuildForeground();
+            // Foreground silhouettes read as black stepped bars over
+            // the photo backdrop; only use them in primitive mode.
+            if (!backdrop) BuildForeground();
         }
 
 
@@ -233,7 +235,7 @@ namespace BlockFall.Environment
             quad.name = "WarehouseBackdrop";
             quad.transform.SetParent(farLayer, false);
             quad.transform.localPosition = new Vector3(0f, 4.6f, 1.5f);
-            quad.transform.localScale = new Vector3(21f, 11.8f, 1f);
+            quad.transform.localScale = new Vector3(27f, 15.2f, 1f);
             Collider qc = quad.GetComponent<Collider>();
             if (qc != null) Destroy(qc);
             Renderer qr = quad.GetComponent<Renderer>();

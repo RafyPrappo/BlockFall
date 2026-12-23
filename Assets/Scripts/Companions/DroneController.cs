@@ -109,7 +109,7 @@ namespace BlockFall.Companions
             float entryX = EntryXForTarget(targetX, alternateEntry,
                                            entryDistance);
             alternateEntry = !alternateEntry;
-            float laneZ = 0.30f + (laneCounter++ % 3) * 0.14f;
+            float laneZ = -0.55f - (laneCounter++ % 3) * 0.08f; // in front of boxes, clearly visible
             drone.Begin(this, heldBlock, entryX, -entryX, targetX,
                         releaseY, leadSeconds, laneZ);
         }

@@ -75,7 +75,9 @@ namespace BlockFall.Companions
             BuildRotors();
             BuildGripper();
 
+            Parts.Root.localScale = Vector3.one * 0.78f; // smaller courier
             Parts.AllRenderers = Parts.Root.GetComponentsInChildren<Renderer>(true);
+            foreach (Renderer r in Parts.AllRenderers) r.sortingOrder = 90;
         }
 
         void BuildHull()

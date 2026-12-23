@@ -296,7 +296,7 @@ namespace BlockFall.Companions
 
             // ---- apply ----
             p.Body.localPosition = new Vector3(bodyX, bodyY, 0f);
-            p.Body.localScale = new Vector3(stretchX, squashY, 1f);
+            p.Body.localScale = Vector3.one; // aspect locked: no thin/fat squash
             p.Body.localRotation = Quaternion.Euler(0f, 0f, leanZ);
 
             float headPitch = -19f * offlineAmount; // face droops down
