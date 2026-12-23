@@ -586,13 +586,20 @@ namespace BlockFall.Character
             // ---- apply ----
             Transform root = visual.VisualRoot;
             root.localRotation = Quaternion.Euler(0f, 0f, rootSpinZ);
-            root.localScale = new Vector3(facing * visual.visualScale, visual.visualScale, visual.visualScale);
+            if (visual.UsingModel)
+            {
+                root.localScale = Vector3.one * visual.visualScale; // never negative-scale Humanoid
+                root.localRotation = Quaternion.Euler(0f, facing >= 0f ? 0f : 180f, 0f); // model Y+90 inside => faces +X / -X
+            }
+            else
+                root.localScale = new Vector3(facing * visual.visualScale, visual.visualScale, visual.visualScale);
 
             Transform body = visual.Body;
             body.localScale = new Vector3(bodyStretchX, bodySquashY, 1f);
             body.localPosition = new Vector3(0f, -1f + bodyBobY, 0f);
             body.localRotation = Quaternion.Euler(0f, 0f, leanZ);
 
+            if (visual.UsingModel) { if (grounded) runDistance += speedX * dt; ApplyFlashes(); return; }
             visual.HeadGroup.localRotation = Quaternion.Euler(0f, 0f, headTiltZ);
             visual.HeadGroup.localPosition = new Vector3(0f, 1.24f + headOffsetY, 0f);
 

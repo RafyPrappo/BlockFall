@@ -51,6 +51,11 @@ namespace BlockFall.Character
         [Tooltip("Overall visual scale. 1 = fills the 2-unit capsule; 1.18 = smaller against the arena stage, feet stay planted.")]
         public float visualScale = 1.18f;
 
+        [Tooltip("Humanoid FBX prefab (Assets/_Project/Models/Sorter/). When assigned (or found at Resources/Models/Sorter), primitives are skipped entirely.")]
+        public GameObject characterModelPrefab;
+        public bool UsingModel { get; private set; }
+        public Animator ModelAnimator { get; private set; }
+
 
         // Part references (filled in Awake, used by SorterAnimator).
         public Transform VisualRoot { get; private set; }
@@ -136,6 +141,24 @@ namespace BlockFall.Character
 
             // Body group is anchored at the feet so squash/stretch keeps feet planted.
             Body = NewGroup("Body", VisualRoot, new Vector3(0f, -1f, 0f));
+
+            // Real Humanoid FBX if present: skip ALL primitives.
+            GameObject modelPrefab = characterModelPrefab != null
+                ? characterModelPrefab
+                : Resources.Load<GameObject>("Models/Sorter");
+            if (modelPrefab != null)
+            {
+                GameObject model = Instantiate(modelPrefab, Body);
+                model.name = "SorterModel";
+                model.transform.localPosition = Vector3.zero; // feet at Body y=-1 anchor
+                model.transform.localRotation = Quaternion.Euler(0f, 90f, 0f); // face +X
+                model.transform.localScale = Vector3.one;
+                UsingModel = true;
+                ModelAnimator = model.GetComponentInChildren<Animator>();
+                BuildShadow();
+                AllRenderers = VisualRoot.GetComponentsInChildren<Renderer>();
+                return;
+            }
 
             BuildLegs();
             BuildOutline();
