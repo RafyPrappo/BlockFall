@@ -154,6 +154,51 @@ namespace BlockFall.Character
                 model.transform.localPosition = Vector3.zero; // feet at Body y=-1 anchor
                 model.transform.localRotation = Quaternion.Euler(0f, 90f, 0f); // face +X
                 model.transform.localScale = Vector3.one;
+                // Kenney FBX ships tiny + untextured in Unity (its
+                // colormap.png is not beside the Resources copy, so
+                // materials import white). Fix both at runtime:
+                // assign colormap material, normalize height to
+                // 2.1 local units (x visualScale 1.18 = ~2.48 world,
+                // matching the sprite Sorter), feet planted at Body.
+                Texture2D cmap = Resources.Load<Texture2D>("Textures/sorter_colormap");
+                if (cmap != null)
+                {
+                    Shader sh = Shader.Find("Universal Render Pipeline/Lit")
+                        ?? Shader.Find("Standard");
+                    var mat = new Material(sh);
+                    mat.mainTexture = cmap;
+                    if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", cmap);
+                    if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", Color.white);
+                    mat.color = Color.white;
+                    foreach (Renderer r in model.GetComponentsInChildren<Renderer>())
+                    {
+                        var mats = new Material[r.sharedMaterials.Length];
+                        for (int i = 0; i < mats.Length; i++) mats[i] = mat;
+                        r.sharedMaterials = mats;
+                        r.sortingOrder = 100;
+                    }
+                }
+                Bounds b = default; bool hasB = false;
+                foreach (Renderer r in model.GetComponentsInChildren<Renderer>())
+                {
+                    if (!hasB) { b = r.bounds; hasB = true; }
+                    else b.Encapsulate(r.bounds);
+                }
+                if (hasB && b.size.y > 0.001f)
+                {
+                    float s = 2.1f / (b.size.y / visualScale);
+                    model.transform.localScale = Vector3.one * s;
+                    // Re-measure, plant feet at Body origin, centre X/Z.
+                    Bounds b2 = default; bool has2 = false;
+                    foreach (Renderer r in model.GetComponentsInChildren<Renderer>())
+                    {
+                        if (!has2) { b2 = r.bounds; has2 = true; }
+                        else b2.Encapsulate(r.bounds);
+                    }
+                    Vector3 feet = Body.InverseTransformPoint(
+                        new Vector3(b2.center.x, b2.min.y, b2.center.z));
+                    model.transform.localPosition -= feet;
+                }
                 UsingModel = true;
                 ModelAnimator = model.GetComponentInChildren<Animator>();
                 if (ModelAnimator == null) ModelAnimator = model.AddComponent<Animator>();
