@@ -1,3 +1,4 @@
+using BlockFall.Gameplay;
 using UnityEngine;
 
 namespace BlockFall.Character
@@ -14,6 +15,11 @@ namespace BlockFall.Character
     ///   PlayHurt()      - red flash, knockback tilt, hat wobble
     ///   SetCarrying(b)  - arms-up catch/carry pose
     ///   PlayDeliver()   - toss gesture toward a companion
+    ///   PlayDash()      - stretched lean + cyan flash (i-frame read)
+    ///   PlayDoubleJump()- full backflip (also used for wall-jump)
+    ///   PlayGroundPound() / PlayPoundImpact() - tuck, then crater squash
+    ///   SetAiming(b)    - carry-throw aim: lean back, arms cocked
+    /// Wall-slide and pound-fall poses are polled from PlayerController.
     /// Idle breathe + blink, run cycle, jump stretch, fall pose, land squash and
     /// crouch squash happen automatically.
     /// </summary>
@@ -31,6 +37,7 @@ namespace BlockFall.Character
         SorterVisualBuilder visual;
         Rigidbody rb;
         PlayerController controller;
+        PlayerInteractor interactor;
 
         float runPhase;
         float facing = 1f;              // +1 right, -1 left
@@ -40,26 +47,35 @@ namespace BlockFall.Character
         float blinkTimer;
         float blinkAmount;              // 0 open, 1 closed
         bool carrying;
+        bool aiming;
 
         // One-shot timers: <0 = inactive, else seconds elapsed.
         float headbuttT = -1f;
         float hurtT = -1f;
         float deliverT = -1f;
+        float dashT = -1f;
+        float doubleJumpT = -1f;
+        float poundImpactT = -1f;
         const float HeadbuttDuration = 0.38f;
         const float HurtDuration = 0.45f;
         const float DeliverDuration = 0.40f;
+        const float DashDuration = 0.24f;
+        const float DoubleJumpDuration = 0.42f;
+        const float PoundImpactDuration = 0.38f;
 
         // Flash state via MaterialPropertyBlock so shared materials are untouched.
         MaterialPropertyBlock mpb;
         Color[] baseColors;
         float flashAmount;              // 0..1 red flash
         float hatFlashAmount;           // 0..1 white/yellow hat flash
+        float dashFlashAmount;          // 0..1 cyan dash/i-frame flash
 
         void Awake()
         {
             visual = GetComponent<SorterVisualBuilder>();
             rb = GetComponent<Rigidbody>();
             controller = GetComponent<PlayerController>();
+            interactor = GetComponent<PlayerInteractor>();
             mpb = new MaterialPropertyBlock();
         }
 
@@ -102,6 +118,35 @@ namespace BlockFall.Character
             carrying = false;
         }
 
+        public void PlayDash()
+        {
+            dashT = 0f;
+            dashFlashAmount = 1f;
+        }
+
+        public void PlayDoubleJump()
+        {
+            doubleJumpT = 0f;
+        }
+
+        public void PlayGroundPound()
+        {
+            // The fall pose is polled from the controller; this just
+            // pops the hat so the hover reads as a deliberate wind-up.
+            hatFlashAmount = Mathf.Max(hatFlashAmount, 0.6f);
+        }
+
+        public void PlayPoundImpact()
+        {
+            poundImpactT = 0f;
+            landSquash = 1f;
+        }
+
+        public void SetAiming(bool isAiming)
+        {
+            aiming = isAiming;
+        }
+
         // ---------- per-frame pose ----------
 
         void Update()
@@ -120,6 +165,8 @@ namespace BlockFall.Character
             bool crouching = controller != null && controller.IsCrouching;
 
             if (Mathf.Abs(vel.x) > 0.4f) facing = Mathf.Sign(vel.x);
+            // Aiming a throw: face the aim side even standing still.
+            if (aiming && interactor != null) facing = interactor.AimFacing;
 
             // Landing detection -> squash.
             if (grounded && !wasGrounded && prevVelocityY < -2f) landSquash = 1f;
@@ -131,8 +178,19 @@ namespace BlockFall.Character
             headbuttT = Advance(headbuttT, HeadbuttDuration, dt);
             hurtT = Advance(hurtT, HurtDuration, dt);
             deliverT = Advance(deliverT, DeliverDuration, dt);
+            dashT = Advance(dashT, DashDuration, dt);
+            doubleJumpT = Advance(doubleJumpT, DoubleJumpDuration, dt);
+            poundImpactT = Advance(poundImpactT, PoundImpactDuration, dt);
             flashAmount = Mathf.Max(0f, flashAmount - dt * 3.5f);
             hatFlashAmount = Mathf.Max(0f, hatFlashAmount - dt * 4f);
+            dashFlashAmount = Mathf.Max(0f, dashFlashAmount - dt * 4.5f);
+
+            // Ability states polled from the controller.
+            bool dashing = controller != null && controller.IsDashing;
+            bool wallSliding = controller != null && controller.IsWallSliding;
+            bool pounding = controller != null && controller.IsGroundPounding;
+            bool poundRecovering = controller != null
+                && controller.IsPoundRecovering;
 
             // Blink.
             blinkTimer -= dt;
@@ -201,6 +259,38 @@ namespace BlockFall.Character
                 armPoseZ = 28f;
             }
 
+            // Wall-slide: pressed to the stack, gripping hand up, feet
+            // braced, slight lean away from the wall, head looking up.
+            if (wallSliding)
+            {
+                bodySquashY = 0.94f;
+                bodyStretchX = 1.05f;
+                leanZ = 14f;               // away from facing/wall side
+                armPoseZ = 158f;
+                legSwing = 34f;
+                headOffsetY = 0.03f;
+                headTiltZ = -8f;
+            }
+
+            // Ground-pound fall: streamlined tuck, arms pinned up,
+            // legs together, hat straining. Recover: crater crouch.
+            if (pounding)
+            {
+                bodySquashY = 1.14f;
+                bodyStretchX = 0.90f;
+                leanZ = 0f;
+                armPoseZ = 172f;
+                legSwing = 4f;
+                headOffsetY = -0.05f;
+            }
+            else if (poundRecovering && grounded)
+            {
+                bodySquashY = 0.62f;
+                bodyStretchX = 1.18f;
+                armPoseZ = 36f;
+                headOffsetY = -0.08f;
+            }
+
             // Land squash (elastic-ish decay).
             if (landSquash > 0f)
             {
@@ -211,7 +301,18 @@ namespace BlockFall.Character
 
             // Carry pose overrides arm swing: both arms up holding the box.
             float armLz, armRz;
-            if (carrying)
+            if (aiming && carrying)
+            {
+                // Cocked back for the throw, lean grows with aim height.
+                float cock = Mathf.Sin(time * 9f) * 3f;
+                armLz = 138f + cock;
+                armRz = -138f - cock;
+                leanZ += 10f;
+                headTiltZ -= 10f;          // eyes on the arc
+                headOffsetY += 0.02f;
+                bodySquashY *= 0.96f;
+            }
+            else if (carrying)
             {
                 float wobble = Mathf.Sin(time * 6f) * 4f;
                 armLz = 168f + wobble;
@@ -286,8 +387,54 @@ namespace BlockFall.Character
                 bodyBobY += 0.05f * sweep;
             }
 
+            // Dash: horizontal stretch, hard lean, arms swept back.
+            float rootSpinZ = 0f;
+            if (dashT >= 0f || dashing)
+            {
+                float k = dashT >= 0f
+                    ? Mathf.Sin(Mathf.Clamp01(dashT / DashDuration) * Mathf.PI)
+                    : 1f;
+                bodyStretchX *= 1f + 0.30f * k;
+                bodySquashY *= 1f - 0.16f * k;
+                leanZ -= 26f * k;
+                armLz = Mathf.Lerp(armLz, -42f, k);
+                armRz = Mathf.Lerp(armRz, 42f, k);
+                legLz = Mathf.Lerp(legLz, 38f, k);
+                legRz = Mathf.Lerp(legRz, -14f, k);
+                hatWobbleZ += -10f * k;
+            }
+
+            // Double jump / wall-jump: full backflip of the whole visual,
+            // arms tucked, easing out at the top.
+            if (doubleJumpT >= 0f)
+            {
+                float t = doubleJumpT / DoubleJumpDuration;
+                float eased = t * t * (3f - 2f * t); // smoothstep
+                rootSpinZ = -360f * eased;
+                float tuck = Mathf.Sin(t * Mathf.PI);
+                bodySquashY *= 1f - 0.12f * tuck;
+                armLz = Mathf.Lerp(armLz, 150f, tuck);
+                armRz = Mathf.Lerp(armRz, -150f, tuck);
+                legLz = Mathf.Lerp(legLz, 42f, tuck);
+                legRz = Mathf.Lerp(legRz, -42f, tuck);
+            }
+
+            // Pound impact: deep crater squash, arms thrown wide.
+            if (poundImpactT >= 0f)
+            {
+                float t = poundImpactT / PoundImpactDuration;
+                float k = Mathf.Sin(Mathf.Clamp01(t) * Mathf.PI) * (1f - t * 0.5f);
+                bodySquashY *= 1f - 0.34f * k;
+                bodyStretchX *= 1f + 0.24f * k;
+                armLz = Mathf.Lerp(armLz, 96f, k);
+                armRz = Mathf.Lerp(armRz, -96f, k);
+                hatOffsetY += 0.10f * k;
+                hatWobbleZ += Mathf.Sin(t * Mathf.PI * 4f) * 10f * (1f - t);
+            }
+
             // ---- apply ----
             Transform root = visual.VisualRoot;
+            root.localRotation = Quaternion.Euler(0f, 0f, rootSpinZ);
             root.localScale = new Vector3(facing * visual.visualScale, visual.visualScale, visual.visualScale);
 
             Transform body = visual.Body;
@@ -328,6 +475,7 @@ namespace BlockFall.Character
                 Renderer r = visual.AllRenderers[i];
                 if (r == null) continue;
                 Color c = baseColors[i];
+                if (dashFlashAmount > 0f) c = Color.Lerp(c, new Color(0.45f, 0.9f, 1f), dashFlashAmount * 0.55f);
                 if (flashAmount > 0f) c = Color.Lerp(c, new Color(1f, 0.25f, 0.2f), flashAmount * 0.75f);
                 if (hatFlashAmount > 0f && r == visual.HatRenderer)
                     c = Color.Lerp(c, Color.white, hatFlashAmount * 0.8f);

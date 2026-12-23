@@ -11,12 +11,18 @@ namespace BlockFall.Gameplay
 {
 
     /// <summary>
-    /// Catch / carry / deliver / push for The Sorter.
+    /// Catch / carry / deliver / push / carry-throw for The Sorter.
     /// Block.cs decides headbutt vs catch vs damage on contact and calls
     /// TryCatch here. Delivery: walk into a side zone (LeftZone = Rusty,
     /// Score for useful boxes; RightZone = Bolts, Gears for hazards;
     /// wrong zone still accepts for a small reward).
     /// Push: walk into a landed top block to shove it one column sideways.
+    /// Carry-throw: while carrying, HOLD Throw (F / right stick press)
+    /// or hold Catch (E/K/RB/RT) to aim — move input flips the aim side,
+    /// W/S (Up/Down, stick Y) raises/lowers the arc, a trajectory line
+    /// previews it — and RELEASE to throw the carried box as a friendly
+    /// projectile (ThrownBox). Landing it on a companion delivers it
+    /// with the same rewards as walking it in (AwardDelivery).
     /// </summary>
     public class PlayerInteractor : MonoBehaviour
     {
@@ -28,15 +34,43 @@ namespace BlockFall.Gameplay
         [Header("Push")]
         public float pushCooldown = 0.35f;
 
+        [Header("Carry-throw")]
+        public float throwSpeed = 11.5f;
+        public float throwMinAngle = 12f;   // degrees above horizon
+        public float throwMaxAngle = 78f;
+        public float throwAimRate = 65f;    // degrees per second of aim input
+
         public bool IsCarrying { get { return carriedType.HasValue; } }
         public BoxType? CarriedType { get { return carriedType; } }
+        /// <summary>True while holding Throw/Catch to aim a carry-throw.
+        /// PlayerController slows movement and suppresses jump/crouch
+        /// while this is set so W/S can steer the arc.</summary>
+        public bool IsAiming { get { return aiming; } }
+        /// <summary>Current aim angle 0..1 (min..max), for the animator.</summary>
+        public float AimAngle01
+        {
+            get
+            {
+                return Mathf.InverseLerp(throwMinAngle, throwMaxAngle,
+                                         aimAngle);
+            }
+        }
+        public float AimFacing { get { return aimFacing; } }
 
         BoxType? carriedType;
         GameObject carriedVisual;
         SorterAnimator animator;
         PlayerStatus status;
         PlayerController controller;
+        PlayerInputReader input;
         float pushTimer;
+
+        // Carry-throw aim state.
+        bool aiming;
+        bool aimViaCatch;        // aim started with Catch (vs Throw key)
+        float aimAngle = 45f;
+        float aimFacing = 1f;
+        LineRenderer trajectory;
 
         void Awake()
         {
@@ -44,6 +78,7 @@ namespace BlockFall.Gameplay
             status = GetComponent<PlayerStatus>();
             if (status == null) status = gameObject.AddComponent<PlayerStatus>();
             controller = GetComponent<PlayerController>();
+            input = GetComponent<PlayerInputReader>();
             if (leftZone == null) { GameObject z = GameObject.Find("LeftZone"); if (z) leftZone = z.transform; }
             if (rightZone == null) { GameObject z = GameObject.Find("RightZone"); if (z) rightZone = z.transform; }
         }
@@ -54,6 +89,8 @@ namespace BlockFall.Gameplay
                 && (GameManager.Instance.IsPaused || GameManager.Instance.IsGameOver))
                 return;
             pushTimer = Mathf.Max(0f, pushTimer - Time.deltaTime);
+            if (input == null) input = PlayerInputReader.Instance;
+            UpdateThrowAim();
             CheckDeliver();
             CheckPush();
         }
@@ -92,22 +129,40 @@ namespace BlockFall.Gameplay
 
         void CheckDeliver()
         {
-            if (!IsCarrying) return;
+            if (!IsCarrying || aiming) return; // aiming at a pad: throw wins
             bool atLeft = leftZone != null && Mathf.Abs(transform.position.x - leftZone.position.x) < zoneHalfWidth;
             bool atRight = rightZone != null && Mathf.Abs(transform.position.x - rightZone.position.x) < zoneHalfWidth;
             if (!atLeft && !atRight) return;
 
-            BoxTypeData data = BoxTypes.Get(carriedType.Value);
-            GameManager gm = GameManager.Ensure();
+            CompanionSide side = atLeft ? CompanionSide.Left : CompanionSide.Right;
             Vector3 zonePos = (atLeft ? leftZone : rightZone).position + Vector3.up * 1.2f;
-            bool correctZone = data.isHazard ? atRight : atLeft;
+            AwardDelivery(side, carriedType.Value, zonePos);
+            if (animator != null) animator.PlayDeliver();
+            ClearCarried();
+        }
+
+        /// <summary>
+        /// The one delivery-reward path, shared by walk-in delivery,
+        /// P1/P2 thrown boxes landing on a companion, and P2 delivering
+        /// by hand: correct zone pays Score (useful, combo-multiplied)
+        /// or Gears (hazard, flat), wrong zone pays a token +2, an
+        /// offline companion halves the reward. Raises
+        /// CompanionEvents.OnDelivered so the companion reacts/heals.
+        /// </summary>
+        public static void AwardDelivery(CompanionSide side, BoxType type,
+                                         Vector3 zonePos)
+        {
+            BoxTypeData data = BoxTypes.Get(type);
+            GameManager gm = GameManager.Ensure();
+            bool correctZone = data.isHazard
+                ? side == CompanionSide.Right
+                : side == CompanionSide.Left;
 
             // Companion state via the event hub registry (no hard reference;
             // defaults to online if companions were never set up). An offline
             // companion still accepts the box, but at half reward, with a hint.
-            CompanionSide side = atLeft ? CompanionSide.Left : CompanionSide.Right;
             bool companionOnline = CompanionEvents.IsCompanionOnline(side);
-            string botName = atLeft ? "RUSTY" : "BOLTS";
+            string botName = side == CompanionSide.Left ? "RUSTY" : "BOLTS";
             string offlineHint = " (" + botName + " OFFLINE!)";
 
             ComboTracker combo = ComboTracker.Ensure();
@@ -161,11 +216,106 @@ namespace BlockFall.Gameplay
             }
 
             BlockFallEffects.DeliverSparkle(zonePos);
-            if (animator != null) animator.PlayDeliver();
             // The companion on this side reacts (excited hop / head shake /
             // hazard damage to Rusty) through the hub.
             CompanionEvents.RaiseDelivered(side, data, correctZone, companionOnline);
+        }
+
+        // ---------- carry-throw ----------
+
+        void UpdateThrowAim()
+        {
+            if (!IsCarrying || input == null)
+            {
+                if (aiming) StopAiming();
+                return;
+            }
+
+            if (!aiming)
+            {
+                // Aim starts on a fresh press while already carrying, so
+                // holding Catch to snatch a box never turns into an
+                // accidental throw the moment it lands in his hands.
+                if (input.ThrowPressed) StartAiming(false);
+                else if (input.CatchPressed) StartAiming(true);
+                return;
+            }
+
+            // Steer: move input flips the aim side, aim-Y raises/lowers.
+            if (Mathf.Abs(input.MoveX) > 0.35f)
+                aimFacing = Mathf.Sign(input.MoveX);
+            aimAngle = Mathf.Clamp(
+                aimAngle + input.MoveY * throwAimRate * Time.deltaTime,
+                throwMinAngle, throwMaxAngle);
+            // The carried box leans toward the aim side while aiming.
+            if (carriedVisual != null)
+                carriedVisual.transform.localPosition =
+                    new Vector3(aimFacing * 0.35f, 1.85f, 0f);
+            if (trajectory != null)
+                ThrownBox.DrawTrajectory(trajectory, ThrowOrigin(),
+                                         AimVelocity());
+
+            bool released = aimViaCatch ? input.CatchReleased
+                                        : input.ThrowReleased;
+            // Also throw if the held button somehow reads unheld without
+            // a release edge (device switch), so aim can never stick.
+            bool stillHeld = aimViaCatch ? input.CatchHeld : input.ThrowHeld;
+            if (released || !stillHeld) ThrowCarried();
+        }
+
+        void StartAiming(bool viaCatch)
+        {
+            aiming = true;
+            aimViaCatch = viaCatch;
+            aimFacing = controller != null ? controller.Facing : 1f;
+            aimAngle = 45f;
+            if (trajectory == null)
+                trajectory = ThrownBox.MakeTrajectoryLine(
+                    "BF_ThrowTrajectory", new Color(1f, 0.85f, 0.3f, 0.9f));
+            if (animator != null) animator.SetAiming(true);
+        }
+
+        void StopAiming()
+        {
+            aiming = false;
+            if (trajectory != null) trajectory.enabled = false;
+            if (carriedVisual != null)
+                carriedVisual.transform.localPosition =
+                    new Vector3(0f, 1.75f, 0f);
+            if (animator != null) animator.SetAiming(false);
+        }
+
+        Vector3 ThrowOrigin()
+        {
+            return transform.position
+                 + new Vector3(aimFacing * 0.55f, 1.85f, 0f);
+        }
+
+        Vector3 AimVelocity()
+        {
+            return ThrownBox.AimVelocity(aimFacing, aimAngle, throwSpeed);
+        }
+
+        void ThrowCarried()
+        {
+            BoxType type = carriedType.Value;
+            Vector3 origin = ThrowOrigin();
+            Vector3 velocity = AimVelocity();
+            StopAiming();
             ClearCarried();
+            // Friendly projectile: a companion it reaches delivers it
+            // (CompanionBase + ThrownBox marker), the floor breaks it.
+            ThrownBox.Spawn(type, origin, velocity, false,
+                            CompanionSide.Left);
+            if (animator != null) animator.PlayDeliver(); // toss gesture
+            AudioManager.SfxAt(SfxId.NearMiss, origin, 0.5f, 0.9f);
+            PlayerInputReader.RumbleNow(0.10f, 0.16f, 0.06f);
+        }
+
+        void OnDisable()
+        {
+            if (aiming) StopAiming();
+            if (trajectory != null) trajectory.enabled = false;
         }
 
         // ---------- push ----------

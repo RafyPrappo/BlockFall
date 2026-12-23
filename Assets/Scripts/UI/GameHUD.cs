@@ -10,8 +10,9 @@ namespace BlockFall.UI
 
     /// <summary>
     /// Redesigned in-game HUD, built at runtime:
-    /// HP boxes + heart top-left, Score/Gears top-right, stage meter
-    /// top-centre, pause button top-right corner, carried-box indicator
+    /// HP boxes + heart top-left, dash pip under it, Score/Gears
+    /// top-right, stage meter top-centre, co-op status bottom-left,
+    /// pause button top-right corner, carried-box indicator
     /// bottom-centre, pause panel and game-over panel (controller-focusable,
     /// initial selection set when shown). Polls GameManager/PlayerHealth
     /// but only touches UI elements when a value actually changes
@@ -30,6 +31,13 @@ namespace BlockFall.UI
         Button resumeButton, restartButton;
         PlayerHealth health;
         PlayerInteractor interactor;
+        PlayerController controller;
+        Image dashFill;
+        Text dashText;
+        Text coopText;
+        float lastDash01 = -1f;
+        bool lastDashReady;
+        string lastCoopText;
 
         // Update-on-change caches (sentinels force first paint).
         int lastScore = int.MinValue, lastGears = int.MinValue;
@@ -52,7 +60,11 @@ namespace BlockFall.UI
             {
                 health = player.GetComponent<PlayerHealth>();
                 interactor = player.GetComponent<PlayerInteractor>();
+                controller = player.GetComponent<PlayerController>();
             }
+            // Local co-op lives even if editor setup never added it:
+            // CoopManager only listens for a P2 join until one happens.
+            CoopManager.Ensure();
             RefreshPanels();
         }
 
@@ -111,6 +123,36 @@ namespace BlockFall.UI
                         c.a = alpha;
                         comboText.color = c;
                     }
+                }
+            }
+            if (dashFill != null && controller != null)
+            {
+                float dash01 = controller.DashCooldown01;
+                if (Mathf.Abs(dash01 - lastDash01) > 0.01f)
+                {
+                    lastDash01 = dash01;
+                    dashFill.rectTransform.anchorMax = new Vector2(dash01, 1f);
+                }
+                bool ready = dash01 >= 0.999f;
+                if (ready != lastDashReady)
+                {
+                    lastDashReady = ready;
+                    dashFill.color = ready
+                        ? new Color(0.45f, 0.90f, 1f)
+                        : new Color(0.30f, 0.45f, 0.60f);
+                    if (dashText != null)
+                        dashText.text = ready ? "DASH READY" : "DASH";
+                }
+            }
+            if (coopText != null)
+            {
+                CoopManager coop = CoopManager.Instance;
+                string text = coop != null ? coop.HudText : "";
+                if (text != lastCoopText)
+                {
+                    lastCoopText = text;
+                    coopText.text = text;
+                    coopText.gameObject.SetActive(text.Length > 0);
                 }
             }
             if (carriedText != null)
@@ -176,6 +218,35 @@ namespace BlockFall.UI
                 box.raycastTarget = false;
                 hpBoxes[i] = box;
             }
+
+            // --- Dash pip under the HP card (fills as it recharges) ---
+            BlockFallUI.PanelImage(root, "DashCard", BlockFallUI.Ink, tl,
+                new Vector2(215f, -128f), new Vector2(390f, 52f));
+            dashText = BlockFallUI.Label(root, "DashText", "DASH READY", 26,
+                new Color(0.45f, 0.90f, 1f), tl,
+                new Vector2(112f, -128f), new Vector2(170f, 44f),
+                TextAnchor.MiddleLeft);
+            Image dashBg = BlockFallUI.PanelImage(root, "DashBarBg",
+                new Color(0.25f, 0.30f, 0.38f), tl,
+                new Vector2(300f, -128f), new Vector2(190f, 22f));
+            dashBg.raycastTarget = false;
+            RectTransform dashRt = BlockFallUI.Rect(dashBg.transform,
+                "DashFill", Vector2.zero, new Vector2(1f, 1f),
+                Vector2.zero, Vector2.zero);
+            dashRt.offsetMin = new Vector2(3f, 3f);
+            dashRt.offsetMax = new Vector2(-3f, -3f);
+            dashFill = dashRt.gameObject.AddComponent<Image>();
+            dashFill.sprite = BlockFallUI.Rounded;
+            dashFill.type = Image.Type.Sliced;
+            dashFill.color = new Color(0.45f, 0.90f, 1f);
+            dashFill.raycastTarget = false;
+
+            // --- Co-op status / join prompt, bottom-left ---
+            coopText = BlockFallUI.Label(root, "CoopText", "", 28,
+                new Color(0.55f, 0.95f, 1f), new Vector2(0f, 0f),
+                new Vector2(330f, 52f), new Vector2(620f, 48f),
+                TextAnchor.MiddleLeft);
+            coopText.gameObject.SetActive(false);
 
             // --- Stage meter top-centre ---
             BlockFallUI.PanelImage(root, "StageCard", BlockFallUI.Ink, tc,

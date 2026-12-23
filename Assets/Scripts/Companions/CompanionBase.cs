@@ -24,6 +24,17 @@ namespace BlockFall.Companions
     /// is Destroyed directly, NOT via Block.BreakBlock: Launch already
     /// removed it from the grid, and BreakBlock would remove it a second
     /// time and corrupt the column heights.
+    ///
+    /// Two expansion additions, both additive (existing events and the
+    /// single-player flow are untouched):
+    ///  - Friendly throws: a launched block carrying a ThrownBox marker
+    ///    was thrown on purpose (P1 carry-throw / P2), so reaching this
+    ///    companion DELIVERS it (PlayerInteractor.AwardDelivery) instead
+    ///    of damaging. Unmarked headbutt launches still damage.
+    ///  - Player-controlled mode for local co-op: CoopManager drives
+    ///    movement/catch/throw and calls SetPlayerControlled; this class
+    ///    only records the state, the home pad pose to return to, and
+    ///    the last move input (for a future animator move cycle).
     /// </summary>
     [RequireComponent(typeof(CompanionAnimator))]
     public abstract class CompanionBase : MonoBehaviour, ICompanion
@@ -46,6 +57,34 @@ namespace BlockFall.Companions
         public bool IsOnline { get; private set; }
         public float OfflineTimeRemaining { get { return IsOnline ? 0f : Mathf.Max(0f, offlineTimer); } }
 
+        // ---- local co-op (driven by CoopManager) ----
+        public bool IsPlayerControlled { get; private set; }
+        /// <summary>Pad pose captured at spawn; AI "resumes" by walking
+        /// back here after P2 drops out or swaps companion.</summary>
+        public Vector3 HomePosition { get; private set; }
+        public Quaternion HomeRotation { get; private set; }
+        /// <summary>Last P2 move input -1..1 (0 when AI-driven).</summary>
+        public float ControlledMoveX { get; private set; }
+
+        /// <summary>Hand this companion to / take it back from P2.
+        /// Movement itself is CoopManager's job; this records state and
+        /// plays the wake-up reaction so the handover reads on screen.</summary>
+        public void SetPlayerControlled(bool controlled)
+        {
+            if (IsPlayerControlled == controlled) return;
+            IsPlayerControlled = controlled;
+            ControlledMoveX = 0f;
+            if (controlled && IsOnline && animator != null)
+                animator.PlayExcited();
+        }
+
+        /// <summary>CoopManager reports P2's move input each frame.</summary>
+        public void NotifyControlledMove(float moveX)
+        {
+            ControlledMoveX = IsPlayerControlled
+                ? Mathf.Clamp(moveX, -1f, 1f) : 0f;
+        }
+
         CompanionAnimator animator;
         float offlineTimer;
         float hitScanTimer;
@@ -53,6 +92,8 @@ namespace BlockFall.Companions
         protected virtual void Awake()
         {
             animator = GetComponent<CompanionAnimator>();
+            HomePosition = transform.position;
+            HomeRotation = transform.rotation;
             Health = MaxHealth;
             IsOnline = true;
             CompanionEvents.SetCompanionOnline(Side, true);
@@ -171,6 +212,28 @@ namespace BlockFall.Companions
                 if (pos.y < transform.position.y - 0.2f
                     || pos.y > transform.position.y + 2.1f) continue;
                 if (Vector3.Distance(pos, centre) > hitRadius) continue;
+
+                // Friendly throw: deliver instead of damage. The marker
+                // enforces a grace period / origin-side exclusion so a
+                // companion cannot instantly receive its own throw.
+                ThrownBox thrown = block.GetComponent<ThrownBox>();
+                if (thrown != null)
+                {
+                    if (!thrown.CanDeliverTo(Side)) continue;
+                    PlayerInteractor.AwardDelivery(
+                        Side, block.boxType,
+                        transform.position + Vector3.up * 1.2f);
+                    Destroy(block.gameObject); // already out of grid
+                    break;
+                }
+
+                // Unmarked blocks only damage at the home pads (the
+                // original assumption: companions outside the drop grid,
+                // so anything non-landed nearby was launched here). A
+                // P2-driven companion standing IN the grid must not be
+                // auto-hit by ordinary falling boxes — those are its
+                // catch/dodge gameplay, handled by CoopManager.
+                if (Mathf.Abs(transform.position.x) <= 4.9f) continue;
 
                 int damage = Mathf.Max(1, BoxTypes.Get(block.boxType).fallingDamage);
                 BlockFallEffects.HeadbuttBurst(pos);
