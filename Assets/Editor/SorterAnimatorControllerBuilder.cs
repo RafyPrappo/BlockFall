@@ -25,8 +25,28 @@ namespace BlockFall.Editor
     /// If the selected object has a SorterAnimator, the generated
     /// controller is assigned to its Animator (added if missing).
     /// </summary>
+    [InitializeOnLoad]
     public static class SorterAnimatorControllerBuilder
     {
+        static SorterAnimatorControllerBuilder()
+        {
+            EditorApplication.delayCall += () =>
+            {
+                if (AssetDatabase.LoadAssetAtPath<AnimatorController>(Path) == null
+                    && AssetDatabase.LoadAssetAtPath<GameObject>(
+                        "Assets/_Project/Models/Sorter/Sorter.fbx") != null)
+                    Build();
+            };
+        }
+
+        static AnimationClip Clip(string name)
+        {
+            foreach (Object o in AssetDatabase.LoadAllAssetsAtPath(
+                "Assets/_Project/Models/Sorter/Sorter.fbx"))
+                if (o is AnimationClip c && c.name == name) return c;
+            return null;
+        }
+
         const string Folder = "Assets/_Project/Animations";
         const string Path = Folder + "/Sorter.controller";
 
@@ -57,14 +77,14 @@ namespace BlockFall.Editor
                 useAutomaticThresholds = false,
             };
             AssetDatabase.AddObjectToAsset(blendTree, controller);
-            blendTree.AddChild(null, 0f);    // Idle clip slot
-            blendTree.AddChild(null, 0.55f); // Walk clip slot
-            blendTree.AddChild(null, 1f);    // Run clip slot
+            blendTree.AddChild(Clip("idle"), 0f);
+            blendTree.AddChild(Clip("walk"), 0.55f);
+            blendTree.AddChild(Clip("sprint"), 1f);
 
             AnimatorState locomotion = sm.AddState("Locomotion");
             locomotion.motion = blendTree;
-            AnimatorState jump = sm.AddState("Jump");
-            AnimatorState fall = sm.AddState("Fall");
+            AnimatorState jump = sm.AddState("Jump"); jump.motion = Clip("jump");
+            AnimatorState fall = sm.AddState("Fall"); fall.motion = Clip("jump");
             sm.defaultState = locomotion;
 
             AnimatorStateTransition toJump = Transition(locomotion, jump);
@@ -109,11 +129,14 @@ namespace BlockFall.Editor
             layers[1].blendingMode = AnimatorLayerBlendingMode.Override;
             layers[1].defaultWeight = 0f; // SorterAnimator damps 0..1
             controller.layers = layers;
-            AnimatorState carry = controller.layers[1].stateMachine.AddState("Carry");
+            AnimatorState carry = controller.layers[1].stateMachine.AddState("Carry"); carry.motion = Clip("holding-both");
             controller.layers[1].stateMachine.defaultState = carry;
 
             EditorUtility.SetDirty(controller);
             AssetDatabase.SaveAssets();
+            Directory.CreateDirectory("Assets/Resources/Animations");
+            AssetDatabase.DeleteAsset("Assets/Resources/Animations/Sorter.controller");
+            AssetDatabase.CopyAsset(Path, "Assets/Resources/Animations/Sorter.controller");
             AssetDatabase.Refresh();
 
             // Assign to the selected Sorter, if any.

@@ -156,6 +156,10 @@ namespace BlockFall.Character
                 model.transform.localScale = Vector3.one;
                 UsingModel = true;
                 ModelAnimator = model.GetComponentInChildren<Animator>();
+                if (ModelAnimator == null) ModelAnimator = model.AddComponent<Animator>();
+                var ctrl = Resources.Load<RuntimeAnimatorController>("Animations/Sorter");
+                if (ctrl != null) ModelAnimator.runtimeAnimatorController = ctrl;
+                ModelAnimator.applyRootMotion = false;
                 BuildShadow();
                 AllRenderers = VisualRoot.GetComponentsInChildren<Renderer>();
                 return;

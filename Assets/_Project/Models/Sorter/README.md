@@ -1,2 +1,2 @@
 # Sorter model
-Drop Humanoid FBX + Mixamo clips (Idle/Walking/Running/Jumping/Carrying) here, assign prefab to SorterVisualBuilder.characterModelPrefab (or Resources/Models/Sorter.prefab), run BlockFall > Build Sorter Animator Controller. No FBX present yet; procedural fallback active.
+Kenney Mini Characters character-male-a, CC0 (LICENSE-Kenney.txt), embedded clips idle/walk/sprint/jump/holding-both. Also at Assets/Resources/Models/Sorter.fbx for runtime load. Controller auto-builds on editor load (BlockFall > Build Sorter Animator Controller) wiring clips, copies to Resources/Animations. Replace with Mixamo worker later if desired.
