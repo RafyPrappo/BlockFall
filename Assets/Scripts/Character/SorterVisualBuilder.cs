@@ -51,7 +51,10 @@ namespace BlockFall.Character
         [Tooltip("Overall visual scale. 1 = fills the 2-unit capsule; 1.18 = smaller against the arena stage, feet stay planted.")]
         public float visualScale = 1.18f;
 
-        [Tooltip("Humanoid FBX prefab (Assets/_Project/Models/Sorter/). When assigned (or found at Resources/Models/Sorter), primitives are skipped entirely.")]
+        [Tooltip("OFF by default: bold-outline sprite Sorter is the shipped visual. Enable only with a production Humanoid FBX; the Kenney placeholder model is not used.")]
+        public bool useFbxModel = false;
+
+        [Tooltip("Humanoid FBX prefab (Assets/_Project/Models/Sorter/). Only used when useFbxModel is enabled.")]
         public GameObject characterModelPrefab;
         public bool UsingModel { get; private set; }
         public Animator ModelAnimator { get; private set; }
@@ -144,7 +147,8 @@ namespace BlockFall.Character
             Body = NewGroup("Body", VisualRoot, new Vector3(0f, -1f, 0f));
 
             // Real Humanoid FBX if present: skip ALL primitives.
-            GameObject modelPrefab = characterModelPrefab != null
+            GameObject modelPrefab = !useFbxModel ? null
+                : characterModelPrefab != null
                 ? characterModelPrefab
                 : Resources.Load<GameObject>("Models/Sorter");
             if (modelPrefab != null)
