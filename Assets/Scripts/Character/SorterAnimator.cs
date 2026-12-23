@@ -226,10 +226,9 @@ namespace BlockFall.Character
             float runAmount = grounded ? Mathf.Clamp01(speedX / 5f) : 0f;
             // Advance by actual metres travelled; input fallback
             // guarantees frames advance whenever he walks.
-            if (grounded && speedX > 0.1f)
-                stridePhase = (stridePhase
-                    + Mathf.Max(Mathf.Abs(dx), speedX * dt * 0.5f)
-                      / StrideLength) % 1f;
+            bool walking = speedX > 0.1f || inputSpeed > 0.1f;
+            if (walking)
+                stridePhase = (stridePhase + Mathf.Max(Mathf.Abs(dx), Mathf.Max(speedX, inputSpeed) * dt) / StrideLength) % 1f;
             runPhase = stridePhase * 2f * Mathf.PI;
             // Damp swing to 0 over ~0.08s on stop instead of snapping.
             dampedRun = Mathf.SmoothDamp(dampedRun,
@@ -539,8 +538,8 @@ namespace BlockFall.Character
             int frame;
             if (headbuttT >= 0f)
                 frame = 17 + Mathf.Min(3, (int)(headbuttT / HeadbuttDuration * 4f));
-            else if (!grounded)
-                frame = vel.y > 2f ? 13 : (vel.y > -1f ? 14 : 15);
+            else if (!grounded && Mathf.Abs(vel.y) > 2.5f)
+                frame = vel.y > 2f ? 13 : 15;
             else if (carrying || (interactor != null && interactor.IsCarrying))
                 // Carry-walk frames 25-32: carry upper body + run-cycle
                 // legs, distance-keyed like the run so legs move.

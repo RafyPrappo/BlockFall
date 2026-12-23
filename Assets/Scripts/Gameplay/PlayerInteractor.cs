@@ -53,7 +53,7 @@ namespace BlockFall.Gameplay
         public float throwSpeed = 11.5f; // legacy mid-charge reference
         public float throwMinSpeed = 6.5f;   // tap: short lob
         public float throwMaxSpeed = 17.5f;  // full hold: far throw
-        public float throwChargeTime = 1.1f; // seconds hold to full
+        public float throwChargeTime = 2.2f; // seconds hold to full
         public float throwMinAngle = 12f;   // degrees above horizon
         public float throwMaxAngle = 78f;
         public float throwAimRate = 65f;    // degrees per second of aim input
