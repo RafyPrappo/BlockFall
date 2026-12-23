@@ -508,11 +508,10 @@ namespace BlockFall.UI
                 () => { if (GameManager.Instance != null) GameManager.Instance.TogglePause(); },
                 28);
 
-            // --- Co-op hint/status bottom-left, stacked just above
-            // the equipment chips (which own the corner, top edge
-            // y=108). Starts in the subtle join-hint style. ---
+            // --- Co-op hint/status bottom-left corner (equipment
+            // chips moved under HP, corner is free). ---
             coopPill = MakePill(root, "CoopPill", bl,
-                new Vector2(212f, 131f), new Vector2(360f, 34f));
+                new Vector2(212f, 49f), new Vector2(360f, 34f));
             coopRoot = coopPill.gameObject;
             coopDot = BlockFallUI.PanelImage(coopPill.transform, "CoopDot",
                 new Color(0.55f, 0.95f, 1f, 0.45f), centre,

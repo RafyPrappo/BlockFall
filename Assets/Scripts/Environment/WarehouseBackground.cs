@@ -57,7 +57,7 @@ namespace BlockFall.Environment
     {
         [Header("Layout (match GridManager)")]
         public float dropZoneHalfWidth = 5.225f; // 11 cols x 0.95 / 2
-        public float zoneCenterX = 6.6f;
+        public float zoneCenterX = 7.15f;
         public float zoneWidth = 2.2f;
         public bool showZonePads = true;
         public bool showOptimizerEye = true;

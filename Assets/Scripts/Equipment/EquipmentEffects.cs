@@ -545,24 +545,26 @@ namespace BlockFall.Equipment
             Canvas canvas = BlockFallUI.MakeCanvas("BF_EquipmentHud", 24);
             canvas.transform.SetParent(transform, false);
 
-            // Transparent hotbar row bottom-left (x 32..416, y 28..108):
-            // two 184x80 chips with a 16px gap; the shield chip only
-            // joins the row (to the right) while a hard hat is worn.
+            // Compact consumable row directly under the HP pill
+            // (top-left, same 32px margin and 356px width as HP):
+            // two 172x48 chips, 12px gap. Bottom corners stay clear
+            // for the companions and the playfield.
             hudRoot = new GameObject("BF_ConsumableHud");
             hudRoot.transform.SetParent(canvas.transform, false);
             RectTransform rt = hudRoot.AddComponent<RectTransform>();
-            rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.zero;
-            rt.anchoredPosition = new Vector2(224f, 68f);
-            rt.sizeDelta = new Vector2(384f, 80f);
+            rt.anchorMin = new Vector2(0f, 1f);
+            rt.anchorMax = new Vector2(0f, 1f);
+            rt.anchoredPosition = new Vector2(210f, -140f);
+            rt.sizeDelta = new Vector2(356f, 48f);
 
             empChip = BuildChip(hudRoot.transform, "EmpChip",
-                new Vector2(-100f, 0f), new Vector2(184f, 80f),
+                new Vector2(-92f, 0f), new Vector2(172f, 48f),
                 EmpAccent, "EMP", "Q", ChipIcon.Bolt);
             repairChip = BuildChip(hudRoot.transform, "RepairChip",
-                new Vector2(100f, 0f), new Vector2(184f, 80f),
+                new Vector2(92f, 0f), new Vector2(172f, 48f),
                 RepairAccent, "REPAIR", "G", ChipIcon.RepairCross);
             shieldChip = BuildChip(hudRoot.transform, "ShieldChip",
-                new Vector2(268f, 0f), new Vector2(128f, 80f),
+                new Vector2(-92f, -56f), new Vector2(172f, 48f),
                 ShieldAccent, "SHIELD", null, ChipIcon.Shield);
             shieldChip.root.SetActive(false);
 
@@ -593,7 +595,7 @@ namespace BlockFall.Equipment
                 new Vector2(0f, size.y * 0.5f - 7f),
                 new Vector2(size.x - 36f, 3f), 0f);
 
-            float wellSize = key != null ? 52f : 44f;
+            float wellSize = Mathf.Min(key != null ? 52f : 44f, size.y - 10f);
             float wellX = -size.x * 0.5f + wellSize * 0.5f + 7f;
             chip.well = ChipPanel(chip.root.transform, name + "Well",
                 new Color(accent.r, accent.g, accent.b, 0.20f),
@@ -609,11 +611,11 @@ namespace BlockFall.Equipment
             float textLeft = wellX + wellSize * 0.5f;
             Vector2 textPos = new Vector2((textLeft + textRight) * 0.5f, 0f);
             Vector2 textSize = new Vector2(textRight - textLeft + 16f, 40f);
-            chip.count = ChipLabel(chip.root.transform, name + "Count", "x0", 34,
-                BlockFallUI.Cream, textPos + new Vector2(0f, 13f), textSize);
+            chip.count = ChipLabel(chip.root.transform, name + "Count", "x0", size.y < 60f ? 24 : 34,
+                BlockFallUI.Cream, textPos + new Vector2(0f, size.y < 60f ? 9f : 13f), textSize);
             chip.label = ChipLabel(chip.root.transform, name + "Label", label, 14,
                 Color.Lerp(accent, BlockFallUI.Cream, 0.35f),
-                textPos + new Vector2(0f, -19f), new Vector2(textSize.x, 22f));
+                textPos + new Vector2(0f, size.y < 60f ? -13f : -19f), new Vector2(textSize.x, 22f));
 
             if (key != null)
             {

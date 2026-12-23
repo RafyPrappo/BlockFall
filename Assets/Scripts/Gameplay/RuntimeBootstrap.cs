@@ -77,6 +77,11 @@ namespace BlockFall.Gameplay
             {
                 GameObject z = GameObject.Find(zone);
                 if (z == null) continue;
+                // Delivery zones move outward with the companions:
+                // more play space, no dead strip behind them.
+                Vector3 zp = z.transform.position;
+                zp.x = zone == "LeftZone" ? -7.15f : 7.15f;
+                z.transform.position = zp;
                 foreach (Transform child in
                          z.GetComponentsInChildren<Transform>(true))
                     if (child.name == "ZoneVisual")
@@ -87,9 +92,9 @@ namespace BlockFall.Gameplay
 
             EnsurePlayer();
             EnsureCompanion<RustyVisualBuilder, RustyCompanion>(
-                "BF_Rusty", new Vector3(-6.85f, 0.15f, 0.55f), -16f);
+                "BF_Rusty", new Vector3(-7.35f, 0.15f, 0.55f), -16f);
             EnsureCompanion<BoltsVisualBuilder, BoltsCompanion>(
-                "BF_Bolts", new Vector3(6.85f, 0.15f, 0.55f), 16f);
+                "BF_Bolts", new Vector3(7.35f, 0.15f, 0.55f), 16f);
             if (Object.FindFirstObjectByType<DroneController>() == null)
             {
                 GameObject drone = new GameObject("BF_Drone");
@@ -108,8 +113,8 @@ namespace BlockFall.Gameplay
             WarehouseBackground warehouse =
                 bg.AddComponent<WarehouseBackground>();
             warehouse.showZonePads = showPads;
-            warehouse.zoneCenterX = 6.6f;
-            warehouse.zoneWidth = 2.2f;
+            warehouse.zoneCenterX = 7.15f;
+            warehouse.zoneWidth = 1.6f;
             warehouse.dropZoneHalfWidth = 5.225f;
             bg.SetActive(true);
         }
@@ -154,7 +159,14 @@ namespace BlockFall.Gameplay
             string name, Vector3 pos, float yaw)
             where TVisual : Component where TCompanion : Component
         {
-            if (Object.FindFirstObjectByType<TVisual>() != null) return;
+            TVisual existing = Object.FindFirstObjectByType<TVisual>();
+            if (existing != null)
+            {
+                // Applied scenes keep old companion positions; always
+                // pin them to the current outward spots.
+                existing.transform.position = pos;
+                return;
+            }
             GameObject go = new GameObject(name);
             go.transform.position = pos;
             go.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
