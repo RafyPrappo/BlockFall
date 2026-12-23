@@ -64,8 +64,17 @@ namespace BlockFall.UI
             // Stack (centre y, height): title 452/72 (top margin 52),
             // progress 386/40, cards 36/580 (-254..326), bottom row
             // -330/88, daily desc -408/40, back hint -472/32.
+            // Eyebrow in the 52px top margin band (496..528), title
+            // below it: same hierarchy as Settings/Equipment.
+            BlockFallUI.SectionTitle(root, "Eyebrow", "CAMPAIGN",
+                centre, new Vector2(0f, 512f), new Vector2(600f, 32f));
             BlockFallUI.Label(root, "Title", "SECTORS", 60, BlockFallUI.Cream,
                 centre, new Vector2(0f, 452f), new Vector2(900f, 72f));
+            // Progress sits on its own pill, clear of title and cards.
+            Image progressPill = BlockFallUI.PanelImage(root, "ProgressPill",
+                new Color(0.08f, 0.10f, 0.14f, 0.78f), centre,
+                new Vector2(0f, 386f), new Vector2(1180f, 52f));
+            progressPill.raycastTarget = false;
             BlockFallUI.Label(root, "Progress",
                 "Stars " + SaveSystem.TotalStars + " / "
                 + (SectorCatalog.SectorCount * 3)

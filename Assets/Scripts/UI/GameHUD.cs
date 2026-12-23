@@ -48,6 +48,7 @@ namespace BlockFall.UI
         Image dashFill;
         Text dashText;
         Text coopText;
+        Image carriedAccent;
         GameObject coopRoot, carriedRoot, comboRoot;
         Image comboPill;
         float lastDash01 = -1f;
@@ -181,10 +182,34 @@ namespace BlockFall.UI
                     if (carrying)
                     {
                         BoxTypeData d = BoxTypes.Get(carried.Value);
+                        // Elemental danger in the same hint line, from
+                        // the box's own catch effect (BoxTypes data):
+                        // the player learns why to hurry, not just where.
+                        string danger;
+                        switch (d.catchEffect)
+                        {
+                            case CatchEffect.BurnOverTime:
+                                danger = "  ·  BURNS YOU - HURRY"; break;
+                            case CatchEffect.Slow:
+                                danger = "  ·  SLOWS YOU"; break;
+                            case CatchEffect.DamageAndSlow:
+                                danger = "  ·  HURTS + SLOWS"; break;
+                            case CatchEffect.Disrupt:
+                                danger = "  ·  DISRUPTS SUIT"; break;
+                            case CatchEffect.Stun:
+                                danger = "  ·  HEAVY - STUNS"; break;
+                            default:
+                                danger = ""; break;
+                        }
                         carriedText.text = "CARRYING: "
                             + d.displayName.ToUpper()
                             + (d.isHazard ? "  ->  BOLTS  ·  GEARS"
-                                          : "  ->  RUSTY  ·  SCORE");
+                                          : "  ->  RUSTY  ·  SCORE")
+                            + danger;
+                        if (carriedAccent != null)
+                            carriedAccent.color = d.isHazard
+                                ? new Color(1f, 0.42f, 0.32f)
+                                : BlockFallUI.Accent;
                     }
                     carriedRoot.SetActive(carrying);
                 }
@@ -351,12 +376,17 @@ namespace BlockFall.UI
             coopRoot.SetActive(false);
 
             // --- Carried pill bottom-centre, only while carrying ---
+            // 760 wide: longest line (Radiation + danger) fits at 23px;
+            // spans x 580..1340, clear of the bottom-left panels.
             Image carriedPill = MakePill(root, "CarriedPill", bc,
-                new Vector2(0f, 56f), new Vector2(640f, 48f));
+                new Vector2(0f, 56f), new Vector2(760f, 48f));
             carriedRoot = carriedPill.gameObject;
+            carriedAccent = MakeRect(carriedPill.transform, "CarriedAccent",
+                BlockFallUI.Accent, centre, new Vector2(0f, 21f),
+                new Vector2(700f, 4f));
             carriedText = MakeLabel(carriedPill.transform, "CarriedText", "",
-                24, BlockFallUI.Cream, centre, Vector2.zero,
-                new Vector2(600f, 40f));
+                23, BlockFallUI.Cream, centre, new Vector2(0f, -2f),
+                new Vector2(720f, 40f));
             carriedRoot.SetActive(false);
 
             pausePanel = BuildPanel(root, "BF_PausePanel", "PAUSED", centre, out resumeButton);
@@ -387,7 +417,7 @@ namespace BlockFall.UI
             rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one;
             rt.offsetMin = Vector2.zero; rt.offsetMax = Vector2.zero;
             MakeDim(panel.transform, new Color(0.04f, 0.06f, 0.09f, 0.72f));
-            BlockFallUI.PanelImage(panel.transform, "Card", BlockFallUI.Panel,
+            BlockFallUI.Card(panel.transform, "Card",
                 centre, Vector2.zero, new Vector2(680f, 412f));
             BlockFallUI.Label(panel.transform, "Title", title, 54, BlockFallUI.Cream,
                 centre, new Vector2(0f, 142f), new Vector2(600f, 64f));
@@ -395,13 +425,11 @@ namespace BlockFall.UI
                 "RESUME", centre, new Vector2(0f, 48f), new Vector2(440f, 76f),
                 BlockFallUI.Accent,
                 () => { if (GameManager.Instance != null) GameManager.Instance.SetPaused(false); }, 38);
-            BlockFallUI.ChunkyButton(panel.transform, "RestartButton", "RESTART",
+            BlockFallUI.SecondaryButton(panel.transform, "RestartButton", "RESTART",
                 centre, new Vector2(0f, -44f), new Vector2(440f, 76f),
-                new Color(0.22f, 0.28f, 0.38f),
                 () => { if (GameManager.Instance != null) GameManager.Instance.Restart(); }, 38);
-            BlockFallUI.ChunkyButton(panel.transform, "MenuButton", "MAIN MENU",
+            BlockFallUI.SecondaryButton(panel.transform, "MenuButton", "MAIN MENU",
                 centre, new Vector2(0f, -136f), new Vector2(440f, 76f),
-                new Color(0.22f, 0.28f, 0.38f),
                 () => { if (GameManager.Instance != null) GameManager.Instance.GoToMenu(); }, 38);
             return panel;
         }
@@ -414,8 +442,9 @@ namespace BlockFall.UI
             rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one;
             rt.offsetMin = Vector2.zero; rt.offsetMax = Vector2.zero;
             MakeDim(panel.transform, new Color(0.10f, 0.04f, 0.05f, 0.78f));
-            BlockFallUI.PanelImage(panel.transform, "Card", BlockFallUI.Panel,
-                centre, Vector2.zero, new Vector2(680f, 528f));
+            BlockFallUI.Card(panel.transform, "Card",
+                centre, Vector2.zero, new Vector2(680f, 528f),
+                BlockFallUI.CardBg, new Color(1f, 0.42f, 0.32f));
             BlockFallUI.Label(panel.transform, "Title", "SHIFT OVER", 60,
                 new Color(1f, 0.45f, 0.40f), centre, new Vector2(0f, 200f),
                 new Vector2(600f, 64f));
@@ -429,9 +458,8 @@ namespace BlockFall.UI
                 "RETRY SHIFT", centre, new Vector2(0f, -98f), new Vector2(440f, 76f),
                 BlockFallUI.Accent,
                 () => { if (GameManager.Instance != null) GameManager.Instance.Restart(); }, 38);
-            BlockFallUI.ChunkyButton(panel.transform, "MenuButton", "MAIN MENU",
+            BlockFallUI.SecondaryButton(panel.transform, "MenuButton", "MAIN MENU",
                 centre, new Vector2(0f, -190f), new Vector2(440f, 76f),
-                new Color(0.22f, 0.28f, 0.38f),
                 () => { if (GameManager.Instance != null) GameManager.Instance.GoToMenu(); }, 38);
             return panel;
         }

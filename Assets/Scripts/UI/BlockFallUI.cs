@@ -182,6 +182,12 @@ namespace BlockFall.UI
         public static Image Card(Transform parent, string name, Vector2 anchor,
             Vector2 pos, Vector2 size, Color fill, Color accent)
         {
+            // Soft drop shadow first (behind everything): depth without
+            // glow. Offset down only, so stacked cards keep their gaps.
+            Image shadow = PanelImage(parent, name + "Shadow",
+                new Color(0f, 0f, 0f, 0.35f), anchor,
+                pos + new Vector2(0f, -8f), size + new Vector2(10f, 10f));
+            shadow.raycastTarget = false;
             Image border = PanelImage(parent, name + "Border", CardBorder,
                 anchor, pos, size + new Vector2(4f, 4f));
             border.raycastTarget = false;
@@ -233,6 +239,7 @@ namespace BlockFall.UI
             colors.highlightedColor = new Color(1.15f, 1.15f, 1.15f);
             colors.selectedColor = new Color(1.15f, 1.15f, 1.15f);
             colors.pressedColor = new Color(0.85f, 0.85f, 0.85f);
+            colors.disabledColor = new Color(0.55f, 0.55f, 0.58f, 0.85f);
             colors.fadeDuration = 0.08f;
             btn.colors = colors;
             // Every chunky button clicks (UI bus, throttled in AudioManager
@@ -253,8 +260,10 @@ namespace BlockFall.UI
             Outline outline = img.gameObject.AddComponent<Outline>();
             outline.effectColor = new Color(Accent.r, Accent.g, Accent.b, 0f);
             outline.effectDistance = new Vector2(3f, -3f);
-            System.Action<bool> setFocus = focused =>
+            bool hovered = false, selected = false;
+            System.Action refreshFocus = () =>
             {
+                bool focused = hovered || selected;
                 img.transform.localScale =
                     Vector3.one * (focused ? 1.045f : 1f);
                 outline.effectColor = new Color(Accent.r, Accent.g, Accent.b,
@@ -262,13 +271,13 @@ namespace BlockFall.UI
             };
             EventTrigger trigger = img.gameObject.AddComponent<EventTrigger>();
             AddTrigger(trigger, EventTriggerType.PointerEnter,
-                () => { setFocus(true); btn.Select(); });
+                () => { hovered = true; refreshFocus(); btn.Select(); });
             AddTrigger(trigger, EventTriggerType.PointerExit,
-                () => setFocus(false));
+                () => { hovered = false; refreshFocus(); });
             AddTrigger(trigger, EventTriggerType.Select,
-                () => setFocus(true));
+                () => { selected = true; refreshFocus(); });
             AddTrigger(trigger, EventTriggerType.Deselect,
-                () => setFocus(false));
+                () => { selected = false; refreshFocus(); });
             return btn;
         }
 
@@ -285,7 +294,7 @@ namespace BlockFall.UI
             Label(parent, name + "Label", label, 30, Cream, anchor,
                 pos + new Vector2(-260f, 0f), new Vector2(300f, 50f), TextAnchor.MiddleRight);
             RectTransform rt = Rect(parent, name, anchor, anchor,
-                pos + new Vector2(160f, 0f), new Vector2(500f, 36f));
+                pos + new Vector2(140f, 0f), new Vector2(460f, 36f));
             Image bg = rt.gameObject.AddComponent<Image>();
             bg.sprite = Rounded; bg.type = Image.Type.Sliced;
             bg.color = new Color(0.25f, 0.30f, 0.38f);
@@ -310,6 +319,38 @@ namespace BlockFall.UI
             slider.minValue = 0f; slider.maxValue = 1f;
             slider.value = value;
             if (onChanged != null) slider.onValueChanged.AddListener(onChanged);
+
+            // Live % readout right of the track (track ends at +370,
+            // readout 380..470: inside the 980-wide settings card).
+            Text pct = Label(parent, name + "Value",
+                Mathf.RoundToInt(value * 100f) + "%", 28, Accent, anchor,
+                pos + new Vector2(425f, 0f), new Vector2(90f, 44f),
+                TextAnchor.MiddleCenter);
+            slider.onValueChanged.AddListener(v =>
+                pct.text = Mathf.RoundToInt(v * 100f) + "%");
+
+            // Same focus language as ChunkyButton: accent ring +
+            // brightened handle, held by hover OR selection.
+            Outline outline = rt.gameObject.AddComponent<Outline>();
+            outline.effectColor = new Color(Accent.r, Accent.g, Accent.b, 0f);
+            outline.effectDistance = new Vector2(3f, -3f);
+            bool hovered = false, selected = false;
+            System.Action refreshFocus = () =>
+            {
+                bool focused = hovered || selected;
+                outline.effectColor = new Color(Accent.r, Accent.g, Accent.b,
+                    focused ? 0.95f : 0f);
+                handleImg.color = focused ? Accent : Cream;
+            };
+            EventTrigger trigger = rt.gameObject.AddComponent<EventTrigger>();
+            AddTrigger(trigger, EventTriggerType.PointerEnter,
+                () => { hovered = true; refreshFocus(); slider.Select(); });
+            AddTrigger(trigger, EventTriggerType.PointerExit,
+                () => { hovered = false; refreshFocus(); });
+            AddTrigger(trigger, EventTriggerType.Select,
+                () => { selected = true; refreshFocus(); });
+            AddTrigger(trigger, EventTriggerType.Deselect,
+                () => { selected = false; refreshFocus(); });
             return slider;
         }
 

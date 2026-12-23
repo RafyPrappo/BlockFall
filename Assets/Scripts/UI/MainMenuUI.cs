@@ -23,6 +23,7 @@ namespace BlockFall.UI
         Button playButton;
         Button upgradesButton;
         Button backButton;
+        Selectable firstSettingsControl;
 
         void Awake()
         {
@@ -82,8 +83,8 @@ namespace BlockFall.UI
             // recorded); SECTORS opens the campaign/daily/records.
             Vector2 btnSize = new Vector2(500f, 64f);
             playButton = BlockFallUI.ChunkyButton(mainPanel.transform, "PlayButton",
-                "PLAY", centre, new Vector2(0f, 135f), btnSize,
-                BlockFallUI.Accent, () => SectorSession.StartEndless(), 40);
+                "PLAY", centre, new Vector2(0f, 135f), new Vector2(560f, 64f),
+                BlockFallUI.Accent, () => SectorSession.StartEndless(), 44);
             BlockFallUI.SecondaryButton(mainPanel.transform, "SectorsButton",
                 "SECTORS", centre, new Vector2(0f, 59f), btnSize,
                 () => SectorSelectUI.Show(), 34);
@@ -191,7 +192,18 @@ namespace BlockFall.UI
                 52, BlockFallUI.Cream, centre, new Vector2(0f, 262f),
                 new Vector2(800f, 64f));
 
-            Selectable first = BlockFallUI.LabeledSlider(settingsPanel.transform,
+            // Hairline dividers between the five rows (midpoints of
+            // the 92px row pitch), inset from the card edges.
+            foreach (float dividerY in new[] { 142f, 50f, -42f, -134f })
+            {
+                Image divider = BlockFallUI.PanelImage(settingsPanel.transform,
+                    "SettingsDivider", new Color(1f, 1f, 1f, 0.08f),
+                    centre, new Vector2(0f, dividerY),
+                    new Vector2(860f, 2f));
+                divider.raycastTarget = false;
+            }
+
+            firstSettingsControl = BlockFallUI.LabeledSlider(settingsPanel.transform,
                 "MusicSlider", "Music", centre, new Vector2(0f, 188f),
                 BlockFallSettings.MusicVolume, v => BlockFallSettings.MusicVolume = v);
             BlockFallUI.LabeledSlider(settingsPanel.transform,
@@ -215,8 +227,6 @@ namespace BlockFall.UI
                 "BACK", centre, new Vector2(0f, -288f), new Vector2(380f, 64f),
                 BlockFallUI.Accent, ShowMain, 36);
             settingsPanel.SetActive(false);
-            // Keep reference so navigation has a starting point.
-            _ = first;
         }
 
         void ShowUpgrades()
@@ -233,7 +243,7 @@ namespace BlockFall.UI
         {
             mainPanel.SetActive(false);
             settingsPanel.SetActive(true);
-            BlockFallUI.SelectFirst(backButton);
+            BlockFallUI.SelectFirst(firstSettingsControl, backButton);
         }
 
         void ShowMain()

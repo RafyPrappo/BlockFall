@@ -38,8 +38,12 @@ namespace BlockFall.Editor
     /// assets under Assets/_Project/Config if missing (GameConfig +
     /// one BoxData per box type, seeded with today's tuning — assigning
     /// them changes no behaviour until deliberately tuned) and a global
-    /// post-processing Volume (Bloom / Vignette / ColorAdjustments)
-    /// with camera post-processing enabled. Renderer stays the URP 2D
+    /// post-processing Volume (ColorAdjustments grade ONLY — Bloom /
+    /// Vignette / DoF / MotionBlur / ChromaticAberration / FilmGrain are
+    /// stripped on every Apply: they read as blur over the flat unlit
+    /// art). Cameras get MSAA on and FXAA/TAA off (both smear edges),
+    /// and the URP asset is pinned to render scale >= 1 with 4x MSAA.
+    /// Renderer stays the URP 2D
     /// renderer this pass (see README "Renderer decision"); grounding
     /// shadows are blob shadows, not shadow maps.
     ///
@@ -141,6 +145,7 @@ namespace BlockFall.Editor
                 cam.orthographicSize = 4.8f;
                 cam.transform.position = new Vector3(0f, 4.8f, -10f);
                 cam.backgroundColor = new Color(0.10f, 0.13f, 0.19f);
+                SharpenCamera(cam);
             }
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
@@ -185,7 +190,7 @@ namespace BlockFall.Editor
             if (cam != null)
             {
                 cam.backgroundColor = new Color(0.10f, 0.13f, 0.19f);
-                EnableCameraPostProcessing(cam);
+                SharpenCamera(cam);
             }
             EnsureGlobalVolume();
 
@@ -342,19 +347,53 @@ namespace BlockFall.Editor
                                        path.Substring(slash + 1));
         }
 
-        static void EnableCameraPostProcessing(Camera cam)
+        /// <summary>
+        /// Crisp edges, no smear: post-processing stays ON only for the
+        /// ColorAdjustments grade in the global Volume; the camera's
+        /// FXAA/SMAA/TAA is forced off (all three soften the flat shapes
+        /// and TAA ghosts moving boxes) and MSAA is allowed instead —
+        /// MSAA resolves geometry edges without blurring the picture.
+        /// Also pins the active URP asset to render scale >= 1 (never
+        /// upscale a smaller buffer) and 4x MSAA, so a hand-lowered
+        /// asset value cannot quietly soften the game. Idempotent.
+        /// </summary>
+        static void SharpenCamera(Camera cam)
         {
+            cam.allowMSAA = true;
             UniversalAdditionalCameraData data =
                 cam.GetUniversalAdditionalCameraData();
-            if (data != null) data.renderPostProcessing = true;
+            if (data != null)
+            {
+                data.renderPostProcessing = true;
+                data.antialiasing = AntialiasingMode.None;
+            }
+
+            UniversalRenderPipelineAsset urp =
+                GraphicsSettings.currentRenderPipeline
+                    as UniversalRenderPipelineAsset;
+            if (urp != null)
+            {
+                bool dirty = false;
+                if (urp.renderScale < 1f) { urp.renderScale = 1f; dirty = true; }
+                if (urp.msaaSampleCount < 4) { urp.msaaSampleCount = 4; dirty = true; }
+                if (dirty)
+                {
+                    EditorUtility.SetDirty(urp);
+                    AssetDatabase.SaveAssets();
+                }
+            }
         }
 
         /// <summary>
-        /// Global Volume with a subtle Bloom / Vignette /
-        /// ColorAdjustments profile (asset under _Project/Config,
-        /// created once, then left alone for hand-tuning). The BF_
-        /// object is recreated each Apply run like the other BF_
-        /// objects; the profile asset persists.
+        /// Global Volume with a ColorAdjustments-only profile (asset
+        /// under _Project/Config). No Bloom/Vignette: over flat unlit
+        /// primitives they only read as blur and edge darkening. An
+        /// existing profile from before the sharpening pass is migrated
+        /// in place on every Apply — blur-family overrides are disabled
+        /// and the grade is re-pinned — so re-running setup on an old
+        /// checkout actually removes the softness instead of leaving
+        /// the stale asset in charge. The BF_ object is recreated each
+        /// Apply run like the other BF_ objects; the profile persists.
         /// </summary>
         static void EnsureGlobalVolume()
         {
@@ -367,30 +406,30 @@ namespace BlockFall.Editor
             {
                 profile = ScriptableObject.CreateInstance<VolumeProfile>();
                 AssetDatabase.CreateAsset(profile, PostProfilePath);
-
-                Bloom bloom = profile.Add<Bloom>(true);
-                bloom.threshold.overrideState = true;
-                bloom.threshold.value = 1.0f;
-                bloom.intensity.overrideState = true;
-                bloom.intensity.value = 0.35f;
-
-                Vignette vignette = profile.Add<Vignette>(true);
-                vignette.intensity.overrideState = true;
-                vignette.intensity.value = 0.22f;
-                vignette.smoothness.overrideState = true;
-                vignette.smoothness.value = 0.45f;
-
-                ColorAdjustments grade = profile.Add<ColorAdjustments>(true);
-                grade.postExposure.overrideState = true;
-                grade.postExposure.value = 0f;
-                grade.contrast.overrideState = true;
-                grade.contrast.value = 8f;
-                grade.saturation.overrideState = true;
-                grade.saturation.value = 6f;
-
-                EditorUtility.SetDirty(profile);
-                AssetDatabase.SaveAssets();
             }
+
+            // Strip anything that blurs, darkens edges or adds noise.
+            DisableOverride<Bloom>(profile);
+            DisableOverride<Vignette>(profile);
+            DisableOverride<DepthOfField>(profile);
+            DisableOverride<MotionBlur>(profile);
+            DisableOverride<ChromaticAberration>(profile);
+            DisableOverride<FilmGrain>(profile);
+            DisableOverride<LensDistortion>(profile);
+
+            ColorAdjustments grade;
+            if (!profile.TryGet(out grade))
+                grade = profile.Add<ColorAdjustments>(true);
+            grade.active = true;
+            grade.postExposure.overrideState = true;
+            grade.postExposure.value = 0f;
+            grade.contrast.overrideState = true;
+            grade.contrast.value = 18f;
+            grade.saturation.overrideState = true;
+            grade.saturation.value = 10f;
+
+            EditorUtility.SetDirty(profile);
+            AssetDatabase.SaveAssets();
 
             GameObject go = new GameObject("BF_GlobalVolume");
             Volume volume = go.AddComponent<Volume>();
@@ -398,6 +437,13 @@ namespace BlockFall.Editor
             volume.priority = 0f;
             volume.weight = 1f;
             volume.sharedProfile = profile;
+        }
+
+        static void DisableOverride<T>(VolumeProfile profile)
+            where T : VolumeComponent
+        {
+            T component;
+            if (profile.TryGet(out component)) component.active = false;
         }
 
         static void PlaceZone(string name, float x)

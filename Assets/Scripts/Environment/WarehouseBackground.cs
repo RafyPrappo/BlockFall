@@ -15,11 +15,13 @@ namespace BlockFall.Environment
     /// (y=0.15, the real ground line) to the back wall base (y=1.22).
     /// Gameplay (z=0) always sits in front of the floor band/pads
     /// (z=1.6), racking (z=4) and back wall (z=6); a dark foreground
-    /// silhouette layer (z=-2.2) and vignette strips (z=-3) frame it.
+    /// silhouette layer (z=-2.2) frames it. No vignette strips, light
+    /// shafts, glow discs or halos (sharpening pass): stacked low-alpha
+    /// overlays read as blur over the flat shapes, so light is shown
+    /// only by the bright fixture itself + a faint floor pool.
     ///
     /// Also: gradient-banded back wall with panel seams, high windows
-    /// with mullions + low-alpha light shafts + floor light pools,
-    /// hanging lamps with layered glow discs and light cones, ceiling
+    /// with mullions + floor light pools, hanging lamps, ceiling
     /// conveyor rail with rollers, trapezoid delivery pads (left warm
     /// orange/Rusty, right blue/Bolts at x=+/-6.3), drifting dust motes,
     /// and a big back-wall screen where The Optimizer's red eye tracks
@@ -56,21 +58,21 @@ namespace BlockFall.Environment
         float[] dustPhase;
 
         // Muted blue-grey warehouse palette (all channels well under 1).
-        static readonly Color WallLow = new Color(0.09f, 0.12f, 0.17f);
-        static readonly Color WallHigh = new Color(0.21f, 0.26f, 0.35f);
-        static readonly Color Seam = new Color(0.07f, 0.09f, 0.13f);
-        static readonly Color Girder = new Color(0.16f, 0.20f, 0.27f);
-        static readonly Color SideWall = new Color(0.11f, 0.14f, 0.20f);
+        static readonly Color WallLow = new Color(0.07f, 0.10f, 0.15f);
+        static readonly Color WallHigh = new Color(0.24f, 0.30f, 0.40f);
+        static readonly Color Seam = new Color(0.04f, 0.06f, 0.09f);
+        static readonly Color Girder = new Color(0.13f, 0.17f, 0.24f);
+        static readonly Color SideWall = new Color(0.09f, 0.12f, 0.17f);
         static readonly Color UprightNear = new Color(0.13f, 0.22f, 0.38f);
         static readonly Color UprightFar = new Color(0.24f, 0.33f, 0.46f);
         static readonly Color BeamNear = new Color(0.62f, 0.32f, 0.12f);
         static readonly Color BeamFar = new Color(0.55f, 0.36f, 0.24f);
-        static readonly Color FloorBack = new Color(0.23f, 0.27f, 0.34f);
-        static readonly Color FloorFront = new Color(0.13f, 0.15f, 0.19f);
-        static readonly Color Stripe = new Color(0.82f, 0.62f, 0.12f);
-        static readonly Color Lane = new Color(0.50f, 0.62f, 0.72f, 0.50f);
-        static readonly Color DarkMetal = new Color(0.16f, 0.19f, 0.24f);
-        static readonly Color Silhouette = new Color(0.04f, 0.05f, 0.08f);
+        static readonly Color FloorBack = new Color(0.26f, 0.31f, 0.39f);
+        static readonly Color FloorFront = new Color(0.10f, 0.12f, 0.16f);
+        static readonly Color Stripe = new Color(0.88f, 0.66f, 0.12f);
+        static readonly Color Lane = new Color(0.56f, 0.69f, 0.80f, 0.80f);
+        static readonly Color DarkMetal = new Color(0.12f, 0.15f, 0.20f);
+        static readonly Color Silhouette = new Color(0.03f, 0.04f, 0.06f);
 
         void Awake() { Build(); }
 
@@ -162,7 +164,6 @@ namespace BlockFall.Environment
             }
             BuildDust();
             BuildForeground();
-            BuildVignette();
         }
 
         // ---------- back wall ----------
@@ -271,18 +272,6 @@ namespace BlockFall.Environment
                         new Vector3(cw, 0.08f, 0.04f), BlockFallMaterials.Shade(cc, 1.3f));
                 }
             }
-            // Faint oversized bay chevrons flanking the screen.
-            Material chevMat = BlockFallMaterials.MakeTransparent(
-                new Color(0.55f, 0.68f, 0.85f, 0.07f));
-            foreach (float s in new[] { -1f, 1f })
-                for (int i = 0; i < 2; i++)
-                {
-                    float cx = s * (3.6f + i * 0.55f);
-                    Beam(midLayer, "BayChevron", new Vector2(cx, 7.5f),
-                        new Vector2(cx + s * 0.45f, 6.85f), 0.16f, -0.5f, chevMat);
-                    Beam(midLayer, "BayChevron", new Vector2(cx + s * 0.45f, 6.85f),
-                        new Vector2(cx, 6.2f), 0.16f, -0.5f, chevMat);
-                }
         }
 
         // ---------- side walls + receding pallet racking ----------
@@ -401,19 +390,13 @@ namespace BlockFall.Environment
             Material windowMat = BlockFallMaterials.MakeEmissive(
                 new Color(0.42f, 0.60f, 0.74f), new Color(0.38f, 0.56f, 0.74f), 0.85f);
             Material frameMat = BlockFallMaterials.Make(new Color(0.10f, 0.13f, 0.18f), 0.4f);
-            Material shaftMat = BlockFallMaterials.MakeTransparent(
-                new Color(0.72f, 0.83f, 0.95f, 0.045f));
-            Material shaftCore = BlockFallMaterials.MakeTransparent(
-                new Color(0.78f, 0.88f, 0.97f, 0.035f));
             Material poolMat = BlockFallMaterials.MakeTransparent(
-                new Color(0.72f, 0.83f, 0.95f, 0.10f));
+                new Color(0.72f, 0.83f, 0.95f, 0.06f));
 
             foreach (float wx in new[] { -4.25f, -2.15f, 2.15f, 4.25f })
             {
-                // Halo, frame, glass, mullions.
-                Sphere(farLayer, "WindowHalo", new Vector3(wx, 8.35f, -0.05f),
-                    new Vector3(2.6f, 1.7f, 0.1f),
-                    BlockFallMaterials.MakeTransparent(new Color(0.6f, 0.75f, 0.9f, 0.08f)));
+                // Frame, glass, mullions (no halo disc — it only softened
+                // the window edge; the bright glass carries the light).
                 Box(farLayer, "WindowFrame", new Vector3(wx, 8.35f, -0.16f),
                     new Vector3(1.85f, 1.1f, 0.08f), frameMat);
                 Box(farLayer, "WindowGlass", new Vector3(wx, 8.35f, -0.22f),
@@ -422,13 +405,8 @@ namespace BlockFall.Environment
                     new Vector3(0.07f, 0.9f, 0.04f), frameMat);
                 Box(farLayer, "WindowBarH", new Vector3(wx, 8.35f, -0.26f),
                     new Vector3(1.65f, 0.07f, 0.04f), frameMat);
-                // Diagonal shaft down toward the floor + light pool.
-                Transform shaft = Box(midLayer, "LightShaft",
-                    new Vector3(wx + 0.85f, 4.9f, -0.6f), new Vector3(1.55f, 6.6f, 0.05f), shaftMat);
-                shaft.localRotation = Quaternion.Euler(0f, 0f, 13f);
-                Transform core = Box(midLayer, "LightShaftCore",
-                    new Vector3(wx + 0.85f, 4.9f, -0.65f), new Vector3(0.8f, 6.6f, 0.05f), shaftCore);
-                core.localRotation = Quaternion.Euler(0f, 0f, 13f);
+                // Faint floor pool only — no diagonal shaft overlay
+                // washing over the racking/screen behind gameplay.
                 Sphere(floorLayer, "LightPool", new Vector3(wx + 1.65f, 0.62f, -0.25f),
                     new Vector3(1.9f, 0.5f, 0.08f), poolMat);
             }
@@ -474,10 +452,7 @@ namespace BlockFall.Environment
             Material lampMat = BlockFallMaterials.MakeEmissive(
                 new Color(0.92f, 0.80f, 0.55f), new Color(0.95f, 0.80f, 0.48f), 1.15f);
             Material shadeMat = BlockFallMaterials.Make(new Color(0.18f, 0.24f, 0.30f), 0.55f);
-            Material glowMat = BlockFallMaterials.MakeTransparent(new Color(0.95f, 0.85f, 0.58f, 0.10f));
-            Material glowCore = BlockFallMaterials.MakeTransparent(new Color(0.97f, 0.90f, 0.66f, 0.10f));
-            Material coneMat = BlockFallMaterials.MakeTransparent(new Color(0.95f, 0.86f, 0.60f, 0.022f));
-            Material poolMat = BlockFallMaterials.MakeTransparent(new Color(0.95f, 0.86f, 0.60f, 0.09f));
+            Material poolMat = BlockFallMaterials.MakeTransparent(new Color(0.95f, 0.86f, 0.60f, 0.05f));
 
             foreach (float lx in new[] { -6.3f, 0f, 6.3f })
             {
@@ -490,14 +465,9 @@ namespace BlockFall.Environment
                     new Vector3(0.52f, 0.34f, 0.52f), shadeMat);
                 Sphere(nearLayer, "LampBulb", new Vector3(lx, 8.60f, 0.30f),
                     new Vector3(0.34f, 0.26f, 0.34f), lampMat);
-                Sphere(nearLayer, "LampGlow", new Vector3(lx, 8.58f, 0.22f),
-                    new Vector3(1.7f, 1.25f, 0.15f), glowMat);
-                Sphere(nearLayer, "LampGlowCore", new Vector3(lx, 8.58f, 0.18f),
-                    new Vector3(0.95f, 0.72f, 0.12f), glowCore);
-                // Soft cone down to a floor pool (centre lamp pools on the
-                // drop zone; side lamps pool on their delivery pads).
-                Cylinder(nearLayer, "LampCone", new Vector3(lx, 5.4f, 0.55f),
-                    new Vector3(2.0f, 3.1f, 0.12f), coneMat);
+                // No glow discs / light cone (they blurred everything
+                // behind them); faint floor pool only — centre lamp
+                // pools on the drop zone, side lamps on their pads.
                 Sphere(floorLayer, "LampPool", new Vector3(lx, 0.55f, -0.3f),
                     new Vector3(2.6f, 0.62f, 0.08f), poolMat);
             }
@@ -523,11 +493,8 @@ namespace BlockFall.Environment
             g.SetParent(farLayer, false);
             g.localPosition = new Vector3(0f, 6.62f, -0.45f);
 
-            // Red halo bleeding onto the wall, frame, glowing rim, screen
-            // with a dark-red vertical gradient.
-            Sphere(g, "ScreenHalo", new Vector3(0f, 0f, 0.25f),
-                new Vector3(6.4f, 3.9f, 0.1f),
-                BlockFallMaterials.MakeTransparent(new Color(0.75f, 0.16f, 0.14f, 0.10f)));
+            // Frame, glowing rim, screen with a dark-red vertical
+            // gradient (no red halo disc bleeding onto the wall).
             Box(g, "ScreenFrame", Vector3.zero, new Vector3(4.75f, 2.62f, 0.14f), frame);
             Box(g, "ScreenRim", new Vector3(0f, 0f, -0.09f), new Vector3(4.48f, 2.36f, 0.05f), rim);
             for (int i = 0; i < 5; i++)
@@ -554,7 +521,7 @@ namespace BlockFall.Environment
             {
                 float w = 0.25f + (float)rng.NextDouble() * 0.5f;
                 Material barMat = BlockFallMaterials.MakeTransparent(
-                    new Color(0.9f, 0.35f, 0.25f, 0.55f));
+                    new Color(0.9f, 0.35f, 0.25f, 0.85f));
                 Box(g, "DataBarL", new Vector3(-2.02f + w * 0.5f, 0.78f - i * 0.24f, -0.16f),
                     new Vector3(w, 0.09f, 0.03f), barMat);
                 Box(g, "DataBarR", new Vector3(2.02f - w * 0.5f, 0.78f - i * 0.24f, -0.16f),
@@ -631,7 +598,7 @@ namespace BlockFall.Environment
             // dashes, so the 8 drop columns read as floor lanes.
             Material laneMat = BlockFallMaterials.MakeTransparent(Lane);
             Material dashMat = BlockFallMaterials.MakeTransparent(
-                new Color(0.55f, 0.66f, 0.76f, 0.28f));
+                new Color(0.60f, 0.72f, 0.82f, 0.50f));
             for (int c = 0; c <= 8; c++)
             {
                 float xf = -dropZoneHalfWidth + c * 1.2f;
@@ -725,23 +692,20 @@ namespace BlockFall.Environment
                 Sphere(floorLayer, name + "PostLight", new Vector3(p.x, p.y + 0.33f, -0.08f),
                     new Vector3(0.15f, 0.15f, 0.10f), edge);
             }
-            // Soft light column + front reflection streak.
-            Material beam = BlockFallMaterials.MakeTransparent(
-                new Color(color.r, color.g, color.b, 0.035f));
-            Box(floorLayer, name + "Beam", new Vector3(cx, 2.6f, 0.45f),
-                new Vector3(zoneWidth * 0.85f, 3.6f, 0.1f), beam);
+            // Front reflection streak only — no translucent light
+            // column standing over the pad/companion.
             Sphere(floorLayer, name + "Reflection", new Vector3(cx, FrontLipY - 0.10f, -0.20f),
                 new Vector3(frontW * 0.9f, 0.16f, 0.04f),
                 BlockFallMaterials.MakeTransparent(
-                    new Color(color.r, color.g, color.b, 0.16f)));
+                    new Color(color.r, color.g, color.b, 0.10f)));
         }
 
-        // ---------- atmosphere: dust, foreground, vignette ----------
+        // ---------- atmosphere: dust, foreground ----------
 
         void BuildDust()
         {
             Material dustMat = BlockFallMaterials.MakeTransparent(
-                new Color(0.85f, 0.90f, 0.97f, 0.16f));
+                new Color(0.85f, 0.90f, 0.97f, 0.08f));
             System.Random rng = new System.Random(99);
             int n = 22;
             dust = new Transform[n];
@@ -753,7 +717,7 @@ namespace BlockFall.Environment
                     -6.5f + (float)rng.NextDouble() * 13f,
                     1.6f + (float)rng.NextDouble() * 6.4f,
                     -1.2f + (float)rng.NextDouble() * 0.8f);
-                float sz = 0.035f + (float)rng.NextDouble() * 0.05f;
+                float sz = 0.025f + (float)rng.NextDouble() * 0.035f;
                 dust[i] = Sphere(midLayer, "DustMote", pos,
                     new Vector3(sz, sz, sz), dustMat);
                 dustBase[i] = pos;
@@ -784,24 +748,6 @@ namespace BlockFall.Environment
                 Transform hook = Box(foreLayer, "Hook", new Vector3(s * 7.75f, 8.32f, 0f),
                     new Vector3(0.09f, 0.34f, 0.07f), Silhouette);
                 hook.localRotation = Quaternion.Euler(0f, 0f, s * 28f);
-            }
-        }
-
-        void BuildVignette()
-        {
-            // Gradient-ish side/top darkening in front of everything
-            // (alpha kept low so edge gameplay stays readable).
-            Transform vig = Group("BF_BG_Vignette", -3f);
-            float[] alphas = { 0.20f, 0.12f, 0.06f };
-            for (int i = 0; i < alphas.Length; i++)
-            {
-                Material m = BlockFallMaterials.MakeTransparent(
-                    new Color(0.02f, 0.03f, 0.05f, alphas[i]));
-                float x = 8.35f - i * 0.55f;
-                Box(vig, "VigL", new Vector3(-x, 4.8f, 0f), new Vector3(0.95f, 10.4f, 0.05f), m);
-                Box(vig, "VigR", new Vector3(x, 4.8f, 0f), new Vector3(0.95f, 10.4f, 0.05f), m);
-                Box(vig, "VigTop", new Vector3(0f, 9.85f - i * 0.4f, 0f),
-                    new Vector3(17.6f, 0.75f, 0.05f), m);
             }
         }
 

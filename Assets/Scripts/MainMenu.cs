@@ -13,7 +13,7 @@ namespace BlockFall.UI
         private void Start()
         {
             // Make sure settings is hidden when game starts
-            settingsPanel.SetActive(false);
+            if (settingsPanel != null) settingsPanel.SetActive(false);
         }
 
         public void PlayGame()
@@ -23,14 +23,14 @@ namespace BlockFall.UI
 
         public void OpenSettings()
         {
-            mainMenuPanel.SetActive(false);
-            settingsPanel.SetActive(true);
+            if (mainMenuPanel != null) mainMenuPanel.SetActive(false);
+            if (settingsPanel != null) settingsPanel.SetActive(true);
         }
 
         public void CloseSettings()
         {
-            settingsPanel.SetActive(false);
-            mainMenuPanel.SetActive(true);
+            if (settingsPanel != null) settingsPanel.SetActive(false);
+            if (mainMenuPanel != null) mainMenuPanel.SetActive(true);
         }
 
         public void QuitGame()

@@ -18,7 +18,9 @@ namespace BlockFall.Boxes
     /// read as solid objects in the ortho view instead of flat squares.
     /// On top of the shell each type gets a BIG symbol on a contrasting
     /// plate/disc (check, chevrons, flame, snowflake, trefoil, magnet,
-    /// riveted bands) plus a soft blob shadow under the box. Colours are
+    /// riveted bands) plus a tight contact shadow under the box.
+    /// Outlines are dark and thick, bevel contrast is wide (sharpening
+    /// pass — no translucent symbol marks). Colours are
     /// unlit and capped below white via BlockFallMaterials.
     /// </summary>
     public static class BoxVisualBuilder
@@ -57,21 +59,22 @@ namespace BlockFall.Boxes
         {
             if (bodyMat == null) bodyMat = BlockFallMaterials.Make(bodyColor, 0.3f);
             Material outline = BlockFallMaterials.Make(
-                BlockFallMaterials.Shade(bodyColor, 0.38f), 0.2f);
+                BlockFallMaterials.Shade(bodyColor, 0.28f), 0.2f);
             Material top = BlockFallMaterials.Make(
-                BlockFallMaterials.Shade(bodyColor, 1.28f), 0.3f);
+                BlockFallMaterials.Shade(bodyColor, 1.38f), 0.3f);
             Material bottom = BlockFallMaterials.Make(
-                BlockFallMaterials.Shade(bodyColor, 0.62f), 0.3f);
+                BlockFallMaterials.Shade(bodyColor, 0.50f), 0.3f);
             Material side = BlockFallMaterials.Make(
-                BlockFallMaterials.Shade(bodyColor, 0.78f), 0.3f);
+                BlockFallMaterials.Shade(bodyColor, 0.66f), 0.3f);
 
-            // Blob shadow first (behind/over whatever is below the box).
-            Sphere(root, "BlobShadow", new Vector3(0f, -s * 0.53f, front + s * 0.10f),
-                   new Vector3(s * 0.92f, s * 0.15f, 0.04f),
-                   BlockFallMaterials.MakeTransparent(new Color(0.02f, 0.03f, 0.05f, 0.30f)));
-            // Dark outline backing, slightly larger than the body.
+            // Tight contact shadow first (small/flat/faint — a wide soft
+            // blob reads as blur under a falling box).
+            Sphere(root, "BlobShadow", new Vector3(0f, -s * 0.52f, front + s * 0.10f),
+                   new Vector3(s * 0.82f, s * 0.10f, 0.04f),
+                   BlockFallMaterials.MakeTransparent(new Color(0.02f, 0.03f, 0.05f, 0.20f)));
+            // Dark outline backing, clearly larger than the body.
             Cube(root, "Outline", new Vector3(0f, 0f, s * 0.06f),
-                 new Vector3(s * 1.045f, s * 1.045f, s * 0.9f), outline);
+                 new Vector3(s * 1.075f, s * 1.075f, s * 0.9f), outline);
             Cube(root, "Body", Vector3.zero, new Vector3(s, s, s), bodyMat);
             // Bevel: light top band, dark bottom band, shaded right edge,
             // bright top-left corner tick.
@@ -94,8 +97,8 @@ namespace BlockFall.Boxes
                    new Vector3(s * scale, s * scale, 0.035f),
                    BlockFallMaterials.Make(color, 0.25f));
             Sphere(root, "SymbolPlateRing", new Vector3(0f, 0f, front - 0.004f),
-                   new Vector3(s * (scale + 0.07f), s * (scale + 0.07f), 0.025f),
-                   BlockFallMaterials.Make(BlockFallMaterials.Shade(color, 0.55f), 0.25f));
+                   new Vector3(s * (scale + 0.09f), s * (scale + 0.09f), 0.025f),
+                   BlockFallMaterials.Make(BlockFallMaterials.Shade(color, 0.42f), 0.25f));
         }
 
         // ---------- individual box looks ----------
@@ -350,8 +353,8 @@ namespace BlockFall.Boxes
             Material magnetRed = BlockFallMaterials.MakeEmissive(
                 new Color(0.82f, 0.14f, 0.14f), new Color(0.68f, 0.10f, 0.10f), 0.7f);
             Material tipWhite = BlockFallMaterials.Make(new Color(0.88f, 0.88f, 0.86f), 0.4f);
-            Material field = BlockFallMaterials.MakeTransparent(
-                new Color(0.75f, 0.60f, 0.95f, 0.55f));
+            Material field = BlockFallMaterials.Make(
+                new Color(0.78f, 0.64f, 0.94f), 0.3f);
 
             Shell(root, s, front, purple);
             Plate(root, s, front, new Color(0.24f, 0.12f, 0.42f), 0.68f);
@@ -384,7 +387,7 @@ namespace BlockFall.Boxes
 
         static void EdgeFrame(Transform root, float s, float front, Material mat)
         {
-            float t = s * 0.065f;
+            float t = s * 0.085f;
             Cube(root, "EdgeTop", new Vector3(0f, s * 0.5f - t * 0.5f, front),
                  new Vector3(s, t, 0.02f), mat);
             Cube(root, "EdgeBottom", new Vector3(0f, -s * 0.5f + t * 0.5f, front),

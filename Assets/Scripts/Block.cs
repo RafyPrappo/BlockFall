@@ -13,6 +13,10 @@ namespace BlockFall.Gameplay
     /// A falling/stacked box. Owns the fall, type damage, and the contact
     /// decision: headbutt (player rising into it from below) vs catch
     /// (catchable box landing on the hat while grounded) vs damage.
+    /// Landed boxes are inert on contact: standing near a landed
+    /// elemental box is PlayerStatus's proximity hazard, and lifting a
+    /// landed stack-top into carry is PlayerInteractor's Catch press
+    /// (ConsumeForPickup below).
     /// Grid bookkeeping (collapse after removal) lives in GridManager.
     /// Playfield sizing (single source = GridManager): 8 cols x 1.2 wide,
     /// blockHeight 1.2, maxRows 7, block visual ~1.14.
@@ -181,6 +185,21 @@ namespace BlockFall.Gameplay
             Destroy(gameObject);
         }
 
+        /// <summary>PlayerInteractor lifts this landed box into carry:
+        /// leave the grid (column above collapses via RemoveFromGrid,
+        /// though only stack-tops are liftable so nothing is above) and
+        /// despawn; the carried visual replaces it. False if not landed
+        /// (falling/sliding/launched boxes keep their own catch path).</summary>
+        public bool ConsumeForPickup()
+        {
+            if (state != State.Landed) return false;
+            state = State.Gone;
+            isLanded = false;
+            RemoveFromGrid();
+            Destroy(gameObject);
+            return true;
+        }
+
         public void Launch(Vector3 velocity)
         {
             if (state == State.Gone || state == State.Launched) return;
@@ -257,7 +276,7 @@ namespace BlockFall.Gameplay
                 return;
             }
 
-            if (state != State.Falling) return; // landed blocks don't hurt/catch
+            if (state != State.Falling) return; // landed: no contact hurt/catch (proximity + lift handle it)
 
             // CATCH: grounded, not already carrying. Useful/Light safe;
             // hazards catchable for Gears but bite while carried;

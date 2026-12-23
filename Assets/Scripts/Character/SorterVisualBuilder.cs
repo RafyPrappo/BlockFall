@@ -139,12 +139,12 @@ namespace BlockFall.Character
             // (not VisualRoot): no squash, flip or flash. Unique material
             // because alpha animates with height.
             shadowMat = BlockFallMaterials.MakeTransparentUnique(
-                new Color(0.02f, 0.03f, 0.05f, 0.38f));
+                new Color(0.02f, 0.03f, 0.05f, 0.32f));
             GameObject go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             go.name = "SorterShadow";
             go.transform.SetParent(transform, false);
             go.transform.localPosition = new Vector3(0f, -0.98f, 0.18f);
-            go.transform.localScale = new Vector3(1.15f, 0.16f, 0.30f);
+            go.transform.localScale = new Vector3(1.02f, 0.12f, 0.30f);
             Collider col = go.GetComponent<Collider>();
             if (col != null) { col.enabled = false; Destroy(col); }
             Renderer r = go.GetComponent<Renderer>();
@@ -171,10 +171,10 @@ namespace BlockFall.Character
             float f = Mathf.Clamp01(height / 3.2f);
             shadowBlob.position = new Vector3(transform.position.x,
                 hit.point.y + 0.04f, transform.position.z + 0.18f);
-            float w = Mathf.Lerp(1.20f, 0.62f, f);
-            shadowBlob.localScale = new Vector3(w, 0.16f * (1f - f * 0.4f), 0.30f);
+            float w = Mathf.Lerp(1.05f, 0.55f, f);
+            shadowBlob.localScale = new Vector3(w, 0.12f * (1f - f * 0.4f), 0.30f);
             Color c = shadowMat.color;
-            c.a = Mathf.Lerp(0.40f, 0.14f, f);
+            c.a = Mathf.Lerp(0.34f, 0.12f, f);
             shadowMat.color = c;
             if (shadowMat.HasProperty("_BaseColor")) shadowMat.SetColor("_BaseColor", c);
         }

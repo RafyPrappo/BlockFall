@@ -13,7 +13,14 @@ namespace BlockFall.Gameplay
     /// <summary>
     /// Catch / carry / deliver / push / carry-throw for The Sorter.
     /// Block.cs decides headbutt vs catch vs damage on contact and calls
-    /// TryCatch here. Delivery: walk into a side zone (LeftZone = Rusty,
+    /// TryCatch here. A landed box can also be lifted: press Catch
+    /// (E/K, right shoulder/trigger) while grounded near a landed
+    /// stack-top (adjacent column, same column, or the top stood on)
+    /// and it becomes the carried box, delivered/thrown as usual.
+    /// Only stack-tops lift, so a buried box must be uncovered first;
+    /// Heavy Iron lifts too but stuns via its catch effect, unlike a
+    /// falling Heavy Iron which cannot be caught at all.
+    /// Delivery: walk into a side zone (LeftZone = Rusty,
     /// Score for useful boxes; RightZone = Bolts, Gears for hazards;
     /// wrong zone still accepts for a small reward).
     /// Push: walk into a landed top block to shove it one column sideways.
@@ -33,6 +40,12 @@ namespace BlockFall.Gameplay
 
         [Header("Push")]
         public float pushCooldown = 0.35f;
+
+        [Header("Landed pickup (Catch press)")]
+        [Tooltip("Horizontal reach from box centre: adjacent column centre is 1.2.")]
+        public float pickupRangeX = 1.5f;
+        [Tooltip("Vertical reach from box centre: covers the top stood on (~1.57 below) and a top one row overhead.")]
+        public float pickupRangeY = 1.75f;
 
         [Header("Carry-throw")]
         public float throwSpeed = 11.5f;
@@ -64,6 +77,8 @@ namespace BlockFall.Gameplay
         PlayerController controller;
         PlayerInputReader input;
         float pushTimer;
+        float pickupHintTimer = 0.35f;
+        bool hasLiftedLanded; // "CATCH: LIFT" hint retires after first lift
 
         // Carry-throw aim state.
         bool aiming;
@@ -91,14 +106,17 @@ namespace BlockFall.Gameplay
             pushTimer = Mathf.Max(0f, pushTimer - Time.deltaTime);
             if (input == null) input = PlayerInputReader.Instance;
             UpdateThrowAim();
+            CheckLandedPickup();
             CheckDeliver();
             CheckPush();
         }
 
         // ---------- catch / carry ----------
 
-        /// <summary>Called by Block when a catchable box lands on the hat.</summary>
-        public bool TryCatch(BoxType type)
+        /// <summary>Called by Block when a catchable box lands on the hat,
+        /// and by CheckLandedPickup when a landed stack-top is lifted
+        /// (lifted only changes the popup wording).</summary>
+        public bool TryCatch(BoxType type, bool lifted = false)
         {
             if (IsCarrying) return false;
             carriedType = type;
@@ -113,7 +131,8 @@ namespace BlockFall.Gameplay
             combo.RegisterAction(transform.position + Vector3.up * 1.3f);
             BlockFallEffects.PickupSparkle(transform.position + Vector3.up * 1.3f);
             BlockFallEffects.FloatingText(transform.position + Vector3.up * 1.9f,
-                "CAUGHT!", new Color(0.45f, 1f, 0.55f), 0.9f);
+                lifted ? "LIFTED!" : "CAUGHT!",
+                new Color(0.45f, 1f, 0.55f), 0.9f);
             if (status != null) status.ApplyCatchEffect(type); // hazards bite while carried
             return true;
         }
@@ -233,6 +252,78 @@ namespace BlockFall.Gameplay
             // The companion on this side reacts (excited hop / head shake /
             // hazard damage to Rusty) through the hub.
             CompanionEvents.RaiseDelivered(side, data, correctZone, companionOnline);
+        }
+
+        // ---------- landed pickup ----------
+
+        /// <summary>
+        /// Catch press while grounded and hands-free lifts the nearest
+        /// landed stack-top in reach into carry (then deliver/throw as
+        /// existing). Grounded-only so a Catch press meant to snatch a
+        /// falling box mid-hop never grabs the stack instead; stunned
+        /// hands cannot lift. Facing breaks ties between two stacks.
+        /// </summary>
+        void CheckLandedPickup()
+        {
+            if (IsCarrying || controller == null || !controller.IsGrounded
+                || (status != null && status.IsStunned))
+                return;
+            Block candidate = FindLandedPickupCandidate();
+            if (candidate == null)
+            {
+                pickupHintTimer = Mathf.Min(pickupHintTimer, 0.35f);
+                return;
+            }
+            if (!hasLiftedLanded)
+            {
+                pickupHintTimer -= Time.deltaTime;
+                if (pickupHintTimer <= 0f)
+                {
+                    pickupHintTimer = 4f;
+                    BlockFallEffects.FloatingText(
+                        candidate.transform.position + Vector3.up * 1.0f,
+                        "CATCH: LIFT", new Color(1f, 0.9f, 0.45f), 0.65f);
+                }
+            }
+            if (input == null || !input.CatchPressed) return;
+
+            BoxType type = candidate.boxType;
+            Vector3 pos = candidate.transform.position;
+            // Hands are free (checked above), so TryCatch cannot fail
+            // after the block leaves the grid.
+            if (!candidate.ConsumeForPickup()) return;
+            hasLiftedLanded = true;
+            TryCatch(type, true); // hazard catch effects apply as usual
+            BlockFallEffects.LandingDust(pos + Vector3.down * 0.4f);
+            PlayerInputReader.RumbleNow(0.14f, 0.10f, 0.07f);
+        }
+
+        Block FindLandedPickupCandidate()
+        {
+            GridManager grid = GridManager.Instance;
+            if (grid == null) return null;
+            Block best = null;
+            float bestScore = float.MaxValue;
+            for (int col = 0; col < grid.columns; col++)
+            {
+                int row = grid.GetColumnHeight(col) - 1; // stack-top only
+                if (row < 0) continue;
+                Block block = grid.GetBlock(col, row);
+                if (block == null || !block.isLanded) continue;
+                Vector3 delta = block.transform.position - transform.position;
+                if (Mathf.Abs(delta.x) > pickupRangeX
+                    || Mathf.Abs(delta.y) > pickupRangeY) continue;
+                float score = Mathf.Abs(delta.x) + 0.35f * Mathf.Abs(delta.y);
+                if (Mathf.Abs(delta.x) > 0.3f
+                    && Mathf.Sign(delta.x) == controller.Facing)
+                    score -= 0.25f; // prefer the stack he is facing
+                if (score < bestScore)
+                {
+                    bestScore = score;
+                    best = block;
+                }
+            }
+            return best;
         }
 
         // ---------- carry-throw ----------
