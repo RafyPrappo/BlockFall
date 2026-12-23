@@ -93,12 +93,7 @@ namespace BlockFall.Editor
                       "camera 18.0x10.125 focus y 4.8125. " +
                       "Expansion systems wired (sectors, boss, enemies, " +
                       "upgrades, equipment, co-op).");
-            EditorUtility.DisplayDialog("BlockFall",
-                "Setup applied to MainMenu + GameScene.\n\n" +
-                "Press Play (MainMenu is open). Play/Settings/Quit, HUD, pause, " +
-                "game over, background, Rusty, Bolts, the drop drone, audio/feel " +
-                "and gameplay wiring are live.\n\n" +
-                "Safe to run this menu again any time.", "OK");
+            // No popup: confirmation goes to the Console log only (above).
         }
 
         [MenuItem("BlockFall/Apply Main Menu Only")]
