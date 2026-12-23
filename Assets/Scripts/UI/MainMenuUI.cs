@@ -68,9 +68,9 @@ namespace BlockFall.UI
             //   BLOCK tiles  421, 92  (375..467)
             //   FALL tiles   307, 92  (261..353)   gap 22
             //   Subtitle     217, 44  (195..239)   gap 22
-            //   6 buttons 64 high, 12 gap, centres
-            //     135 / 59 / -17 / -93 / -169 / -245  (bottom -277)
-            //   Daily pill  -323, 56  (-351..-295) gap 18
+            //   6 buttons 52 high, 12 gap, centres
+            //     141 / 77 / 13 / -51 / -115 / -179  (bottom -205)
+            //   Daily pill  -251, 56  (-279..-223) gap 18
             //   Controls    -403, 36  (-421..-385) gap 34
             //   Footer      -451, 32  (-467..-435) gap 14
             // Nothing overlaps; Daily/controls/footer each own a band.
@@ -81,36 +81,36 @@ namespace BlockFall.UI
 
             // PLAY is the classic open-ended shift (Endless, bests
             // recorded); SECTORS opens the campaign/daily/records.
-            Vector2 btnSize = new Vector2(576f, 64f); // 30% of 1920
+            Vector2 btnSize = new Vector2(576f, 52f); // 30% of 1920, 52 high
             playButton = BlockFallUI.ChunkyButton(mainPanel.transform, "PlayButton",
-                "PLAY", centre, new Vector2(-576f, 135f), btnSize,
+                "PLAY", centre, new Vector2(-576f, 141f), btnSize,
                 BlockFallUI.Accent, () => SectorSession.StartEndless(), 44);
             Button sectorsButton = BlockFallUI.SecondaryButton(mainPanel.transform, "SectorsButton",
-                "SECTORS", centre, new Vector2(-576f, 59f), btnSize,
+                "SECTORS", centre, new Vector2(-576f, 77f), btnSize,
                 () => SectorSelectUI.Show(), 34);
             upgradesButton = BlockFallUI.SecondaryButton(mainPanel.transform,
-                "UpgradesButton", "UPGRADES", centre, new Vector2(-576f, -17f),
+                "UpgradesButton", "UPGRADES", centre, new Vector2(-576f, 13f),
                 btnSize, ShowUpgrades, 34);
             Button equipmentButton = BlockFallUI.SecondaryButton(mainPanel.transform, "EquipmentButton",
-                "EQUIPMENT", centre, new Vector2(-576f, -93f), btnSize,
+                "EQUIPMENT", centre, new Vector2(-576f, -51f), btnSize,
                 () => BlockFall.Equipment.EquipmentShopUI.Open(
                     () => BlockFallUI.SelectFirst(playButton)), 34);
             Button settingsButton = BlockFallUI.SecondaryButton(mainPanel.transform, "SettingsButton",
-                "SETTINGS", centre, new Vector2(-576f, -169f), btnSize,
+                "SETTINGS", centre, new Vector2(-576f, -115f), btnSize,
                 ShowSettings, 34);
             Button quitButton = BlockFallUI.SecondaryButton(mainPanel.transform, "QuitButton",
-                "QUIT", centre, new Vector2(-576f, -245f), btnSize, Quit, 34);
+                "QUIT", centre, new Vector2(-576f, -179f), btnSize, Quit, 34);
 
             BlockFallUI.WireVertical(playButton, sectorsButton, upgradesButton,
                 equipmentButton, settingsButton, quitButton);
             // Daily gets its own pill/card band below the buttons —
             // it can no longer sit on top of Settings/Quit.
             BlockFallUI.Card(mainPanel.transform, "DailyPill", centre,
-                new Vector2(-576f, -310f), new Vector2(576f, 56f),
+                new Vector2(-576f, -251f), new Vector2(576f, 56f),
                 new Color(0.16f, 0.14f, 0.07f, 0.95f), BlockFallUI.Gold);
             BlockFallUI.WrappedLabel(mainPanel.transform, "DailyHint",
                 DailyChallenge.Today.SummaryLine,
-                26, BlockFallUI.Gold, centre, new Vector2(-576f, -310f),
+                26, BlockFallUI.Gold, centre, new Vector2(-576f, -251f),
                 new Vector2(544f, 48f), TextAnchor.MiddleCenter,
                 FontStyle.Bold);
 
@@ -145,7 +145,7 @@ namespace BlockFall.UI
             // Card 980x720 (top 360, bottom -360). Title inside the
             // card top, five 92-spaced rows, BACK clear at the bottom:
             // eyebrow 316, title 272, rows 188/96/4/-88/-180,
-            // BACK -288 (64 high, bottom -320, 40px card margin).
+            // BACK -294 (52 high, bottom -320, 40px card margin).
             BlockFallUI.Card(settingsPanel.transform, "SettingsCard",
                 centre, Vector2.zero, new Vector2(980f, 720f));
             BlockFallUI.SectionTitle(settingsPanel.transform, "SettingsEyebrow",
@@ -187,7 +187,7 @@ namespace BlockFall.UI
                 () => BlockFallSettings.Vibration = !BlockFallSettings.Vibration);
 
             backButton = BlockFallUI.ChunkyButton(settingsPanel.transform, "BackButton",
-                "BACK", centre, new Vector2(0f, -288f), new Vector2(380f, 64f),
+                "BACK", centre, new Vector2(0f, -294f), new Vector2(380f, 52f),
                 BlockFallUI.Accent, ShowMain, 36);
             settingsPanel.SetActive(false);
         }

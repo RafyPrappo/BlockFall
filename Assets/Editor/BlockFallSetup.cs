@@ -90,7 +90,7 @@ namespace BlockFall.Editor
             EditorSceneManager.OpenScene(MenuScene);
             Debug.Log("[BlockFall] Apply Everything done. Press Play from MainMenu. " +
                       "Drop zone 11x0.95=10.45 wide, zones at x=+/-6.6, spawnY 8.2, " +
-                      "camera 18.0x10.125 focus y 4.8125. " +
+                      "camera 15.2x8.55 focus y 4.2, companions x=+/-6.75. " +
                       "Expansion systems wired (sectors, boss, enemies, " +
                       "upgrades, equipment, co-op).");
             // No popup: confirmation goes to the Console log only (above).
@@ -147,8 +147,8 @@ namespace BlockFall.Editor
             if (cam != null)
             {
                 cam.orthographic = true;
-                cam.orthographicSize = 4.5f; // 16x9 arena framing, matches GameScene
-                cam.transform.position = new Vector3(0f, 4.35f, -10f);
+                cam.orthographicSize = 4.275f; // 15.2x8.55 arena framing, matches GameScene
+                cam.transform.position = new Vector3(0f, 4.2f, -10f);
                 cam.backgroundColor = new Color(0.10f, 0.13f, 0.19f);
                 SharpenCamera(cam);
             }
@@ -187,9 +187,9 @@ namespace BlockFall.Editor
             CameraFitter fitter = Object.FindFirstObjectByType<CameraFitter>();
             if (fitter != null)
             {
-                fitter.designWidth = 16.0f;
-                fitter.designHeight = 9.0f;
-                fitter.focusPoint = new Vector2(0f, 4.35f);
+                fitter.designWidth = 15.2f;
+                fitter.designHeight = 8.55f;
+                fitter.focusPoint = new Vector2(0f, 4.2f);
                 EditorUtility.SetDirty(fitter);
             }
             Camera cam = Camera.main;
@@ -220,8 +220,8 @@ namespace BlockFall.Editor
             }
 
             // Delivery zones: centred +/-6.6, ~2.2 wide, visuals resized.
-            PlaceZone("LeftZone", -6.6f);
-            PlaceZone("RightZone", 6.6f);
+            PlaceZone("LeftZone", -6.75f);
+            PlaceZone("RightZone", 6.75f);
 
             // Player: Sorter visual + animator + status + interactor.
             GameObject player = GameObject.FindGameObjectWithTag("Player");
@@ -276,7 +276,7 @@ namespace BlockFall.Editor
             GameObject bg = new GameObject("BF_Background");
             WarehouseBackground warehouse = bg.AddComponent<WarehouseBackground>();
             warehouse.showZonePads = true;
-            warehouse.zoneCenterX = 6.6f;
+            warehouse.zoneCenterX = 6.75f;
             warehouse.zoneWidth = 2.2f;
             warehouse.dropZoneHalfWidth = 5.225f;
 
@@ -285,14 +285,14 @@ namespace BlockFall.Editor
             // Companions stand just behind/outside their zone pads (z = 0.55)
             // so the player delivers in front of them, angled toward centre.
             GameObject rusty = new GameObject("BF_Rusty");
-            rusty.transform.position = new Vector3(-7.50f, 0.15f, 0.55f);
+            rusty.transform.position = new Vector3(-6.75f, 0.15f, 0.55f);
             rusty.transform.rotation = Quaternion.Euler(0f, -16f, 0f);
             rusty.AddComponent<RustyVisualBuilder>();
             rusty.AddComponent<CompanionAnimator>();
             rusty.AddComponent<RustyCompanion>();
 
             GameObject bolts = new GameObject("BF_Bolts");
-            bolts.transform.position = new Vector3(7.50f, 0.15f, 0.55f);
+            bolts.transform.position = new Vector3(6.75f, 0.15f, 0.55f);
             bolts.transform.rotation = Quaternion.Euler(0f, 16f, 0f);
             bolts.AddComponent<BoltsVisualBuilder>();
             bolts.AddComponent<CompanionAnimator>();

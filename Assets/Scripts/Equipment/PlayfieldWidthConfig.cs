@@ -60,12 +60,12 @@ namespace BlockFall.Equipment
         /// <summary>Camera design width: playfield plus aprons of
         /// breathing space. Base: 10.45 + 7.55 = 18.0 (screen half-
         /// width 9.0 vs player clamp 7.825, zone outer edge 7.7).</summary>
-        public static float DesignWidth { get { return Width + 5.55f; } } // 16.0 base: arena fills 16:9 frame
+        public static float DesignWidth { get { return Width + 4.75f; } } // 16.0 base: arena fills 16:9 frame
         /// <summary>Camera design height (18.0 x 10.125 = exact 16:9;
         /// view y -0.25..9.87 at FocusY — floor lip below, drone hull
         /// 9.0 / conveyor 9.08 / windows 9.7 inside the top).</summary>
-        public const float DesignHeight = 9.0f;
-        public const float FocusY = 4.35f;
+        public const float DesignHeight = 8.55f;
+        public const float FocusY = 4.2f;
 
         public static event Action Changed;
 

@@ -237,6 +237,7 @@ namespace BlockFall.Environment
                 BuildZonePad(zoneCenterX, BlockFallMaterials.IndustrialTeal, "BoltsPad");
             }
             BuildCompanionAlcoves();
+            BuildBoundaryWalls();
             BuildWallDetail();
             BuildDust();
             BuildConeDust();
@@ -493,10 +494,11 @@ namespace BlockFall.Environment
         }
 
         // Framed side work-alcoves behind Rusty/Bolts (Gemini Phase 3):
-        // I-beam columns at x=+/-5.45 framing the drop zone, shelving
-        // + stacked crates filling x=+/-6.6..8.2, bay status lights
-        // (amber Rusty / teal Bolts), diagonal dust-light cones.
-        // Zero flat empty void behind the companions.
+        // I-beam columns at x=+/-5.45 framing the drop zone, bay status
+        // lights (amber Rusty / teal Bolts), diagonal dust-light cones.
+        // No shelving/crate stack behind the companions (x=+/-6.75):
+        // the filled brown crate quad read as a flat block behind them,
+        // so the alcove stays open to the side wall/racking.
         void BuildCompanionAlcoves()
         {
             foreach (float s in new[] { -1f, 1f })
@@ -515,26 +517,6 @@ namespace BlockFall.Environment
                     new Vector3(0.20f, 0.55f, 0.06f), bay);
                 Sphere(midLayer, "AlcoveBayLamp", new Vector3(s * 7.4f, 8.35f, -0.5f),
                     new Vector3(0.34f, 0.22f, 0.22f), bay);
-                // Shelving uprights + beams behind the companion.
-                foreach (float ux in new[] { 6.6f, 7.4f, 8.2f })
-                    Box(midLayer, "AlcoveUpright", new Vector3(s * ux, 3.6f, 0.2f),
-                        new Vector3(0.14f, 7.2f, 0.24f), BlockFallMaterials.SteelDawn);
-                Color[] crateCols = {
-                    new Color(0.42f, 0.33f, 0.22f), new Color(0.27f, 0.38f, 0.44f),
-                    new Color(0.46f, 0.30f, 0.21f), new Color(0.32f, 0.42f, 0.30f) };
-                int ci = s < 0f ? 0 : 2;
-                foreach (float by in new[] { 1.55f, 3.15f, 4.75f, 6.35f })
-                {
-                    Box(midLayer, "AlcoveShelfBeam", new Vector3(s * 7.4f, by, 0.05f),
-                        new Vector3(1.85f, 0.13f, 0.30f), bay);
-                    foreach (float cx in new[] { 6.95f, 7.85f })
-                    {
-                        Box(midLayer, "AlcoveCrate", new Vector3(s * cx, by + 0.48f, 0.15f),
-                            new Vector3(0.72f, 0.82f, 0.40f), crateCols[ci++ % crateCols.Length]);
-                        Box(midLayer, "AlcoveCrateLabel", new Vector3(s * cx, by + 0.48f, -0.08f),
-                            new Vector3(0.34f, 0.20f, 0.04f), new Color(0.72f, 0.70f, 0.62f));
-                    }
-                }
                 // Diagonal dust-light cone from the bay lamp.
                 Material cone = BlockFallMaterials.MakeTransparent(
                     new Color(bay.r, bay.g, bay.b, 0.07f));
@@ -542,6 +524,29 @@ namespace BlockFall.Environment
                     new Vector3(s * 7.15f, 5.4f, 0.4f),
                     new Vector3(1.5f, 6.2f, 0.05f), cone);
                 dustCone.localRotation = Quaternion.Euler(0f, 0f, s * 7f);
+            }
+        }
+
+        // Boundary walls at the frame edges (x=+/-7.6, the 15.2-wide
+        // design rect half-width): dark steel columns centred on the
+        // edge so the inner half (from +/-7.42) is in frame, clear of
+        // the companions at +/-6.75, with diagonal hazard stripes down
+        // the inner face marking the playfield limit.
+        void BuildBoundaryWalls()
+        {
+            foreach (float s in new[] { -1f, 1f })
+            {
+                Box(midLayer, "BoundaryWall", new Vector3(s * 7.6f, 4.2f, -0.4f),
+                    new Vector3(0.36f, 8.55f, 0.34f), BlockFallMaterials.SteelNight);
+                Box(midLayer, "BoundaryWallFace", new Vector3(s * 7.6f, 4.2f, -0.60f),
+                    new Vector3(0.24f, 8.55f, 0.06f), BlockFallMaterials.SteelDawn);
+                for (int i = 0; i < 11; i++)
+                {
+                    Transform stripe = Box(midLayer, "BoundaryHazardStripe",
+                        new Vector3(s * 7.6f, 0.45f + i * 0.78f, -0.66f),
+                        new Vector3(0.34f, 0.16f, 0.04f), Stripe);
+                    stripe.localRotation = Quaternion.Euler(0f, 0f, s * 45f);
+                }
             }
         }
 

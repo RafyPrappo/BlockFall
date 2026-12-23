@@ -32,7 +32,7 @@ namespace BlockFall.Character
 
         [Header("Feel")]
         public float runLeanDegrees = 10f;
-        public float limbSwingDegrees = 34f;
+        public float limbSwingDegrees = 34f; // hip swing amplitude: hip = sin(phase) * 34
         public float blinkInterval = 3.2f;
 
         SorterVisualBuilder visual;
@@ -51,10 +51,10 @@ namespace BlockFall.Character
         bool aiming;
         float climbPhase;   // alternating reach cycle while climbing
         float runDistance;  // metres travelled: run frames keyed to ground speed, feet never slide
-        float stridePhase;  // 0..1 distance-driven cycle (strideLength 1.6m)
+        float stridePhase;  // 0..1 distance-driven cycle (strideLength 1.55m)
         float dampedRun;    // SmoothDamp swing amount: no snap to idle
         float dampedRunVel;
-        const float StrideLength = 1.6f;
+        const float StrideLength = 1.55f;
         float measuredSpeedX;
 
         // One-shot timers: <0 = inactive, else seconds elapsed.
@@ -245,16 +245,38 @@ namespace BlockFall.Character
             float leanZ = 0f;
             float armSwing = 0f;
             float legSwing = 0f;
+            float kneeLz = 0f;   // knee bend (negative Z = shin trails back)
+            float kneeRz = 0f;
+            float elbowLz = 0f;  // elbow flex (positive Z = forearm forward)
+            float elbowRz = 0f;
             float headTiltZ = 0f;
             float headOffsetY = 0f;
             float armPoseZ = 8f; // relaxed arms slightly out
 
             if (grounded && dampedRun > 0.02f)
             {
-                // Pelvis bob 2x stride, lean -8deg unloaded / -4deg carrying.
-                legSwing = Mathf.Sin(runPhase) * limbSwingDegrees * dampedRun;
-                armSwing = Mathf.Sin(runPhase) * limbSwingDegrees * 0.8f * dampedRun;
-                bodyBobY = Mathf.Abs(Mathf.Sin(runPhase)) * 0.08f * dampedRun;
+                // 2-bone gait: hip = sin(phase)*34 (limbSwingDegrees),
+                // knee = -max(0,-cos(phase))*52, right leg half a cycle
+                // out of phase. Pelvis bob 2x stride, lean -8deg
+                // unloaded / -4deg carrying.
+                float sinPhase = Mathf.Sin(runPhase);
+                float cosPhase = Mathf.Cos(runPhase);
+                legSwing = sinPhase * limbSwingDegrees * dampedRun;
+                kneeLz = -Mathf.Max(0f, -cosPhase) * 52f * dampedRun;
+                kneeRz = -Mathf.Max(0f, cosPhase) * 52f * dampedRun;
+                // Arms swing opposite the same-side leg (contralateral);
+                // elbows carry a base flex and fold further as that
+                // arm comes forward. Carrying keeps elbows straight so
+                // the box pose below is untouched.
+                armSwing = sinPhase * limbSwingDegrees * 0.8f * dampedRun;
+                bool handsFree = !carrying
+                    && !(interactor != null && interactor.IsCarrying);
+                if (handsFree)
+                {
+                    elbowLz = (16f + 24f * Mathf.Max(0f, -sinPhase)) * dampedRun;
+                    elbowRz = (16f + 24f * Mathf.Max(0f, sinPhase)) * dampedRun;
+                }
+                bodyBobY = Mathf.Abs(sinPhase) * 0.08f * dampedRun;
                 bool isCarrying = carrying || (interactor != null && interactor.IsCarrying);
                 leanZ = -(isCarrying ? 4f : 8f) * dampedRun;
                 headTiltZ = Mathf.Sin(runPhase * 2f) * 3f * dampedRun;
@@ -273,18 +295,23 @@ namespace BlockFall.Character
             {
                 if (vel.y > 1f)
                 {
-                    // Rising: stretch, arms up, legs trail.
+                    // Rising: stretch, arms up, legs trail, knees bent.
                     bodySquashY = 1.10f;
                     bodyStretchX = 0.94f;
                     armPoseZ = 150f;
                     legSwing = 18f;
+                    kneeLz = -26f;
+                    kneeRz = -40f;
                 }
                 else
                 {
-                    // Falling: arms windmill out, legs split, slight crouch anticipation.
+                    // Falling: arms windmill out, legs split, knees
+                    // soft for the landing, slight crouch anticipation.
                     bodySquashY = 0.97f;
                     armPoseZ = 95f + Mathf.Sin(time * 14f) * 18f;
                     legSwing = 30f;
+                    kneeLz = -20f;
+                    kneeRz = -32f;
                     headOffsetY = -0.03f;
                 }
             }
@@ -295,6 +322,8 @@ namespace BlockFall.Character
                 bodyStretchX = 1.12f;
                 headOffsetY = -0.06f;
                 armPoseZ = 28f;
+                kneeLz = -42f;
+                kneeRz = -42f;
             }
 
             // Wall-slide: pressed to the stack, gripping hand up, feet
@@ -306,6 +335,8 @@ namespace BlockFall.Character
                 leanZ = 14f;               // away from facing/wall side
                 armPoseZ = 158f;
                 legSwing = 34f;
+                kneeLz = -30f;
+                kneeRz = -18f;
                 headOffsetY = 0.03f;
                 headTiltZ = -8f;
             }
@@ -331,6 +362,8 @@ namespace BlockFall.Character
                 leanZ = 0f;
                 armPoseZ = 172f;
                 legSwing = 4f;
+                kneeLz = -58f;
+                kneeRz = -58f;
                 headOffsetY = -0.05f;
             }
             else if (poundRecovering && grounded)
@@ -338,6 +371,8 @@ namespace BlockFall.Character
                 bodySquashY = 0.62f;
                 bodyStretchX = 1.18f;
                 armPoseZ = 36f;
+                kneeLz = -46f;
+                kneeRz = -46f;
                 headOffsetY = -0.08f;
             }
 
@@ -379,7 +414,9 @@ namespace BlockFall.Character
             }
             else
             {
-                armLz = armPoseZ + armSwing;
+                // Opposite the same-side leg: left arm forward when the
+                // right leg is, and vice versa.
+                armLz = armPoseZ - armSwing;
                 armRz = -armPoseZ + armSwing;
             }
 
@@ -388,10 +425,13 @@ namespace BlockFall.Character
             if (!grounded) { legLz = legSwing; legRz = -legSwing * 0.6f; }
             if (climbing)
             {
-                // Feet braced on the face, stepping opposite the arms.
+                // Feet braced on the face, stepping opposite the arms,
+                // knees bent into the face.
                 float step = Mathf.Cos(climbPhase) * 28f;
                 legLz = mantling ? 44f : 26f + step;
                 legRz = mantling ? -20f : -(26f - step);
+                kneeLz = mantling ? -52f : -34f - Mathf.Max(0f, step) * 0.5f;
+                kneeRz = mantling ? -30f : -34f - Mathf.Max(0f, -step) * 0.5f;
             }
 
             // ---- one-shots (additive on top) ----
@@ -466,6 +506,8 @@ namespace BlockFall.Character
                 armRz = Mathf.Lerp(armRz, 42f, k);
                 legLz = Mathf.Lerp(legLz, 38f, k);
                 legRz = Mathf.Lerp(legRz, -14f, k);
+                kneeLz = Mathf.Lerp(kneeLz, -18f, k);
+                kneeRz = Mathf.Lerp(kneeRz, -64f, k); // trailing leg folds
                 hatWobbleZ += -10f * k;
             }
 
@@ -482,6 +524,10 @@ namespace BlockFall.Character
                 armRz = Mathf.Lerp(armRz, -150f, tuck);
                 legLz = Mathf.Lerp(legLz, 42f, tuck);
                 legRz = Mathf.Lerp(legRz, -42f, tuck);
+                kneeLz = Mathf.Lerp(kneeLz, -66f, tuck);
+                kneeRz = Mathf.Lerp(kneeRz, -66f, tuck);
+                elbowLz = Mathf.Lerp(elbowLz, 48f, tuck);
+                elbowRz = Mathf.Lerp(elbowRz, 48f, tuck);
             }
 
             // Pound impact: deep crater squash, arms thrown wide.
@@ -515,8 +561,16 @@ namespace BlockFall.Character
 
             visual.ArmL.localRotation = Quaternion.Euler(0f, 0f, armLz);
             visual.ArmR.localRotation = Quaternion.Euler(0f, 0f, armRz);
+            if (visual.ElbowL != null)
+                visual.ElbowL.localRotation = Quaternion.Euler(0f, 0f, elbowLz);
+            if (visual.ElbowR != null)
+                visual.ElbowR.localRotation = Quaternion.Euler(0f, 0f, elbowRz);
             visual.LegL.localRotation = Quaternion.Euler(0f, 0f, legLz);
             visual.LegR.localRotation = Quaternion.Euler(0f, 0f, legRz);
+            if (visual.KneeL != null)
+                visual.KneeL.localRotation = Quaternion.Euler(0f, 0f, kneeLz);
+            if (visual.KneeR != null)
+                visual.KneeR.localRotation = Quaternion.Euler(0f, 0f, kneeRz);
 
             float eyeScaleY = 1f - blinkAmount * 0.9f;
             visual.EyeL.localScale = new Vector3(1f, eyeScaleY, 1f);
@@ -549,7 +603,7 @@ namespace BlockFall.Character
                 frame = dampedRun > 0.12f
                     ? 25 + Mathf.FloorToInt(stridePhase * 8f) % 8 : 21;
             else if (dampedRun > 0.12f)
-                // 8 frames per 1.6m stridePhase, same as carry-walk.
+                // 8 frames per 1.55m stridePhase, same as carry-walk.
                 frame = 4 + Mathf.FloorToInt(stridePhase * 8f) % 8;
             else
                 frame = (int)(time * 2f) % 4;

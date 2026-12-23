@@ -53,7 +53,7 @@ namespace BlockFall.UI
         Text scoreText, gearsText, stageText, carriedText, comboText;
         Image stageFill;
         GameObject pausePanel, gameOverPanel;
-        Text gameOverStats;
+        Text[] statValues; // game-over stat table, value column
         Button resumeButton, restartButton;
         PlayerHealth health;
         PlayerInteractor interactor;
@@ -328,7 +328,7 @@ namespace BlockFall.UI
             bool over = gm != null && gm.IsGameOver;
             if (pausePanel != null) pausePanel.SetActive(paused && !over);
             if (gameOverPanel != null) gameOverPanel.SetActive(over);
-            if (over && gameOverStats != null && gm != null)
+            if (over && statValues != null && gm != null)
             {
                 // Full run stats snapshot from FeelDirector (captured in
                 // GameManager.GameOver before this refresh); fall back to
@@ -337,7 +337,18 @@ namespace BlockFall.UI
                 RunStats stats = director != null && director.HasStats
                     ? director.LastStats
                     : FeelDirector.Ensure().CaptureStats();
-                gameOverStats.text = stats.Format();
+                int total = Mathf.FloorToInt(stats.TimeSeconds);
+                string[] values =
+                {
+                    stats.Score.ToString(), stats.Gears.ToString(),
+                    stats.Stage.ToString(),
+                    (total / 60) + ":" + (total % 60).ToString("00"),
+                    stats.Deliveries.ToString(), stats.BestCombo.ToString(),
+                    stats.Catches.ToString(), stats.Headbutts.ToString(),
+                    stats.NearMisses.ToString(),
+                };
+                for (int i = 0; i < statValues.Length; i++)
+                    statValues[i].text = values[i];
             }
             if (over) BlockFallUI.SelectFirst(restartButton);
             else if (paused) BlockFallUI.SelectFirst(resumeButton);
@@ -502,7 +513,7 @@ namespace BlockFall.UI
             // Pause button, separate, same height/top as the pills.
             BlockFallUI.ChunkyButton(root, "PauseButton", "II", tr,
                 new Vector2(-66f, -66f), new Vector2(68f, 68f),
-                new Color(0.22f, 0.28f, 0.38f, 0.92f),
+                BlockFallUI.Secondary,
                 () => { if (GameManager.Instance != null) GameManager.Instance.TogglePause(); },
                 28);
 
@@ -585,8 +596,8 @@ namespace BlockFall.UI
             dim.raycastTarget = true;
         }
 
-        // Pause and game-over cards share one grid: 680 wide, 32px
-        // padding, 440x76 buttons with 16px gaps.
+        // Pause and game-over cards share one grid: 680 wide,
+        // 440x52 buttons with 12px gaps.
         GameObject BuildPanel(Transform root, string name, string title,
             Vector2 centre, out Button firstButton)
         {
@@ -597,11 +608,11 @@ namespace BlockFall.UI
             rt.offsetMin = Vector2.zero; rt.offsetMax = Vector2.zero;
             MakeDim(panel.transform, new Color(0.04f, 0.06f, 0.09f, 0.72f));
             BlockFallUI.Card(panel.transform, "Card",
-                centre, Vector2.zero, new Vector2(680f, 412f));
+                centre, Vector2.zero, new Vector2(680f, 340f));
             BlockFallUI.Label(panel.transform, "Title", title, 54, BlockFallUI.Cream,
-                centre, new Vector2(0f, 142f), new Vector2(600f, 64f));
+                centre, new Vector2(0f, 106f), new Vector2(600f, 64f));
             firstButton = BlockFallUI.ChunkyButton(panel.transform, "ResumeButton",
-                "RESUME", centre, new Vector2(0f, 48f), new Vector2(440f, 76f),
+                "RESUME", centre, new Vector2(0f, 12f), new Vector2(440f, 52f),
                 BlockFallUI.Accent,
                 () => { if (GameManager.Instance != null) GameManager.Instance.SetPaused(false); }, 38);
             Button restartBtn = BlockFallUI.SecondaryButton(panel.transform, "RestartButton", "RESTART",
@@ -622,24 +633,58 @@ namespace BlockFall.UI
             rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one;
             rt.offsetMin = Vector2.zero; rt.offsetMax = Vector2.zero;
             MakeDim(panel.transform, new Color(0.10f, 0.04f, 0.05f, 0.78f));
+            // Flat card, no red accent line. Grid (card 680x668):
+            // title 270, sub 212, stat table centre 6 (616x336),
+            // buttons 52 high / 12 gap at -212 / -276, 32 margins.
             BlockFallUI.Card(panel.transform, "Card",
-                centre, Vector2.zero, new Vector2(680f, 528f),
-                BlockFallUI.CardBg, new Color(1f, 0.42f, 0.32f));
+                centre, Vector2.zero, new Vector2(680f, 668f));
             BlockFallUI.Label(panel.transform, "Title", "SHIFT OVER", 60,
-                new Color(1f, 0.45f, 0.40f), centre, new Vector2(0f, 200f),
+                new Color(1f, 0.45f, 0.40f), centre, new Vector2(0f, 270f),
                 new Vector2(600f, 64f));
             MakeLabel(panel.transform, "Sub", "The Optimizer wins this round.",
-                28, BlockFallUI.Dim, centre, new Vector2(0f, 146f),
+                28, BlockFallUI.Dim, centre, new Vector2(0f, 212f),
                 new Vector2(600f, 36f));
-            gameOverStats = MakeLabel(panel.transform, "Stats", "", 26,
-                BlockFallUI.Cream, centre, new Vector2(0f, 36f),
-                new Vector2(620f, 144f));
+
+            // Two-column stat table: #101521 ground, 24px padding,
+            // 32px rows, labels #8B9BB4 left, values #F7F9FC right.
+            Image table = BlockFallUI.PanelImage(panel.transform, "StatTable",
+                BlockFallUI.StatBg, centre, new Vector2(0f, 6f),
+                new Vector2(616f, 336f));
+            table.raycastTarget = false;
+            string[] statLabels =
+            {
+                "Score", "Gears", "Stage reached", "Survived",
+                "Deliveries", "Best combo", "Catches", "Headbutts",
+                "Near misses",
+            };
+            statValues = new Text[statLabels.Length];
+            for (int i = 0; i < statLabels.Length; i++)
+            {
+                // Table-local: first row centre 128 (24 pad + 16),
+                // 32px pitch; columns inset 24px from table edges.
+                float rowY = 128f - i * 32f;
+                if (i > 0)
+                {
+                    Image divider = MakeRect(table.transform,
+                        "StatDivider" + i, BlockFallUI.Secondary, centre,
+                        new Vector2(0f, rowY + 16f), new Vector2(568f, 1f));
+                    divider.raycastTarget = false;
+                }
+                MakeLabel(table.transform, "StatLabel" + i, statLabels[i],
+                    24, BlockFallUI.Dim, centre, new Vector2(-104f, rowY),
+                    new Vector2(360f, 32f), TextAnchor.MiddleLeft);
+                statValues[i] = MakeLabel(table.transform, "StatValue" + i,
+                    "-", 24, BlockFallUI.Cream, centre,
+                    new Vector2(184f, rowY), new Vector2(200f, 32f),
+                    TextAnchor.MiddleRight);
+            }
+
             restartButton = BlockFallUI.ChunkyButton(panel.transform, "RestartButton",
-                "RETRY SHIFT", centre, new Vector2(0f, -98f), new Vector2(440f, 76f),
+                "RETRY SHIFT", centre, new Vector2(0f, -212f), new Vector2(440f, 52f),
                 BlockFallUI.Accent,
                 () => { if (GameManager.Instance != null) GameManager.Instance.Restart(); }, 38);
             Button menuBtn = BlockFallUI.SecondaryButton(panel.transform, "MenuButton", "MAIN MENU",
-                centre, new Vector2(0f, -190f), new Vector2(440f, 76f),
+                centre, new Vector2(0f, -276f), new Vector2(440f, 52f),
                 () => { if (GameManager.Instance != null) GameManager.Instance.GoToMenu(); }, 38);
             BlockFallUI.WireVertical(restartButton, menuBtn);
             return panel;

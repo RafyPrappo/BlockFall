@@ -28,9 +28,10 @@ namespace BlockFall.UI
         public static readonly Color Danger = Hex("#E71D36");       // hazard crimson
         public static readonly Color Border = Hex("#38445E");
         public static readonly Color AccentBlue = Teal;
-        public static readonly Color Cream = Hex("#F2F5FA");        // primary text
-        public static readonly Color Dim = Hex("#9AA7BD");          // secondary text
-        public static readonly Color Secondary = Hex("#232C42");
+        public static readonly Color Cream = Hex("#F7F9FC");        // primary text / stat values
+        public static readonly Color Dim = Hex("#8B9BB4");          // secondary text / stat labels
+        public static readonly Color Secondary = Hex("#1E2738");    // secondary button fill
+        public static readonly Color StatBg = Hex("#101521");       // stat table background
         public static readonly Color CardBg = Panel;
         public static readonly Color CardBorder = Border;
         public static readonly Color Gold = Accent;
@@ -52,30 +53,21 @@ namespace BlockFall.UI
             get
             {
                 if (roundedSprite != null) return roundedSprite;
-                // Chamfered industrial plate: 8px bevel top-left +
-                // bottom-right, 6px radius on the other corners.
-                const int size = 64, radius = 6, chamfer = 8;
+                // Clean flat plate: uniform 8px radius on every
+                // corner, signed-distance anti-aliasing (no chamfer,
+                // no jagged diagonal edges).
+                const int size = 64, radius = 8;
                 Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+                float half = size * 0.5f;
                 for (int y = 0; y < size; y++)
                     for (int x = 0; x < size; x++)
                     {
-                        // texture y=0 is bottom: TL chamfer = high y, low x
-                        float a = 1f;
-                        int tl = (chamfer - x) + (y - (size - 1 - chamfer));
-                        if (x < chamfer && y > size - 1 - chamfer)
-                            a = Mathf.Clamp01(chamfer - tl + 0.5f);
-                        int br = (x - (size - 1 - chamfer)) + (chamfer - y);
-                        if (x > size - 1 - chamfer && y < chamfer)
-                            a = Mathf.Min(a, Mathf.Clamp01(chamfer - br + 0.5f));
-                        int dx = Mathf.Max(radius - x, x - (size - 1 - radius), 0);
-                        int dy = Mathf.Max(radius - y, y - (size - 1 - radius), 0);
-                        // only round TR/BL corners
-                        if ((x > size - 1 - radius && y > size - 1 - radius) ||
-                            (x < radius && y < radius))
-                        {
-                            float d = Mathf.Sqrt(dx * dx + dy * dy);
-                            a = Mathf.Min(a, Mathf.Clamp01(radius - d + 0.5f));
-                        }
+                        float qx = Mathf.Abs(x + 0.5f - half) - (half - radius);
+                        float qy = Mathf.Abs(y + 0.5f - half) - (half - radius);
+                        float d = Mathf.Sqrt(Mathf.Max(qx, 0f) * Mathf.Max(qx, 0f)
+                                           + Mathf.Max(qy, 0f) * Mathf.Max(qy, 0f))
+                                + Mathf.Min(Mathf.Max(qx, qy), 0f) - radius;
+                        float a = Mathf.Clamp01(0.5f - d);
                         tex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
                     }
                 tex.Apply();
@@ -84,6 +76,49 @@ namespace BlockFall.UI
                     new Vector4(radius, radius, radius, radius));
                 return roundedSprite;
             }
+        }
+
+        static readonly System.Collections.Generic.Dictionary<int, Sprite> frameSprites =
+            new System.Collections.Generic.Dictionary<int, Sprite>();
+
+        /// <summary>Rounded-rect outline sprite (transparent centre),
+        /// sliced so the ring stays exactly `thickness` px on every
+        /// edge at any button size. Drawn over the fill as the border;
+        /// the root Image remains the fill other screens recolour.</summary>
+        static Sprite FrameSprite(int thickness)
+        {
+            if (frameSprites.TryGetValue(thickness, out Sprite cached))
+                return cached;
+            const int size = 64, radius = 8;
+            Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            float half = size * 0.5f;
+            float innerRadius = Mathf.Max(0f, radius - thickness);
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    float qx = Mathf.Abs(x + 0.5f - half) - (half - radius);
+                    float qy = Mathf.Abs(y + 0.5f - half) - (half - radius);
+                    float dOuter = Mathf.Sqrt(Mathf.Max(qx, 0f) * Mathf.Max(qx, 0f)
+                                            + Mathf.Max(qy, 0f) * Mathf.Max(qy, 0f))
+                                 + Mathf.Min(Mathf.Max(qx, qy), 0f) - radius;
+                    float ix = Mathf.Abs(x + 0.5f - half)
+                             - (half - thickness - innerRadius);
+                    float iy = Mathf.Abs(y + 0.5f - half)
+                             - (half - thickness - innerRadius);
+                    float dInner = Mathf.Sqrt(Mathf.Max(ix, 0f) * Mathf.Max(ix, 0f)
+                                            + Mathf.Max(iy, 0f) * Mathf.Max(iy, 0f))
+                                 + Mathf.Min(Mathf.Max(ix, iy), 0f) - innerRadius;
+                    float a = Mathf.Clamp01(0.5f - dOuter)
+                            * Mathf.Clamp01(0.5f + dInner);
+                    tex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+                }
+            tex.Apply();
+            int border = radius + thickness;
+            Sprite sprite = Sprite.Create(tex, new Rect(0, 0, size, size),
+                new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect,
+                new Vector4(border, border, border, border));
+            frameSprites[thickness] = sprite;
+            return sprite;
         }
 
         public static Canvas MakeCanvas(string name, int sortingOrder = 10)
@@ -200,8 +235,8 @@ namespace BlockFall.UI
             return dim;
         }
 
-        /// <summary>Modern card: subtle 2px border peeking around a
-        /// rounded panel, plus a short accent bar along the top edge.
+        /// <summary>Flat card: subtle 2px border peeking around a
+        /// rounded panel, no accent stripe.
         /// Returns the panel Image; add content as siblings positioned
         /// in the parent's coordinates (or as children, centred).</summary>
         public static Image Card(Transform parent, string name, Vector2 anchor,
@@ -218,11 +253,9 @@ namespace BlockFall.UI
             border.raycastTarget = false;
             Image card = PanelImage(parent, name, fill, anchor, pos, size);
             card.raycastTarget = false;
-            Image bar = PanelImage(card.transform, "TopAccent", accent,
-                new Vector2(0.5f, 0.5f),
-                new Vector2(0f, size.y * 0.5f - 7f),
-                new Vector2(Mathf.Max(40f, size.x - 72f), 5f));
-            bar.raycastTarget = false;
+            // Flat card: no top accent bar / stripe (accent kept
+            // in the signature for existing callers).
+            _ = accent;
             return card;
         }
 
@@ -251,68 +284,66 @@ namespace BlockFall.UI
                 Secondary, onClick, fontSize);
         }
 
-        /// <summary>Chunky button: hover/select scales up + brightens.</summary>
+        /// <summary>Clean flat button: solid fill, no stripe, no
+        /// chevron, no outline graphic. Primary (amber) gets dark
+        /// text; secondary is #1E2738 with a #38445E border.
+        /// Hover/selected: 3px amber border + 1.04 scale. Root Image
+        /// is the fill (other screens recolour it); the border is a
+        /// sliced frame sprite over it.</summary>
         public static Button ChunkyButton(Transform parent, string name, string label,
             Vector2 anchor, Vector2 pos, Vector2 size, Color baseColor, UnityAction onClick,
             int fontSize = 40)
         {
+            bool primary = baseColor == Accent || baseColor == Gold;
             Image img = PanelImage(parent, name, baseColor, anchor, pos, size);
-            Image edge = PanelImage(img.transform, "EdgeBar",
-                baseColor == Accent ? Cream : Accent, new Vector2(0.5f, 0.5f),
-                new Vector2(-size.x * 0.5f + 5f, 0f), new Vector2(6f, size.y - 14f));
-            edge.raycastTarget = false;
+            Image frame = PanelImage(img.transform, "Border",
+                primary ? Accent : Border, new Vector2(0.5f, 0.5f),
+                Vector2.zero, size);
+            frame.sprite = FrameSprite(2);
+            frame.raycastTarget = false;
             Button btn = img.gameObject.AddComponent<Button>();
             btn.targetGraphic = img;
             ColorBlock colors = btn.colors;
             colors.normalColor = Color.white;
-            colors.highlightedColor = new Color(1.15f, 1.15f, 1.15f);
-            colors.selectedColor = new Color(1.15f, 1.15f, 1.15f);
-            colors.pressedColor = new Color(0.85f, 0.85f, 0.85f);
+            colors.highlightedColor = new Color(1.12f, 1.12f, 1.12f);
+            colors.selectedColor = new Color(1.12f, 1.12f, 1.12f);
+            colors.pressedColor = new Color(0.88f, 0.88f, 0.88f);
             colors.disabledColor = new Color(0.55f, 0.55f, 0.58f, 0.85f);
             colors.fadeDuration = 0.08f;
             btn.colors = colors;
-            // Every chunky button clicks (UI bus, throttled in AudioManager
+            // Every button clicks (UI bus, throttled in AudioManager
             // so pause-toggle + button in the same frame don't double).
             btn.onClick.AddListener(() => BlockFall.Audio.AudioManager.UiClick());
             if (onClick != null) btn.onClick.AddListener(onClick);
 
             // Inset + wrapping label: long text can never spill past
             // the button edge onto a neighbouring control.
-            WrappedLabel(img.transform, "Label", label, fontSize,
-                baseColor == Accent || baseColor == Gold ? Ink : Cream,
+            Text labelText = WrappedLabel(img.transform, "Label", label, fontSize,
+                primary ? Ink : Cream,
                 new Vector2(0.5f, 0.5f), Vector2.zero,
                 new Vector2(size.x - 28f, size.y - 10f),
                 TextAnchor.MiddleCenter, FontStyle.Bold);
+            Shadow labelShadow = labelText.GetComponent<Shadow>();
+            if (labelShadow != null) Object.Destroy(labelShadow);
 
-            // Focus ring: invisible until hovered/selected, then a
-            // bright accent outline + gentle scale (controller + mouse).
-            Outline outline = img.gameObject.AddComponent<Outline>();
-            outline.effectColor = new Color(Accent.r, Accent.g, Accent.b, 0f);
-            outline.effectDistance = new Vector2(3f, -3f);
             bool hovered = false, selected = false;
             System.Action refreshFocus = () =>
             {
                 bool focused = hovered || selected;
                 img.transform.localScale =
-                    Vector3.one * (focused ? 1.06f : 1f); // spec focus spring scale
-                outline.effectColor = new Color(Accent.r, Accent.g, Accent.b,
-                    focused ? 0.95f : 0f);
+                    Vector3.one * (focused ? 1.04f : 1f);
+                frame.sprite = FrameSprite(focused ? 3 : 2);
+                frame.color = focused || primary ? Accent : Border;
             };
-            Text chevron = Label(img.transform, "Chevron", ">", 34,
-                Accent, new Vector2(0.5f, 0.5f),
-                new Vector2(-size.x * 0.5f + 26f, 0f), new Vector2(32f, size.y - 10f));
-            chevron.gameObject.SetActive(false);
-            System.Action refreshChevron = () =>
-                chevron.gameObject.SetActive(hovered || selected);
             EventTrigger trigger = img.gameObject.AddComponent<EventTrigger>();
             AddTrigger(trigger, EventTriggerType.PointerEnter,
-                () => { hovered = true; refreshFocus(); refreshChevron(); btn.Select(); });
+                () => { hovered = true; refreshFocus(); btn.Select(); });
             AddTrigger(trigger, EventTriggerType.PointerExit,
-                () => { hovered = false; refreshFocus(); refreshChevron(); });
+                () => { hovered = false; refreshFocus(); });
             AddTrigger(trigger, EventTriggerType.Select,
-                () => { selected = true; refreshFocus(); refreshChevron(); });
+                () => { selected = true; refreshFocus(); });
             AddTrigger(trigger, EventTriggerType.Deselect,
-                () => { selected = false; refreshFocus(); refreshChevron(); });
+                () => { selected = false; refreshFocus(); });
             return btn;
         }
 
@@ -364,19 +395,11 @@ namespace BlockFall.UI
             slider.onValueChanged.AddListener(v =>
                 pct.text = Mathf.RoundToInt(v * 100f) + "%");
 
-            // Same focus language as ChunkyButton: accent ring +
-            // brightened handle, held by hover OR selection.
-            Outline outline = rt.gameObject.AddComponent<Outline>();
-            outline.effectColor = new Color(Accent.r, Accent.g, Accent.b, 0f);
-            outline.effectDistance = new Vector2(3f, -3f);
+            // Flat focus language: brightened handle only, held by
+            // hover OR selection (no outline graphic).
             bool hovered = false, selected = false;
             System.Action refreshFocus = () =>
-            {
-                bool focused = hovered || selected;
-                outline.effectColor = new Color(Accent.r, Accent.g, Accent.b,
-                    focused ? 0.95f : 0f);
-                handleImg.color = focused ? Accent : Cream;
-            };
+                handleImg.color = hovered || selected ? Accent : Cream;
             EventTrigger trigger = rt.gameObject.AddComponent<EventTrigger>();
             AddTrigger(trigger, EventTriggerType.PointerEnter,
                 () => { hovered = true; refreshFocus(); slider.Select(); });
@@ -395,7 +418,7 @@ namespace BlockFall.UI
             Label(parent, name + "Label", label, 30, Cream, anchor,
                 pos + new Vector2(-260f, 0f), new Vector2(300f, 50f), TextAnchor.MiddleRight);
             Button btn = SecondaryButton(parent, name, valueText(), anchor,
-                pos + new Vector2(160f, 0f), new Vector2(500f, 60f),
+                pos + new Vector2(160f, 0f), new Vector2(500f, 52f),
                 null, 30);
             btn.onClick.AddListener(() =>
             {

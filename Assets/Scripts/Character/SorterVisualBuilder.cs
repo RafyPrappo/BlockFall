@@ -14,8 +14,12 @@ namespace BlockFall.Character
     /// sorter_*: vest weave, shirt fabric, denim, skin, hat, leather, plus
     /// a transparent face-detail overlay with stubble/cheek shading);
     /// flat palette colours remain the no-texture fallback. Proportions
-    /// changed around the animator's hard-coded pivots (HeadGroup y=1.24,
-    /// Hat y=0.46, feet-anchored Body) so SorterAnimator is untouched.
+    /// sit around the animator's hard-coded pivots (HeadGroup y=1.24,
+    /// Hat y=0.46, feet-anchored Body). Legs are 2-bone (hip y=0.74,
+    /// thigh 0.36, knee child at y=-0.36, shin + boot with toe +X) and
+    /// arms have elbow joints, so the run cycle bends instead of
+    /// swinging stiff limbs. The primitive rig is the default visual;
+    /// the generated sprite billboard is opt-in (useBillboard).
     /// A slightly larger dark backing silhouette behind the body gives an
     /// outline read against the busy warehouse.
     ///
@@ -46,6 +50,9 @@ namespace BlockFall.Character
         [Tooltip("Overall visual scale. 1 = fills the 2-unit capsule; 1.18 = smaller against the arena stage, feet stay planted.")]
         public float visualScale = 1.18f;
 
+        [Tooltip("If true, the generated sprite billboard replaces the primitive rig. Default off: the articulated rig stays visible.")]
+        public bool useBillboard = false;
+
         // Part references (filled in Awake, used by SorterAnimator).
         public Transform VisualRoot { get; private set; }
         public Transform Body { get; private set; }        // squash/stretch group (feet-anchored)
@@ -56,8 +63,12 @@ namespace BlockFall.Character
         public Transform EyeR { get; private set; }
         public Transform ArmL { get; private set; }        // pivot at shoulder
         public Transform ArmR { get; private set; }
-        public Transform LegL { get; private set; }        // pivot at hip
+        public Transform ElbowL { get; private set; }      // child of ArmL
+        public Transform ElbowR { get; private set; }      // child of ArmR
+        public Transform LegL { get; private set; }        // pivot at hip (y=0.74)
         public Transform LegR { get; private set; }
+        public Transform KneeL { get; private set; }       // child of LegL at (0,-0.36,0)
+        public Transform KneeR { get; private set; }       // child of LegR at (0,-0.36,0)
         public Renderer[] AllRenderers { get; private set; }
         public SpriteBillboard Billboard { get; private set; }
 
@@ -138,13 +149,17 @@ namespace BlockFall.Character
             AllRenderers = VisualRoot.GetComponentsInChildren<Renderer>();
             foreach (Renderer r in AllRenderers) r.sortingOrder = 100;
 
-            // Generated sprite billboard replaces the primitive rig
-            // (devastated look). Rig stays as fallback + animator target;
-            // shadow blobs live outside VisualRoot and stay visible.
-            Billboard = SpriteBillboard.Create(transform, "Sorter", "sorter",
-                33, 3.94f, -1.47f, -1.15f, 101);
-            if (Billboard != null)
-                foreach (Renderer r in AllRenderers) r.enabled = false;
+            // Opt-in only: generated sprite billboard replaces the
+            // primitive rig. Default (useBillboard=false) the rig
+            // stays visible and no billboard is created; shadow blobs
+            // live outside VisualRoot and stay visible either way.
+            if (useBillboard)
+            {
+                Billboard = SpriteBillboard.Create(transform, "Sorter", "sorter",
+                    33, 3.94f, -1.47f, -1.15f, 101);
+                if (Billboard != null)
+                    foreach (Renderer r in AllRenderers) r.enabled = false;
+            }
         }
 
         // Dark backing silhouette: same body plan, ~10% larger, pushed
@@ -152,13 +167,23 @@ namespace BlockFall.Character
         void BuildOutline()
         {
             Transform o = NewGroup("Outline", Body, new Vector3(0f, 0f, 0.10f));
-            // Outline legs parented to the swinging hips (z +0.10
-            // behind), not the static outline group: frozen outline
-            // legs were the 3D-fallback leg-split (Gemini Phase 1).
-            Part(PrimitiveType.Capsule, "OutlineLegL", LegL,
-                 new Vector3(0f, -0.36f, 0.10f), new Vector3(0.34f, 0.42f, 0.30f), matOutline);
-            Part(PrimitiveType.Capsule, "OutlineLegR", LegR,
-                 new Vector3(0f, -0.36f, 0.10f), new Vector3(0.34f, 0.42f, 0.30f), matOutline);
+            // Outline legs split at the knee and parented to the
+            // thigh/shin bones (z +0.10 behind), not the static
+            // outline group, so the outline bends with the leg:
+            // frozen outline legs were the 3D-fallback leg-split.
+            Part(PrimitiveType.Capsule, "OutlineThighL", LegL,
+                 new Vector3(0f, -0.18f, 0.10f), new Vector3(0.34f, 0.21f, 0.30f), matOutline);
+            Part(PrimitiveType.Capsule, "OutlineThighR", LegR,
+                 new Vector3(0f, -0.18f, 0.10f), new Vector3(0.34f, 0.21f, 0.30f), matOutline);
+            Part(PrimitiveType.Capsule, "OutlineShinL", KneeL,
+                 new Vector3(0f, -0.16f, 0.10f), new Vector3(0.31f, 0.20f, 0.30f), matOutline);
+            Part(PrimitiveType.Capsule, "OutlineShinR", KneeR,
+                 new Vector3(0f, -0.16f, 0.10f), new Vector3(0.31f, 0.20f, 0.30f), matOutline);
+            // Boot outline follows the shin so the +X toe keeps its ink edge.
+            Part(PrimitiveType.Cube, "OutlineBootL", KneeL,
+                 new Vector3(0.06f, -0.31f, 0.10f), new Vector3(0.50f, 0.22f, 0.30f), matOutline);
+            Part(PrimitiveType.Cube, "OutlineBootR", KneeR,
+                 new Vector3(0.06f, -0.31f, 0.10f), new Vector3(0.50f, 0.22f, 0.30f), matOutline);
             Part(PrimitiveType.Cube, "OutlineTorso", o,
                  new Vector3(0f, 0.99f, 0f), new Vector3(0.74f, 0.70f, 0.30f), matOutline);
             Part(PrimitiveType.Capsule, "OutlineArmL", o,
@@ -251,38 +276,56 @@ namespace BlockFall.Character
             // proportions). Legs swing around Z (side view).
             LegL = NewGroup("LegL", Body, new Vector3(-0.15f, 0.74f, 0f));
             LegR = NewGroup("LegR", Body, new Vector3(0.15f, 0.74f, 0f));
-            BuildOneLeg(LegL);
-            BuildOneLeg(LegR);
+            KneeL = BuildOneLeg(LegL, "KneeL");
+            KneeR = BuildOneLeg(LegR, "KneeR");
         }
 
-        void BuildOneLeg(Transform hip)
+        // 2-bone leg: thigh (0.36, hip -> knee) parented to the hip,
+        // shin + boot parented to the knee child at (0,-0.36,0), so
+        // SorterAnimator can bend the knee. Boot toe points +X (the
+        // facing/run direction; root scale flips it when facing left).
+        // Sole bottom: hip 0.74 - 0.36 (knee) - 0.38 = Body y=0.
+        Transform BuildOneLeg(Transform hip, string kneeName)
         {
-            // Navy pant leg (chunky capsule) + darker inner shading strip.
-            Part(PrimitiveType.Capsule, "PantLeg", hip,
-                 new Vector3(0f, -0.32f, 0f), new Vector3(0.27f, 0.36f, 0.27f), matPants);
-            Part(PrimitiveType.Cube, "PantShade", hip,
-                 new Vector3(0.085f, -0.34f, -0.11f), new Vector3(0.09f, 0.54f, 0.06f),
+            // Thigh: navy pant capsule + darker inner shading strip +
+            // cool rim down the right edge (same rig as the boxes).
+            Part(PrimitiveType.Capsule, "PantThigh", hip,
+                 new Vector3(0f, -0.18f, 0f), new Vector3(0.27f, 0.18f, 0.27f), matPants);
+            Part(PrimitiveType.Cube, "ThighShade", hip,
+                 new Vector3(0.085f, -0.18f, -0.11f), new Vector3(0.09f, 0.30f, 0.06f),
                  BlockFallMaterials.Make(BlockFallMaterials.Shade(PantsNavy, 0.6f)));
-            // Knee pad.
-            Part(PrimitiveType.Sphere, "KneePad", hip,
-                 new Vector3(0f, -0.42f, -0.13f), new Vector3(0.21f, 0.20f, 0.11f), matDark);
-            // Brown boot: blocky, toe toward camera, lighter toe cap.
-            Part(PrimitiveType.Cube, "Boot", hip,
-                 new Vector3(0f, -0.66f, -0.03f), new Vector3(0.29f, 0.16f, 0.48f), matBoot);
-            Part(PrimitiveType.Cube, "BootToe", hip,
-                 new Vector3(0f, -0.675f, -0.25f), new Vector3(0.29f, 0.12f, 0.08f),
-                 BlockFallMaterials.Make(BlockFallMaterials.Shade(BootBrown, 1.45f)));
-            // Cool rim down the right edge of the leg + warm key tick on
-            // the boot top (same rig as the boxes).
-            Part(PrimitiveType.Cube, "PantRim", hip,
-                 new Vector3(0.13f, -0.34f, -0.09f), new Vector3(0.04f, 0.54f, 0.05f),
+            Part(PrimitiveType.Cube, "ThighRim", hip,
+                 new Vector3(0.13f, -0.18f, -0.09f), new Vector3(0.04f, 0.30f, 0.05f),
                  BlockFallMaterials.Make(BlockFallMaterials.RimTint(PantsNavy, 1.9f)));
-            Part(PrimitiveType.Cube, "BootKey", hip,
-                 new Vector3(-0.07f, -0.575f, -0.16f), new Vector3(0.14f, 0.035f, 0.20f),
+
+            Transform knee = NewGroup(kneeName, hip, new Vector3(0f, -0.36f, 0f));
+
+            // Knee pad on the leading (+X) face of the joint.
+            Part(PrimitiveType.Sphere, "KneePad", knee,
+                 new Vector3(0.10f, 0f, -0.07f), new Vector3(0.12f, 0.20f, 0.20f), matDark);
+            // Shin: slightly narrower pant capsule into the boot.
+            Part(PrimitiveType.Capsule, "PantShin", knee,
+                 new Vector3(0f, -0.16f, 0f), new Vector3(0.24f, 0.16f, 0.24f), matPants);
+            Part(PrimitiveType.Cube, "ShinShade", knee,
+                 new Vector3(0.075f, -0.16f, -0.10f), new Vector3(0.08f, 0.26f, 0.06f),
+                 BlockFallMaterials.Make(BlockFallMaterials.Shade(PantsNavy, 0.6f)));
+            Part(PrimitiveType.Cube, "ShinRim", knee,
+                 new Vector3(0.115f, -0.16f, -0.08f), new Vector3(0.04f, 0.26f, 0.05f),
+                 BlockFallMaterials.Make(BlockFallMaterials.RimTint(PantsNavy, 1.9f)));
+            // Brown boot: blocky, toe toward +X, lighter toe cap,
+            // warm key tick on the boot top.
+            Part(PrimitiveType.Cube, "Boot", knee,
+                 new Vector3(0.06f, -0.30f, 0f), new Vector3(0.42f, 0.16f, 0.29f), matBoot);
+            Part(PrimitiveType.Cube, "BootToe", knee,
+                 new Vector3(0.25f, -0.315f, 0f), new Vector3(0.08f, 0.12f, 0.29f),
+                 BlockFallMaterials.Make(BlockFallMaterials.Shade(BootBrown, 1.45f)));
+            Part(PrimitiveType.Cube, "BootKey", knee,
+                 new Vector3(0.14f, -0.215f, 0f), new Vector3(0.20f, 0.035f, 0.14f),
                  BlockFallMaterials.Make(BlockFallMaterials.KeyTint(BootBrown, 1.5f)));
             // Boot sole stripe (sole bottom lands on Body y=0).
-            Part(PrimitiveType.Cube, "BootSole", hip,
-                 new Vector3(0f, -0.715f, -0.03f), new Vector3(0.31f, 0.05f, 0.50f), matDark);
+            Part(PrimitiveType.Cube, "BootSole", knee,
+                 new Vector3(0.06f, -0.355f, 0f), new Vector3(0.44f, 0.05f, 0.31f), matDark);
+            return knee;
         }
 
         void BuildTorso()
@@ -347,35 +390,44 @@ namespace BlockFall.Character
             // Shoulder pivots; arms hang down, swing around Z.
             ArmL = NewGroup("ArmL", Body, new Vector3(-0.39f, 1.20f, 0f));
             ArmR = NewGroup("ArmR", Body, new Vector3(0.39f, 1.20f, 0f));
-            BuildOneArm(ArmL);
-            BuildOneArm(ArmR);
+            ElbowL = BuildOneArm(ArmL, "ElbowL");
+            ElbowR = BuildOneArm(ArmR, "ElbowR");
         }
 
-        void BuildOneArm(Transform shoulder)
+        // Upper arm on the shoulder, forearm + glove on the elbow
+        // child at (0,-0.42,0) so the run cycle can flex the elbow.
+        Transform BuildOneArm(Transform shoulder, string elbowName)
         {
             // Teal sleeve (upper arm) + orange cuff stripe.
             Part(PrimitiveType.Capsule, "Sleeve", shoulder,
                  new Vector3(0f, -0.20f, 0f), new Vector3(0.24f, 0.24f, 0.24f), matShirt);
             Part(PrimitiveType.Cylinder, "Cuff", shoulder,
                  new Vector3(0f, -0.40f, 0f), new Vector3(0.23f, 0.05f, 0.23f), matVest);
+            Part(PrimitiveType.Cube, "ArmRim", shoulder,
+                 new Vector3(0.115f, -0.21f, -0.07f), new Vector3(0.035f, 0.36f, 0.05f),
+                 BlockFallMaterials.Make(BlockFallMaterials.RimTint(ShirtTeal, 1.8f)));
+
+            Transform elbow = NewGroup(elbowName, shoulder, new Vector3(0f, -0.42f, 0f));
+
             // Skin forearm, slightly darker than face (shadow side):
             // same skin texture under a grey tint.
-            Part(PrimitiveType.Capsule, "Forearm", shoulder,
-                 new Vector3(0f, -0.55f, 0f), new Vector3(0.20f, 0.22f, 0.20f),
+            Part(PrimitiveType.Capsule, "Forearm", elbow,
+                 new Vector3(0f, -0.13f, 0f), new Vector3(0.20f, 0.22f, 0.20f),
                  BlockFallMaterials.MakeTextured("sorter_skin",
                      new Color(0.88f, 0.88f, 0.88f),
                      BlockFallMaterials.Shade(Skin, 0.88f), 0.15f));
-            // Work glove + thumb nub (hand now reaches mid-thigh).
-            Part(PrimitiveType.Sphere, "Glove", shoulder,
-                 new Vector3(0f, -0.80f, 0f), new Vector3(0.26f, 0.30f, 0.26f), matGlove);
-            Part(PrimitiveType.Cube, "ArmRim", shoulder,
-                 new Vector3(0.115f, -0.42f, -0.07f), new Vector3(0.035f, 0.66f, 0.05f),
+            Part(PrimitiveType.Cube, "ForearmRim", elbow,
+                 new Vector3(0.095f, -0.16f, -0.06f), new Vector3(0.035f, 0.30f, 0.05f),
                  BlockFallMaterials.Make(BlockFallMaterials.RimTint(ShirtTeal, 1.8f)));
-            Part(PrimitiveType.Sphere, "GloveKey", shoulder,
-                 new Vector3(-0.07f, -0.71f, -0.10f), new Vector3(0.13f, 0.12f, 0.09f),
+            // Work glove + thumb nub (hand now reaches mid-thigh).
+            Part(PrimitiveType.Sphere, "Glove", elbow,
+                 new Vector3(0f, -0.38f, 0f), new Vector3(0.26f, 0.30f, 0.26f), matGlove);
+            Part(PrimitiveType.Sphere, "GloveKey", elbow,
+                 new Vector3(-0.07f, -0.29f, -0.10f), new Vector3(0.13f, 0.12f, 0.09f),
                  BlockFallMaterials.Make(BlockFallMaterials.KeyTint(Glove, 1.45f)));
-            Part(PrimitiveType.Sphere, "GloveThumb", shoulder,
-                 new Vector3(0.11f, -0.76f, -0.07f), new Vector3(0.11f, 0.15f, 0.11f), matGlove);
+            Part(PrimitiveType.Sphere, "GloveThumb", elbow,
+                 new Vector3(0.11f, -0.34f, -0.07f), new Vector3(0.11f, 0.15f, 0.11f), matGlove);
+            return elbow;
         }
 
         void BuildHead()
