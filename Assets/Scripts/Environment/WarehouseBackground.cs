@@ -1,4 +1,6 @@
 using BlockFall.Character;
+using BlockFall.Gameplay;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace BlockFall.Environment
@@ -79,6 +81,33 @@ namespace BlockFall.Environment
         Vector3[] dustBase;
         float[] dustPhase;
 
+        // Optimizer screen live readouts + glitch/boss reveal.
+        Transform screenGroup, eyeGroup, bossGroup, scanSweep;
+        TextMesh scoreMesh, gearsMesh, statusMesh;
+        Material glitchOverlayMat, bossMat;
+        int shownScore = int.MinValue, shownGears = int.MinValue;
+        float glitchTimer = 3.5f, glitchLeft, bossTimer = 9f, bossLeft;
+        string[] glitchWords = { "SYSTEM ERROR", "SIGNAL LOST", "ERR 0x7F3A",
+            "OPTIMIZER: FAULT", "RECALIBRATING..." };
+        int glitchWordIx;
+
+        // Day/night: each stage starts at night, ends at day.
+        // StageProgress 0..1 drives sky, windows, lamps and a subtle
+        // blue night wash over the background only (behind gameplay).
+        float day01; // displayed, smoothed (wraps day->night on stage up)
+        float prevStageProgress, wrapFrom = -1f, wrapT;
+        Material nightWashMat;
+        readonly List<Material> skyMats = new List<Material>();
+        readonly List<Material> windowMats = new List<Material>();
+        readonly List<Material> lampBulbMats = new List<Material>();
+        readonly List<Material> coneMats = new List<Material>();
+        readonly List<Material> poolMats = new List<Material>();
+        Transform[] coneDust;
+        Vector3[] coneDustBase;
+        float[] coneDustPhase;
+        float lampFlickerTimer = 6f, lampFlickerLeft;
+        int lampFlickerIx;
+
         // Muted blue-grey warehouse palette (all channels well under 1).
         static readonly Color WallLow = new Color(0.07f, 0.10f, 0.15f);
         static readonly Color WallHigh = new Color(0.24f, 0.30f, 0.40f);
@@ -145,6 +174,8 @@ namespace BlockFall.Environment
             }
             UpdateBlink();
             UpdateDust();
+            UpdateScreen();
+            UpdateDayNight();
         }
 
         void UpdateBlink()
@@ -161,9 +192,9 @@ namespace BlockFall.Environment
             float close = blinkPhase < 0f ? 0f : Mathf.Sin(Mathf.Clamp01(blinkPhase) * Mathf.PI);
             float h = 0.06f + close * 0.52f; // lid height; eye half-height ~0.58
             lidTop.localScale = new Vector3(2.7f, h, 0.06f);
-            lidTop.localPosition = new Vector3(0f, 0.68f - h * 0.5f, -0.34f);
+            lidTop.localPosition = new Vector3(0f, 0.58f - h * 0.5f, -0.16f);
             lidBottom.localScale = new Vector3(2.7f, h * 0.7f, 0.06f);
-            lidBottom.localPosition = new Vector3(0f, -0.48f + h * 0.35f, -0.34f);
+            lidBottom.localPosition = new Vector3(0f, -0.58f + h * 0.35f, -0.16f);
         }
 
         void UpdateDust()
@@ -207,6 +238,8 @@ namespace BlockFall.Environment
             }
             BuildWallDetail();
             BuildDust();
+            BuildConeDust();
+            BuildNightWash();
             // No foreground silhouettes: they read as empty brown/black
             // boxes behind the companions.
         }
@@ -302,8 +335,10 @@ namespace BlockFall.Environment
             {
                 Color c = Color.Lerp(new Color(0.30f, 0.40f, 0.52f),
                                      new Color(0.16f, 0.24f, 0.36f), i / 2f);
-                Box(farLayer, "SkyBand", new Vector3(0f, 10.35f + i * 0.85f, 0.55f),
+                Transform band = Box(farLayer, "SkyBand",
+                    new Vector3(0f, 10.35f + i * 0.85f, 0.55f),
                     new Vector3(25f, 0.87f, 0.1f), c);
+                skyMats.Add(UniqueMat(band));
             }
             Material roofMat = BlockFallMaterials.Make(new Color(0.13f, 0.19f, 0.28f), 0.25f);
             Material roofFarMat = BlockFallMaterials.Make(new Color(0.20f, 0.28f, 0.39f), 0.25f);
@@ -592,8 +627,10 @@ namespace BlockFall.Environment
                 // the window edge; the bright glass carries the light).
                 Box(farLayer, "WindowFrame", new Vector3(wx, 9.15f, -0.16f),
                     new Vector3(1.85f, 1.1f, 0.08f), frameMat);
-                Box(farLayer, "WindowGlass", new Vector3(wx, 9.15f, -0.22f),
+                Transform glass = Box(farLayer, "WindowGlass",
+                    new Vector3(wx, 9.15f, -0.22f),
                     new Vector3(1.65f, 0.9f, 0.05f), windowMat);
+                windowMats.Add(UniqueMat(glass));
                 Box(farLayer, "WindowBarV", new Vector3(wx, 9.15f, -0.26f),
                     new Vector3(0.07f, 0.9f, 0.04f), frameMat);
                 Box(farLayer, "WindowBarH", new Vector3(wx, 9.15f, -0.26f),
@@ -660,8 +697,6 @@ namespace BlockFall.Environment
             Material lampMat = BlockFallMaterials.MakeEmissive(
                 new Color(0.92f, 0.80f, 0.55f), new Color(0.95f, 0.80f, 0.48f), 1.15f);
             Material shadeMat = BlockFallMaterials.Make(new Color(0.18f, 0.24f, 0.30f), 0.55f);
-            Material poolMat = BlockFallMaterials.MakeTransparent(new Color(0.95f, 0.86f, 0.60f, 0.05f));
-
             foreach (float lx in new[] { -6.6f, 0f, 6.6f })
             {
                 Box(nearLayer, "LampCord", new Vector3(lx, 9.6f, 0.35f),
@@ -671,13 +706,19 @@ namespace BlockFall.Environment
                     new Vector3(0.78f, 0.10f, 0.78f), shadeMat);
                 Sphere(nearLayer, "LampShadeDome", new Vector3(lx, 8.80f, 0.35f),
                     new Vector3(0.52f, 0.34f, 0.52f), shadeMat);
-                Sphere(nearLayer, "LampBulb", new Vector3(lx, 8.60f, 0.30f),
+                Transform bulb = Sphere(nearLayer, "LampBulb",
+                    new Vector3(lx, 8.60f, 0.30f),
                     new Vector3(0.34f, 0.26f, 0.34f), lampMat);
-                // No glow discs / light cone (they blurred everything
-                // behind them); faint floor pool only — centre lamp
-                // pools on the drop zone, side lamps on their pads.
-                Sphere(floorLayer, "LampPool", new Vector3(lx, 0.55f, -0.3f),
-                    new Vector3(2.6f, 0.62f, 0.08f), poolMat);
+                lampBulbMats.Add(UniqueMat(bulb));
+                BuildLightCone(lx);
+                // Volumetric cone (BuildLightCone) + floor pool:
+                // centre lamp pools on the drop zone, sides on pads.
+                Transform pool = Sphere(floorLayer, "LampPool",
+                    new Vector3(lx, 0.55f, -0.3f),
+                    new Vector3(2.6f, 0.62f, 0.08f),
+                    BlockFallMaterials.MakeTransparentUnique(
+                        new Color(0.95f, 0.86f, 0.60f, 0.10f)));
+                poolMats.Add(pool.GetComponent<Renderer>().sharedMaterial);
             }
         }
 
@@ -749,6 +790,7 @@ namespace BlockFall.Environment
             Transform g = Group("BF_OptimizerScreen", 0f);
             g.SetParent(farLayer, false);
             g.localPosition = new Vector3(0f, 6.62f, -0.45f);
+            screenGroup = g;
 
             // Frame, glowing rim, screen with a dark-red vertical
             // gradient (no red halo disc bleeding onto the wall).
@@ -793,17 +835,43 @@ namespace BlockFall.Environment
                     BlockFallMaterials.MakeEmissive(dc, dc, 1.1f));
             }
 
+            // Final-boss silhouette behind the eye: hidden normally,
+            // revealed during glitch bursts (system fault) — the
+            // Optimizer itself looming on its own screen.
+            bossGroup = Group("BossSilhouette", 0f);
+            bossGroup.SetParent(g, false);
+            bossGroup.localPosition = new Vector3(0f, -0.05f, -0.155f);
+            bossMat = BlockFallMaterials.MakeTransparentUnique(
+                new Color(0.05f, 0.01f, 0.02f, 0f));
+            Sphere(bossGroup, "BossHead", new Vector3(0f, 0.28f, 0f),
+                new Vector3(1.55f, 1.45f, 0.08f), bossMat);
+            Box(bossGroup, "BossShoulders", new Vector3(0f, -0.72f, 0f),
+                new Vector3(3.1f, 0.85f, 0.08f), bossMat);
+            foreach (float sx in new[] { -1f, 1f })
+            {
+                Beam(bossGroup, "BossHorn", new Vector2(sx * 0.62f, 0.82f),
+                    new Vector2(sx * 1.05f, 1.28f), 0.13f, 0f, bossMat);
+                Beam(bossGroup, "BossJaw", new Vector2(sx * 0.55f, -0.18f),
+                    new Vector2(sx * 0.30f, -0.55f), 0.11f, 0f, bossMat);
+            }
+            bossGroup.localScale = Vector3.one * 0.82f;
+            bossGroup.gameObject.SetActive(false);
+
             // The eye: almond white, ringed iris, tracking pupil, glint.
-            Sphere(g, "EyeWhite", new Vector3(0f, 0.10f, -0.18f),
+            // Grouped so glitch/boss reveals can scale it as one.
+            eyeGroup = Group("OptimizerEye", 0f);
+            eyeGroup.SetParent(g, false);
+            eyeGroup.localPosition = new Vector3(0f, 0.10f, -0.18f);
+            Sphere(eyeGroup, "EyeWhite", Vector3.zero,
                 new Vector3(2.65f, 1.32f, 0.22f), eyeWhite);
-            Sphere(g, "EyeShade", new Vector3(0f, -0.34f, -0.20f),
+            Sphere(eyeGroup, "EyeShade", new Vector3(0f, -0.44f, -0.02f),
                 new Vector3(2.3f, 0.5f, 0.1f),
                 BlockFallMaterials.MakeTransparent(new Color(0.45f, 0.18f, 0.16f, 0.35f)));
             pupil = Group("Pupil", 0f);
-            pupil.SetParent(g, false);
-            pupil.localPosition = new Vector3(0f, 0.10f, -0.30f);
+            pupil.SetParent(eyeGroup, false);
+            pupil.localPosition = new Vector3(0f, 0f, -0.12f);
             eyeBaseX = 0f;
-            eyeBaseY = 0.10f;
+            eyeBaseY = 0f;
             Sphere(pupil, "IrisRing", Vector3.zero, new Vector3(0.86f, 0.86f, 0.16f), irisRing);
             Sphere(pupil, "Iris", new Vector3(0f, 0f, -0.05f),
                 new Vector3(0.68f, 0.68f, 0.16f), iris);
@@ -814,9 +882,9 @@ namespace BlockFall.Environment
                 BlockFallMaterials.MakeEmissive(new Color(0.92f, 0.90f, 0.88f),
                     new Color(0.9f, 0.88f, 0.85f), 0.9f));
             // Eyelids (scaled by the blink in Update).
-            lidTop = Box(g, "LidTop", new Vector3(0f, 0.65f, -0.34f),
+            lidTop = Box(eyeGroup, "LidTop", new Vector3(0f, 0.55f, -0.16f),
                 new Vector3(2.7f, 0.06f, 0.06f), lidMat);
-            lidBottom = Box(g, "LidBottom", new Vector3(0f, -0.46f, -0.34f),
+            lidBottom = Box(eyeGroup, "LidBottom", new Vector3(0f, -0.56f, -0.16f),
                 new Vector3(2.7f, 0.04f, 0.06f), lidMat);
 
             // Scan lines across the whole screen + a brighter sweep line.
@@ -825,10 +893,54 @@ namespace BlockFall.Environment
             for (int i = 0; i < 11; i++)
                 Box(g, "ScanLine", new Vector3(0f, -1.05f + i * 0.21f, -0.38f),
                     new Vector3(4.3f, 0.035f, 0.02f), scan);
-            Box(g, "ScanSweep", new Vector3(0f, -0.82f, -0.40f),
+            scanSweep = Box(g, "ScanSweep", new Vector3(0f, -0.82f, -0.40f),
                 new Vector3(3.4f, 0.06f, 0.02f),
                 BlockFallMaterials.MakeEmissive(new Color(0.8f, 0.16f, 0.14f),
                     new Color(0.9f, 0.12f, 0.10f), 1.0f));
+
+            // Live readouts on the screen itself: score top-left,
+            // gears top-right, status line bottom-centre. The HUD
+            // pill stays; this is the Optimizer reporting the run.
+            scoreMesh = ScreenText(g, "ScreenScore", "SCORE 0",
+                new Vector3(-2.08f, 0.92f, -0.42f), TextAnchor.MiddleLeft,
+                new Color(0.95f, 0.55f, 0.40f));
+            gearsMesh = ScreenText(g, "ScreenGears", "GEARS 0",
+                new Vector3(2.08f, 0.92f, -0.42f), TextAnchor.MiddleRight,
+                new Color(0.98f, 0.78f, 0.35f));
+            statusMesh = ScreenText(g, "ScreenStatus",
+                "OPTIMIZER // SECTOR 7",
+                new Vector3(0.62f, -1.02f, -0.42f), TextAnchor.MiddleCenter,
+                new Color(0.90f, 0.42f, 0.34f));
+
+            // Glitch flash overlay (alpha animated in UpdateScreen).
+            glitchOverlayMat = BlockFallMaterials.MakeTransparentUnique(
+                new Color(0.95f, 0.25f, 0.20f, 0f));
+            Box(g, "GlitchOverlay", new Vector3(0f, 0f, -0.44f),
+                new Vector3(4.3f, 2.2f, 0.02f), glitchOverlayMat);
+        }
+
+        TextMesh ScreenText(Transform parent, string name, string text,
+            Vector3 pos, TextAnchor anchor, Color color)
+        {
+            GameObject go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = pos;
+            TextMesh tm = go.AddComponent<TextMesh>();
+            tm.text = text;
+            tm.fontSize = 64;
+            tm.characterSize = 0.058f;
+            tm.anchor = anchor;
+            tm.alignment = TextAlignment.Center;
+            tm.color = color;
+            Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            if (font == null) font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+            if (font != null)
+            {
+                tm.font = font;
+                MeshRenderer mr = go.GetComponent<MeshRenderer>();
+                if (mr != null) mr.sharedMaterial = font.material;
+            }
+            return tm;
         }
 
         // ---------- floor + pads ----------
@@ -1021,6 +1133,309 @@ namespace BlockFall.Environment
                 dustBase[i] = pos;
                 dustPhase[i] = (float)rng.NextDouble() * 6.28f;
             }
+        }
+
+
+        // ---------- Optimizer screen: live values, glitch, boss ----------
+
+        void UpdateScreen()
+        {
+            if (screenGroup == null) return;
+            GameManager gm = GameManager.Instance;
+            int score = gm != null ? gm.Score : 0;
+            int gears = gm != null ? gm.Gears : 0;
+            if (scoreMesh != null && score != shownScore)
+            { shownScore = score; scoreMesh.text = "SCORE " + score; }
+            if (gearsMesh != null && gears != shownGears)
+            { shownGears = gears; gearsMesh.text = "GEARS " + gears; }
+
+            // Scan sweep drifts up the screen, wraps.
+            if (scanSweep != null)
+            {
+                Vector3 sp = scanSweep.localPosition;
+                sp.y += Time.deltaTime * 0.55f;
+                if (sp.y > 1.05f) sp.y = -1.05f;
+                scanSweep.localPosition = sp;
+            }
+
+            // Random short glitch bursts; rarer longer boss reveal.
+            glitchTimer -= Time.deltaTime;
+            if (glitchTimer <= 0f && glitchLeft <= 0f && bossLeft <= 0f)
+            {
+                glitchLeft = 0.22f + Random.value * 0.30f;
+                glitchTimer = 2.6f + Random.value * 3.8f;
+                glitchWordIx = Random.Range(0, glitchWords.Length);
+            }
+            bossTimer -= Time.deltaTime;
+            if (bossTimer <= 0f && bossLeft <= 0f)
+            {
+                bossLeft = 1.7f;
+                bossTimer = 16f + Random.value * 14f;
+                if (bossGroup != null) bossGroup.gameObject.SetActive(true);
+            }
+
+            float glitch = 0f, boss = 0f;
+            if (glitchLeft > 0f) { glitchLeft -= Time.deltaTime; glitch = 1f; }
+            if (bossLeft > 0f)
+            {
+                bossLeft -= Time.deltaTime;
+                // Ease in/out over the reveal.
+                float t = 1f - Mathf.Clamp01(bossLeft / 1.7f);
+                boss = Mathf.Sin(t * Mathf.PI);
+                if (bossLeft <= 0f && bossGroup != null)
+                    bossGroup.gameObject.SetActive(false);
+            }
+
+            // Screen jitter/squash + red flash while faulting.
+            float amp = glitch * 0.055f + boss * 0.03f;
+            screenGroup.localPosition = new Vector3(
+                amp > 0f ? (Random.value - 0.5f) * 2f * amp : 0f,
+                6.62f + (amp > 0f ? (Random.value - 0.5f) * amp : 0f),
+                -0.45f);
+            screenGroup.localScale = new Vector3(
+                1f + (glitch > 0f ? (Random.value - 0.5f) * 0.05f : 0f),
+                1f - glitch * 0.04f, 1f);
+            if (glitchOverlayMat != null)
+                SetMatColor(glitchOverlayMat, new Color(0.95f, 0.25f, 0.20f,
+                    glitch * (0.10f + Random.value * 0.16f) + boss * 0.10f));
+            if (eyeGroup != null)
+                eyeGroup.localScale = Vector3.one *
+                    (1f + boss * 0.38f + glitch * 0.06f);
+            if (bossGroup != null && bossGroup.gameObject.activeSelf)
+            {
+                bossGroup.localScale = Vector3.one * (0.82f + boss * 0.30f);
+                if (bossMat != null)
+                    SetMatColor(bossMat,
+                        new Color(0.05f, 0.01f, 0.02f, boss * 0.92f));
+            }
+            if (statusMesh != null)
+            {
+                string want = boss > 0.25f ? "OPTIMIZER: WATCHING YOU"
+                    : glitch > 0f ? glitchWords[glitchWordIx]
+                    : "OPTIMIZER // SECTOR 7";
+                if (statusMesh.text != want) statusMesh.text = want;
+            }
+        }
+
+        // ---------- day/night: stage starts night, ends day ----------
+
+        void BuildNightWash()
+        {
+            // Subtle blue wash over the background only (z=1.0, behind
+            // gameplay at z<=0). Fades out as dawn breaks; never yellow.
+            nightWashMat = BlockFallMaterials.MakeTransparentUnique(
+                new Color(0.05f, 0.09f, 0.20f, 0.22f));
+            Box(transform, "NightWash", new Vector3(0f, 4.9f, 1.0f),
+                new Vector3(26f, 13f, 0.05f), nightWashMat);
+        }
+
+        void UpdateDayNight()
+        {
+            GameManager gm = GameManager.Instance;
+            float target = gm != null ? gm.StageProgress : 0f;
+            // Smooth, wrapping day->night when a new stage begins.
+            float diff = target - day01;
+            if (diff < -0.5f) diff += 1f;
+            day01 = Mathf.Repeat(
+                day01 + Mathf.Clamp(diff, -Time.deltaTime * 0.25f,
+                                    Time.deltaTime * 0.25f), 1f);
+            float d = Mathf.SmoothStep(0f, 1f, day01);
+            // Stage up: fade day back to night over ~2.5s instead of
+            // popping (new stage starts at night again).
+            if (prevStageProgress > 0.8f && target < 0.2f && wrapFrom < 0f)
+            { wrapFrom = d; wrapT = 0f; }
+            prevStageProgress = target;
+            if (wrapFrom >= 0f)
+            {
+                wrapT += Time.deltaTime / 2.5f;
+                d = Mathf.Lerp(wrapFrom, d, Mathf.SmoothStep(0f, 1f,
+                    Mathf.Clamp01(wrapT)));
+                if (wrapT >= 1f) wrapFrom = -1f;
+            }
+            // Dawn warmth peaks mid-transition.
+            float dawn = Mathf.Sin(d * Mathf.PI);
+
+            for (int i = 0; i < skyMats.Count; i++)
+            {
+                float f = skyMats.Count > 1 ? i / (float)(skyMats.Count - 1) : 0f;
+                Color night = Color.Lerp(new Color(0.05f, 0.08f, 0.16f),
+                                         new Color(0.03f, 0.05f, 0.11f), f);
+                Color day = Color.Lerp(new Color(0.45f, 0.62f, 0.78f),
+                                       new Color(0.62f, 0.76f, 0.88f), f);
+                Color c = Color.Lerp(night, day, d);
+                c = Color.Lerp(c, new Color(0.85f, 0.55f, 0.32f), dawn * 0.35f);
+                SetMatColor(skyMats[i], c);
+            }
+            Color win = Color.Lerp(new Color(0.10f, 0.16f, 0.28f),
+                                   new Color(0.62f, 0.78f, 0.90f), d);
+            win = Color.Lerp(win, new Color(0.92f, 0.62f, 0.36f), dawn * 0.30f);
+            foreach (Material m in windowMats) SetMatColor(m, win);
+
+            // Ceiling lamps carry the night, fade back by day.
+            // One lamp occasionally flickers (faulty tube).
+            lampFlickerTimer -= Time.deltaTime;
+            if (lampFlickerTimer <= 0f && lampFlickerLeft <= 0f)
+            {
+                lampFlickerLeft = 0.35f + Random.value * 0.4f;
+                lampFlickerTimer = 5f + Random.value * 7f;
+                lampFlickerIx = lampBulbMats.Count > 0
+                    ? Random.Range(0, lampBulbMats.Count) : 0;
+            }
+            float flick = 1f;
+            if (lampFlickerLeft > 0f)
+            {
+                lampFlickerLeft -= Time.deltaTime;
+                flick = Random.value < 0.45f ? 0.25f : 1f;
+            }
+            float lamp = Mathf.Lerp(1f, 0.35f, d);
+            for (int i = 0; i < lampBulbMats.Count; i++)
+            {
+                float k = lamp * (i == lampFlickerIx ? flick : 1f);
+                SetMatColor(lampBulbMats[i], Color.Lerp(
+                    new Color(0.45f, 0.40f, 0.32f),
+                    new Color(0.98f, 0.86f, 0.58f), k));
+            }
+            for (int i = 0; i < coneMats.Count; i++)
+            {
+                // Cones stored 4 segments per lamp, alpha baked in tag
+                // order; scale by lamp strength of its lamp.
+                int lampIx = i / 4;
+                float k = lamp * (lampIx == lampFlickerIx ? flick : 1f);
+                float baseA = coneBaseAlpha[i % 4];
+                SetMatColor(coneMats[i],
+                    new Color(0.98f, 0.88f, 0.62f, baseA * k));
+            }
+            for (int i = 0; i < poolMats.Count; i++)
+            {
+                float k = lamp * (i == lampFlickerIx ? flick : 1f);
+                SetMatColor(poolMats[i],
+                    new Color(0.95f, 0.86f, 0.60f, 0.11f * k));
+            }
+            if (nightWashMat != null)
+            {
+                Color wash = Color.Lerp(new Color(0.05f, 0.09f, 0.20f),
+                                        new Color(0.55f, 0.32f, 0.16f),
+                                        dawn * 0.5f);
+                wash.a = Mathf.Lerp(0.22f, 0f, d);
+                SetMatColor(nightWashMat, wash);
+            }
+            UpdateConeDust(lamp);
+        }
+
+        // ---------- volumetric ceiling light cones + dust ----------
+
+        static readonly float[] coneBaseAlpha = { 0.10f, 0.075f, 0.05f, 0.03f };
+
+        void BuildLightCone(float lx)
+        {
+            // Four stacked frustums, apex at the bulb widening to the
+            // floor, alpha fading downward — fake volumetrics that
+            // read as light through dusty air, strongest at night.
+            float topY = 8.58f, botY = 0.55f;
+            float topR = 0.20f, botR = 2.05f;
+            for (int seg = 0; seg < 4; seg++)
+            {
+                float f0 = seg / 4f, f1 = (seg + 1) / 4f;
+                Material mat = BlockFallMaterials.MakeTransparentUnique(
+                    new Color(0.98f, 0.88f, 0.62f, coneBaseAlpha[seg]));
+                coneMats.Add(mat);
+                GameObject go = new GameObject("LightCone");
+                go.transform.SetParent(nearLayer, false);
+                go.transform.localPosition = new Vector3(lx, 0f, 0.30f);
+                MeshFilter mf = go.AddComponent<MeshFilter>();
+                mf.sharedMesh = FrustumMesh(
+                    Mathf.Lerp(topY, botY, f0), Mathf.Lerp(topR, botR, f0),
+                    Mathf.Lerp(topY, botY, f1), Mathf.Lerp(topR, botR, f1));
+                MeshRenderer mr = go.AddComponent<MeshRenderer>();
+                mr.sharedMaterial = mat;
+                mr.shadowCastingMode =
+                    UnityEngine.Rendering.ShadowCastingMode.Off;
+                mr.receiveShadows = false;
+            }
+        }
+
+        static Mesh FrustumMesh(float y0, float r0, float y1, float r1)
+        {
+            const int seg = 24;
+            Vector3[] verts = new Vector3[(seg + 1) * 2];
+            int[] tris = new int[seg * 6];
+            for (int i = 0; i <= seg; i++)
+            {
+                float a = i / (float)seg * Mathf.PI * 2f;
+                float cx = Mathf.Cos(a), cz = Mathf.Sin(a);
+                verts[i * 2] = new Vector3(cx * r0, y0, cz * r0);
+                verts[i * 2 + 1] = new Vector3(cx * r1, y1, cz * r1);
+            }
+            for (int i = 0; i < seg; i++)
+            {
+                int v = i * 2, t = i * 6;
+                tris[t] = v; tris[t + 1] = v + 1; tris[t + 2] = v + 2;
+                tris[t + 3] = v + 1; tris[t + 4] = v + 3; tris[t + 5] = v + 2;
+            }
+            Mesh mesh = new Mesh();
+            mesh.vertices = verts;
+            mesh.triangles = tris;
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        void BuildConeDust()
+        {
+            // Brighter motes drifting down inside the light cones.
+            Material mat = BlockFallMaterials.MakeTransparent(
+                new Color(0.98f, 0.92f, 0.75f, 0.35f));
+            System.Random rng = new System.Random(4242);
+            float[] lamps = { -6.6f, 0f, 6.6f };
+            int n = 42;
+            coneDust = new Transform[n];
+            coneDustBase = new Vector3[n];
+            coneDustPhase = new float[n];
+            for (int i = 0; i < n; i++)
+            {
+                float lx = lamps[i % lamps.Length];
+                float y = 1.0f + (float)rng.NextDouble() * 7.2f;
+                float r = Mathf.Lerp(2.0f, 0.25f, (y - 0.55f) / 8.0f)
+                    * (float)rng.NextDouble();
+                float a = (float)rng.NextDouble() * 6.28f;
+                Vector3 pos = new Vector3(lx + Mathf.Cos(a) * r, y,
+                    0.30f + Mathf.Sin(a) * r * 0.4f);
+                float sz = 0.03f + (float)rng.NextDouble() * 0.04f;
+                coneDust[i] = Sphere(nearLayer, "ConeDust", pos,
+                    new Vector3(sz, sz, sz), mat);
+                coneDustBase[i] = pos;
+                coneDustPhase[i] = (float)rng.NextDouble() * 6.28f;
+            }
+        }
+
+        void UpdateConeDust(float lamp)
+        {
+            if (coneDust == null) return;
+            float t = Time.time;
+            for (int i = 0; i < coneDust.Length; i++)
+            {
+                Vector3 b = coneDustBase[i];
+                float fall = Mathf.Repeat(t * 0.07f + coneDustPhase[i], 7.2f);
+                coneDust[i].localPosition = new Vector3(
+                    b.x + Mathf.Sin(t * 0.35f + coneDustPhase[i]) * 0.16f,
+                    8.2f - fall, b.z);
+                coneDust[i].gameObject.SetActive(lamp > 0.45f);
+            }
+        }
+
+        static Material UniqueMat(Transform t)
+        {
+            Renderer r = t.GetComponent<Renderer>();
+            Material m = new Material(r.sharedMaterial);
+            r.sharedMaterial = m;
+            return m;
+        }
+
+        static void SetMatColor(Material m, Color c)
+        {
+            if (m == null) return;
+            m.color = c;
+            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c);
+            if (m.HasProperty("_Color")) m.SetColor("_Color", c);
         }
 
         // ---------- primitive helpers ----------
